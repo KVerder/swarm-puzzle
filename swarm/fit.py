@@ -43,24 +43,48 @@ def match_faces(fa: Face, fb: Face) -> Match:
     rel = G.relative_pose_from_2d(FA, FB, R2, t2)
     # texture continuity: bring B's seam samples into A's frame, pair with nearest A sample
     tex = None
+    # each B sample is compared with its 3 nearest A samples and the best colour agreement is
+    # kept: samples sit ~0.5 mm apart, so at a sharp pattern edge the single nearest sample can
+    # fall on the other colour even for a perfect match
     pb = G.apply(rel, fb.csamples)
     d2 = ((pb[:, None, :] - fa.csamples[None]) ** 2).sum(2)
-    nn = d2.argmin(1)
-    ca, cb = fa.colours[nn], fb.colours
-    ok = np.isfinite(ca).all(1) & np.isfinite(cb).all(1)
+    nn = np.argsort(d2, axis=1)[:, :3]                       # (k,3)
+    ca = fa.colours[nn]                                      # (k,3,rgb)
+    cb = fb.colours
+    diff = np.abs(ca - cb[:, None, :]).mean(2)               # (k,3), NaN where no colour
+    diff = np.where(np.isfinite(diff), diff, np.inf).min(1)
+    ok = np.isfinite(diff) & np.isfinite(cb).all(1)
     if ok.sum() >= 4:
-        tex = float(np.abs(ca[ok] - cb[ok]).mean() / 255.0)
-    ar = min(fa.area, fb.area) / max(fa.area, fb.area)
-    return Match(rel, rms, tex, ar)
+        tex = float(diff[ok].mean() / 255.0)
+    return Match(rel, rms, tex, area_ratio(fa, fb))
 
 
-# score scale parameters (tuned in tests/calibration, see WORKLOG)
+# score scale parameters (see WORKLOG for the measurements behind them)
 SIGMA_GEO = 1.0e-3   # m
 SIGMA_TEX = 0.08     # fraction of 255
+AREA_GATE = 0.5      # faces whose areas differ by more than 2x are rejected at a glance
+
+
+def area_ratio(fa: Face, fb: Face) -> float:
+    return min(fa.area, fb.area) / max(fa.area, fb.area)
+
+
+def quick_reject(fa: Face, fb: Face) -> bool:
+    """Edges of clearly different size: score is 0 without aligning them."""
+    return area_ratio(fa, fb) < AREA_GATE
 
 
 def score_from_match(m: Match, use_texture: bool = True) -> float:
-    s = np.exp(-m.geo_rms / SIGMA_GEO)
+    """exp(-rms/sigma_geo) * area_ratio [* exp(-tex/sigma_tex)], 0 if area ratio < gate.
+    The area factor stops tiny faces from scoring high against any other small face (the
+    residual is absolute, so two 1 mm^2 slivers always "fit" within 1 mm)."""
+    if m.area_ratio < AREA_GATE:
+        return 0.0
+    s = np.exp(-m.geo_rms / SIGMA_GEO) * m.area_ratio
     if use_texture and m.tex_diff is not None:
         s *= np.exp(-m.tex_diff / SIGMA_TEX)
     return float(s)
+
+
+def fit_score(fa: Face, fb: Face, use_texture: bool = True) -> float:
+    return 0.0 if quick_reject(fa, fb) else score_from_match(match_faces(fa, fb), use_texture)

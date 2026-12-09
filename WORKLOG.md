@@ -58,3 +58,22 @@ All three logged runs replay exactly. Observation: silhouette IoU is a weak metr
 
 ### Tests (`uv run pytest`): 54 passed, ~70 s
 Asset invariants (volume conserved to 1e-6, every face has exactly one partner, partners coincide in world, adjacency graph connected, anchors spread, local frames centred and randomly rotated, ids uncorrelated with height, deterministic, save/load roundtrip, heterogeneity widens size spread); fit (true pairs recover the pose, symmetry, AUC > 0.99, frame invariance, fit code never references truth); engine (every scope rule, tick costs, one action per tick, noise determinism/distribution/per-agent, snap/collision/remove/give/joint-compare rules, determinism, simultaneous-snap conflicts); scoring; baselines (oracle 100 % on complete, ring, empty and n=1 graphs; random < 10 %; greedy noise-free 100 %); replay (exact, and detects a tampered log).
+
+### Fit score revision (after 100-shard measurements)
+- Measured on 2500 random false pairs of the 100-shard puzzle: tiny faces scored high against any other small face (a 1.5 mm² face vs a 22 mm² one: 0.48), because the residual is absolute. Fix: score × area ratio, and faces whose areas differ by > 2× score 0 without alignment ("clearly different edge size, rejected at a glance"). The gate never rejects a true pair (true area ratios ≥ 0.99999).
+- Same data: many false pairs are long wall strips of similar width that align to 0.5–0.8 mm rms. That is genuine ambiguity, not a bug.
+- Seam colour: compare each sample with its 3 nearest on the other face and keep the best agreement. At sharp blue/white pattern edges the single nearest sample (~0.5 mm away) could land on the other colour; this had pulled true pairs down to 0.47.
+- Result, noise-free:
+
+| puzzle | texture | true min / median | false max / 99th pct | AUC |
+|---|---|---|---|---|
+| 30 shards | on | 0.88 / 0.97 | 0.34 / 0.15 | 1.0 |
+| 30 shards | off | 0.998 / – | 0.73 / 0.36 | 1.0 |
+| 100 shards | on | 0.51 / 0.99 | 0.38 / 0.25 | 1.0 |
+| 100 shards | off | 0.991 / – | 0.73 / 0.49 | 1.0 |
+
+  Texture off roughly doubles the best false scores, so as designed it is a strong ambiguity knob. Speed: ~4 ms per false comparison (57 % are rejected by the area gate), ~26 ms per true pair.
+
+### Stress sweep (`scripts/stress_assets.py`)
+- v1 (before fix 6): 48 builds, n ∈ {10, 30, 100, 300} × h ∈ {0, 0.5, 0.9} × 4 seeds: 2 failures, both n=300, h=0.5 (near-coplanar bisectors). Led to fix 6.
+- 1000 shards, fixed code: ~56 s per build, 3,050 adjacent pairs; first 4 builds clean.

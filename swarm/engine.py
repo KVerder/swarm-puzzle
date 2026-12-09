@@ -31,7 +31,7 @@ from scipy.spatial import cKDTree
 
 from . import geometry as G
 from .asset import CLAY_RGB, Puzzle
-from .fit import Match, match_faces, score_from_match
+from .fit import Match, match_faces, quick_reject, score_from_match
 
 
 @dataclass
@@ -211,6 +211,8 @@ class World:
         """Noise-free score; canonical face order so fit(A,B) == fit(B,A) exactly."""
         if (b, fb) < (a, fa):
             a, fa, b, fb = b, fb, a, fa
+        if quick_reject(self.pz.shards[a].faces[fa], self.pz.shards[b].faces[fb]):
+            return 0.0
         return score_from_match(self.match(a, fa, b, fb), self.cfg.use_texture)
 
     def noisy_score(self, agent: int, a: int, fa: int, b: int, fb: int) -> float:

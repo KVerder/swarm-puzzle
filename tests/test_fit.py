@@ -50,7 +50,7 @@ def test_true_pairs_outscore_false_pairs(pz30):
 def test_texture_off_is_geometry_only(pz30):
     a, i, b, j = pz30.adjacency[0]
     m = match_faces(pz30.shards[a].faces[i], pz30.shards[b].faces[j])
-    assert score_from_match(m, use_texture=False) == pytest.approx(np.exp(-m.geo_rms / 1e-3))
+    assert score_from_match(m, use_texture=False) == pytest.approx(np.exp(-m.geo_rms / 1e-3) * m.area_ratio)
     assert m.tex_diff is not None and m.tex_diff < 0.03  # seam colours agree for true pairs
 
 
@@ -83,3 +83,15 @@ def test_fit_does_not_read_truth():
     src = inspect.getsource(fit)
     for banned in ("true_pose", "adjacency", "true_partner"):
         assert banned not in src
+
+
+def test_area_gate_and_factor(pz30):
+    from swarm.fit import AREA_GATE, fit_score, quick_reject
+    faces = [f for s in pz30.shards for f in s.faces]
+    small = min(faces, key=lambda f: f.area)
+    big = max(faces, key=lambda f: f.area)
+    assert quick_reject(small, big) and fit_score(small, big) == 0.0
+    # gate never rejects a true pair
+    for a, i, b, j in pz30.adjacency:
+        assert not quick_reject(pz30.shards[a].faces[i], pz30.shards[b].faces[j])
+    assert AREA_GATE == 0.5
