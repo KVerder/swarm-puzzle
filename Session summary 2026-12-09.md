@@ -1,6 +1,8 @@
 # Swarm puzzle — session summary (9 Dec 2026)
 
-Pick-up doc. Full design in `BUILD_PLAN.md` (same folder). Nothing built for real yet.
+Pick-up doc. Full design in `BUILD_PLAN.md` (same folder).
+
+> **Update 2026-12-10:** asset pipeline, world engine, scoring and logs are built and tested. See `WORKLOG.md` (what was done, measured, fixed) and `TASKS.md` (open work). Repo: https://github.com/KVerder/swarm-puzzle
 
 ## Where we landed
 **Project:** LLM agent swarms on static communication networks reassemble a broken 3D vase. Measure how network structure affects speed, cost and quality of collective problem-solving.

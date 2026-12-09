@@ -1,7 +1,7 @@
 # Swarm vase reassembly — build plan
 
-Status: design, nothing built for real yet (`sim.py` / `viewer.html` are a throwaway sketch of the old cube idea).
-Assumption: agents perceive shards through **tools** (engine does geometry, LLM does strategy + coordination). Revisit if you choose otherwise.
+Status (2026-12-10): **P0 and P1 built and tested** (`swarm/`, 84 tests). [A] asset pipeline, [B] world engine, [F] scoring, [G] logs + replay, and the oracle/random/greedy baselines exist. Not built: [C] comms layer, [D] LLM harness, [E] inference, [H] viewer. What was built, measured and fixed is in `WORKLOG.md`; open work is in `TASKS.md`.
+Perception is through **tools** (decided 2026-12-09): the engine does geometry, the LLM does strategy and coordination.
 
 ## 1. Research question
 **(b) Does sparse vs dense communication topology trade early speed for final quality, and does the winner flip as the puzzle gets more ambiguous?**
@@ -32,19 +32,19 @@ Dependent variables: accuracy, time to solve, tokens spent, efficiency frontier.
 
 ### [A] Asset pipeline (offline, run once per difficulty setting)
 - Load the GLB (trimesh), normalise scale, centre.
-- **Make it fracturable**: Meshy meshes are usually not watertight; a vase is a thin shell. Repair and solidify (give the wall thickness) in Blender, headless via Python.
-- **Fracture**: Voronoi fracture (Blender Cell Fracture, or `manifold3d` booleans with Voronoi cells). Seed points control shard count; seed distribution (uniform vs clustered) controls shard heterogeneity.
+- ~~Make it fracturable in Blender~~ Not needed: the Poly Haven vase is a closed solid with a 9–15 mm wall once UV-seam vertices are merged (WORKLOG 2026-12-09).
+- **Fracture** (built): Voronoi cells via `manifold3d` plane trims; seeds on the wall mid-surface (through-wall, sherd-like cuts). Seed count → shard count; clustered fraction `h` → heterogeneity. Fracture faces are planar (limitation: real breaks are rough; v2).
 - Mark the **3 anchor shards** (base, belly, rim). Same shards and positions across all runs at a given difficulty.
 - Outputs per shard: mesh, texture, true pose, list of fracture faces, ground-truth adjacency (which shards share a fracture face). Ground truth is stored apart from what agents can access.
 - Sanity test: placing every shard at its true pose renders identically to the original.
 
 ### [B] World engine
-- State: per shard pose, owner, placed or loose. Loose shards start scattered on a "table".
-- **Physics/time**: discrete rounds. Moving costs ticks proportional to distance (max speed). Snap and remove cost fixed ticks. A hard time limit.
+- State: per shard pose, owner, placed or held. (Built.)
+- **Physics/time** (built, simplified): synchronous ticks; every action has a fixed tick cost (fit 2, joint fit 2, snap 3, remove 2, give 1). **Deviation:** no movement time or table positions; snap includes moving. No gravity: removing a shard leaves shards attached to it in place.
 - **fit_score(shard_a, face_i, shard_b, face_j)**: (1 call at a time per agent, costs ticks; shard_a held by caller, shard_b held by caller, placed, or held by a graph neighbour → joint compare, both agents busy) geometric fit of two fracture faces (align boundary curves, ICP residual + texture continuity along the seam). Computed from geometry only, never from the truth labels, otherwise the experiment leaks.
 - **snap(shard, face, target_shard, target_face)**: engine solves the exact 6-DoF pose; the LLM never writes coordinates. Rejects collisions.
-- Precompute a fit-score cache over candidate pairs offline (full pairwise is O(F²), too big at 1000 shards; prune by face size/curvature first).
-- Optional noise knob: noisy fit_score, chipped edges, missing shards (v2).
+- Fit scores are computed lazily and cached per run (~4 ms per rejected pair, ~12–26 ms per true pair). Faces whose areas differ by more than 2× score 0 without alignment.
+- Noise knob (built): per-agent deterministic Gaussian noise on fit scores. Chipped edges and missing shards: v2.
 
 ### [C] Communication layer
 - Static networkx graph over agents.
@@ -70,7 +70,7 @@ Max K tool calls per round per agent so no agent monopolises time.
 ### [F] Scoring
 - **Primary: correct adjacency %**, i.e. the fraction of true neighbour pairs placed in the correct relative pose. Exact, cheap.
 - Pose error per shard after aligning on the 3 anchors (mm / degrees).
-- **Visual: render 6 fixed views** of the original vs reconstruction; silhouette IoU + SSIM. Your pixel-by-pixel score, for figures.
+- **Visual: 5 fixed views** of the original vs reconstruction; silhouette IoU + SSIM (built, numpy rasteriser). Measured: weak near the floor (random placement still gets IoU ≈ 0.5), so adjacency stays primary.
 - Process: time to 50/90% accuracy, tokens spent, removals (mistake corrections), messages per edge, how far information travels.
 
 ### [G] Runner + logging
@@ -120,17 +120,17 @@ Dev prototyping: a cheap hosted model so harness bugs aren't confused with model
 Per agent per round ≈ 1.5k prompt + 200 output tokens. 40 rounds × 1000 agents ≈ 60M prompt + 8M output tokens per run. Small model on one H100 with vLLM: order of tens of minutes to ~1 hour per run. Grid of ~5 topologies × 3 densities × 3 difficulties × 5 seeds = 225 runs at n=1000 is expensive. Plan to run the full grid at n ≤ 100 and only a slice at n = 1000.
 
 ## 9. Risks
-- Fracturing a non-watertight thin shell (P0 can stall here; budget time).
+- ~~Fracturing a non-watertight thin shell~~ resolved: the asset is a closed solid.
 - fit_score too good → puzzle trivial, topology irrelevant. Too bad → nobody solves anything. Must tune so that ambiguity is real.
 - Leakage of truth through tools or shard IDs (shuffle IDs, no ordering hints).
 - Small models fail at tool calling → prompts/format matter as much as topology. Hold prompts fixed across conditions.
 - Observation size at n=1000 (agents must see a local summary, not the whole scene).
-- Meshy asset licence.
+- ~~Asset licence~~ resolved: Poly Haven, CC0 (verified).
 
 ## 10. Open decisions
 1. ~~Confirm tools-based perception~~ DECIDED 2026-12-09: tools. Constraints so it doesn't null the topology effect: (a) per-agent noisy fit_score (independent seeds) so agents hold differing beliefs; (b) physical realism: fit_score = physically holding two edges together, so one comparison at a time per agent, each costing ticks; scope = a shard the agent holds × a shard it holds or one already placed or a shard held by a graph neighbour via joint compare (both agents spend the ticks; non-neighbours' unplaced shards only via comms or give chains); (c) tool-call output tokens counted in the budget metrics; (d) tune noise so lone solver (n=1) and no-comms swarm don't reach ceiling.
 2. Shard counts per difficulty (e.g. 30 / 100 / 1000?).
 3. Round structure: fully synchronous rounds (recommended) vs async.
 4. Budget size and per-message cap.
-5. Anchors: which 3 shards, and do they count toward the score.
+5. ~~Anchors~~ built: nearest shards to 2 % / 45 % / 97 % of height at 0°/120°/240° azimuth. Excluded from placement scores; anchor–anchor pairs excluded from adjacency accuracy.
 6. Hosted dev model and Azure GPU choice.
