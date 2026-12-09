@@ -134,3 +134,8 @@ Cells: correct/wrong placements per seed.
 - Fix: per-shard random permutation of face order, plus triangle and vertex order (defence in depth). Regression test: P(i = j) within 3.5 SD of chance on a 100-shard build; face triangles still lie on their plane and are clay-coloured.
 - Added a test that agent-facing outputs (`describe_shard`, inbox) contain no poses, cell ids or plane keys. The plane key is identical for partner faces, so exposing it would give the solution away. It stays internal to the puzzle file.
 - Cached builds in `build/` were rebuilt. Calibration runs above used the pre-fix builds. The greedy agent shuffles its candidates, so face order did not affect it.
+
+### Review pass of the engine
+- Read through `engine.py`. Fixed: `submit()` with an unknown agent id crashed later inside `step()` (now a ValueError at submit time); a custom ownership map wasn't validated (a missing shard gave an unclear KeyError, and a float or out-of-range agent id was accepted). Both tested.
+- Checked and left as is (deterministic, intended): joint-compare acceptance depends on the seeded within-tick order (if the requester's own action resolves first, it is busy and the accept fails); requests can be accepted in ticks t+1 … t+ttl; snapping onto an already-mated face is caught by the collision check (tested).
+- **Cross-process determinism**: same build + 6-agent noisy greedy run under PYTHONHASHSEED 1, 2, 3 → identical puzzle hash, identical final state digest, identical score. Added as a test (subprocesses with different hash seeds).

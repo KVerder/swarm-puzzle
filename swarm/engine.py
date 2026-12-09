@@ -107,6 +107,12 @@ class World:
         if ownership is None:
             order = rng.permutation(free)
             ownership = {int(sid): int(k % self.n_agents) for k, sid in enumerate(order)}
+        missing = [sid for sid in free if sid not in ownership]
+        bad = {sid: a for sid, a in ownership.items() if sid not in anchors and
+               (type(a) is not int or not 0 <= a < self.n_agents)}
+        if missing or bad:
+            raise ValueError(f"ownership must map every non-anchor shard to an agent 0..n-1 "
+                             f"(missing {missing[:5]}, bad {list(bad.items())[:5]})")
         for s in puzzle.shards:
             if s.id in anchors:
                 self.shards[s.id] = ShardState(None, True, s.true_pose.copy(), anchor=True)
@@ -268,7 +274,10 @@ class World:
     # ------------------------------------------------------------ actions
 
     def submit(self, agent: int, action: tuple) -> None:
-        """Queue one action for this tick. Validated at resolution time."""
+        """Queue one action for this tick (a later submission replaces an earlier one).
+        The action is validated at resolution time; the agent id is validated here."""
+        if agent not in self.astate:
+            raise ValueError(f"unknown agent {agent!r}")
         self._pending[agent] = action
 
     def step(self) -> dict[int, dict]:

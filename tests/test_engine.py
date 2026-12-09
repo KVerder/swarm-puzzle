@@ -364,3 +364,18 @@ def test_observations_expose_no_truth(pz30, ring4):
     for a in range(4):
         for m in w.read_inbox(a):
             assert not any(k in m for k in ("pose", "plane_key", "cells"))
+
+
+def test_submit_unknown_agent_and_bad_ownership(pz16):
+    w = world(pz16, nx.cycle_graph(3))
+    with pytest.raises(ValueError):
+        w.submit(7, ("wait",))
+    free = [s.id for s in pz16.shards if s.id not in pz16.anchors]
+    with pytest.raises(ValueError):
+        World(pz16, nx.cycle_graph(3), ownership={sid: 0 for sid in free[1:]})      # one missing
+    with pytest.raises(ValueError):
+        World(pz16, nx.cycle_graph(3), ownership={sid: 5 for sid in free})          # no agent 5
+    with pytest.raises(ValueError):
+        World(pz16, nx.cycle_graph(3), ownership={sid: 1.0 for sid in free})        # float id
+    w = World(pz16, nx.cycle_graph(3), ownership={sid: 2 for sid in free})          # all to one agent
+    assert len(w.held(2)) == len(free) and w.held(0) == []
