@@ -449,28 +449,44 @@ def build_puzzle(vase: Vase, n_seeds: int, heterogeneity: float = 0.0, seed: int
             else:
                 unmatched += 1
 
-    # local frames: random rotation about the volume centroid
+    # local frames: random rotation about the volume centroid. Face, triangle and vertex order
+    # are shuffled too: fracture order made partner faces share an index twice as often as
+    # chance (measured: P(i==j) 0.30 vs 0.15 expected), a leak an agent could exploit.
     shards: list[Shard | None] = [None] * len(world)
+    face_map: dict[int, np.ndarray] = {}
     for k, (p, tm, faces, is_frac) in enumerate(world):
         c = tm.center_mass if tm.is_volume else tm.centroid
         R = G.random_rotation(rng)
         pose = G.make_pose(R, c)  # world_from_local
         Tinv = G.inv_pose(pose)
-        local = trimesh.Trimesh(G.apply(Tinv, tm.vertices), tm.faces.copy(), process=False)
-        lf = []
-        for f in faces:
-            lf.append(Face(f.plane_key, f.tris, G.apply_dir(Tinv, f.normal), G.apply(Tinv, f.centroid),
-                           f.area, G.apply(Tinv, f.seg0), G.apply(Tinv, f.seg1),
-                           G.apply(Tinv, f.samples), G.apply(Tinv, f.csamples), f.colours))
-        # per-triangle colour for rendering
+        # per-triangle colour for rendering (before reordering)
         fc = np.tile(np.array(CLAY_RGB, np.uint8), (len(tm.faces), 1))
         surf = np.where(~is_frac)[0]
         if len(surf):
             col = vase.colour_at(tm.triangles_center[surf])
             ok = np.isfinite(col).all(1)
             fc[surf[ok]] = col[ok].astype(np.uint8)
+        pv = rng.permutation(len(tm.vertices))          # new vertex i = old vertex pv[i]
+        inv_pv = np.empty_like(pv)
+        inv_pv[pv] = np.arange(len(pv))
+        pt = rng.permutation(len(tm.faces))             # new triangle i = old triangle pt[i]
+        inv_pt = np.empty_like(pt)
+        inv_pt[pt] = np.arange(len(pt))
+        local = trimesh.Trimesh(G.apply(Tinv, tm.vertices)[pv], inv_pv[tm.faces][pt], process=False)
+        fc = fc[pt]
+        lf = []
+        for f in faces:
+            lf.append(Face(f.plane_key, np.sort(inv_pt[f.tris]), G.apply_dir(Tinv, f.normal),
+                           G.apply(Tinv, f.centroid), f.area, G.apply(Tinv, f.seg0), G.apply(Tinv, f.seg1),
+                           G.apply(Tinv, f.samples), G.apply(Tinv, f.csamples), f.colours))
+        pf = rng.permutation(len(lf))                   # new face i = old face pf[i]
+        inv_pf = np.empty_like(pf)
+        inv_pf[pf] = np.arange(len(pf))
+        lf = [lf[q] for q in pf]
         sid = int(perm[k])
+        face_map[sid] = inv_pf
         shards[sid] = Shard(sid, local, pose, lf, fc, float(p.manifold.volume()), sorted(p.cells))
+    adjacency = [(a, int(face_map[a][i]), b, int(face_map[b][j])) for a, i, b, j in adjacency]
 
     shards_l: list[Shard] = shards  # type: ignore[assignment]
     anchors = pick_anchors(shards_l, float(vase.mesh.bounds[1, 1]))

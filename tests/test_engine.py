@@ -345,3 +345,22 @@ def test_numpy_integer_arguments_accepted(pz16):
     from swarm.engine import _jsonable
     import json
     json.dumps(_jsonable(w.history[-1]))  # logged action is serialisable
+
+
+def test_observations_expose_no_truth(pz30, ring4):
+    """Agent-facing outputs must not contain poses, cell ids or plane keys (partner faces
+    share a plane key, so exposing it would give the solution away)."""
+    import json
+    w = world(pz30, ring4)
+    d = w.describe_shard(w.held(0)[0])
+    assert set(d) == {"id", "volume_cm3", "n_faces", "faces", "glazed_area_cm2", "mean_glaze_rgb",
+                      "owner", "placed", "anchor"}
+    for f in d["faces"]:
+        assert set(f) == {"face", "area_cm2", "perimeter_cm"}
+    text = json.dumps(d)
+    for banned in ("plane", "cell", "pose", "true"):
+        assert banned not in text
+    sid, fi, t, tf = held_with_placed_partner(w, pz30, 0) or held_with_placed_partner(w, pz30, 1) or (None,) * 4
+    for a in range(4):
+        for m in w.read_inbox(a):
+            assert not any(k in m for k in ("pose", "plane_key", "cells"))

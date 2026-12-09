@@ -115,3 +115,22 @@ Asset invariants (volume conserved to 1e-6, every face has exactly one partner, 
   Fix: every argument must be an integer (numpy ints accepted and converted; bools, floats and strings rejected with an error). A rejected action costs no ticks [INFERENCE: the LLM harness will charge tokens for it anyway; revisit if agents spam invalid calls].
 - Logs now record the code version (git commit + whether `swarm/` had uncommitted changes). Replay of a log made by different code reports a note. Found because a calibration log written before the alignment fix no longer replayed: an expected divergence, now labelled as such instead of looking like nondeterminism.
 - `scripts/render_run.py`: replays a log and renders the final state (correct = glaze colours, wrong = red, anchors = green) to PNG + GLB. A 30-shard run, 10 agents, σ = 0.3 (`docs/example_run_noise0.3.png`): the 12 wrong shards visibly stick out at wrong angles, which confirms the placement metric matches what you see.
+
+### Calibration, 100 shards (98 free), greedy, no communication, 3000-tick limit, 2 seeds
+Cells: correct/wrong placements per seed.
+| agents | texture | σ=0.1 | σ=0.2 | σ=0.25 | σ=0.3 |
+|---|---|---|---|---|---|
+| 1 | on | 3/0, 0/0 | 2/3, 0/3 | 1/3, 0/3 | 2/7, 1/7 |
+| 1 | off | 5/6, 1/3 | 5/7, 1/4 | 0/9, 1/5 | 0/12, 0/8 |
+| 10 | on | 41/5, 21/6 | 21/16, 11/19 | 12/31, 11/22 | 2/57, 5/37 |
+| 10 | off | 24/14, 11/15 | 9/35, 15/27 | 10/51, 8/44 | 2/74, 6/61 |
+- 100 shards is already hard for silent rule-based agents, even at σ = 0.1: 10 agents place 21–41 shards correctly and 5–6 wrong in 3000 ticks.
+- The wrong placements come from greedy's fallback rule (snap the best of a ~400-candidate scan if it is ≥ 0.5). The maximum of hundreds of noisy false scores regularly clears 0.5: a multiple-comparisons effect, not a fit defect (noise-free AUC = 1.0). Each wrong shard adds open faces that invite further wrong snaps, so errors cascade.
+- Texture off: more wrong placements at every σ, as expected (false pairs score up to 0.73).
+- [INFERENCE] For the study: rule-based silent agents leave plenty of room below ceiling at 100 shards with σ ≈ 0.1–0.2. That's the regime where sharing information (and removing wrong shards) can show an effect. The greedy agent's thresholds are a baseline design choice, not part of the environment.
+
+### Leak found and fixed: face indices
+- Face order came from the fracture order (nearest-neighbour cut first), so partner faces shared an index **twice as often as chance**: P(i = j) 0.29–0.32 vs 0.14–0.15 expected, at 30, 100 and 1000 shards. An agent could have exploited "try face 0 against face 0 first".
+- Fix: per-shard random permutation of face order, plus triangle and vertex order (defence in depth). Regression test: P(i = j) within 3.5 SD of chance on a 100-shard build; face triangles still lie on their plane and are clay-coloured.
+- Added a test that agent-facing outputs (`describe_shard`, inbox) contain no poses, cell ids or plane keys. The plane key is identical for partner faces, so exposing it would give the solution away. It stays internal to the puzzle file.
+- Cached builds in `build/` were rebuilt. Calibration runs above used the pre-fix builds. The greedy agent shuffles its candidates, so face order did not affect it.

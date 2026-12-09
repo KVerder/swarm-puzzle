@@ -123,3 +123,25 @@ def test_shard_count_close_to_seed_count(pz30, pz16):
     # dust merging may remove a few pieces; component splitting may add some
     assert abs(pz30.params["n_shards"] - 30) <= 3
     assert abs(pz16.params["n_shards"] - 16) <= 2
+
+
+def test_face_indices_do_not_leak_partner(vase):
+    """Regression: fracture order made partner faces share an index ~2x chance."""
+    pz = build_puzzle(vase, 100, 0.0, seed=11)
+    nf = {s.id: len(s.faces) for s in pz.shards}
+    same = np.mean([i == j for a, i, b, j in pz.adjacency])
+    expected = np.mean([min(nf[a], nf[b]) / (nf[a] * nf[b]) for a, i, b, j in pz.adjacency])
+    sd = np.sqrt(expected * (1 - expected) / len(pz.adjacency))
+    assert abs(same - expected) < 3.5 * sd, (same, expected)
+
+
+def test_face_tris_and_colours_consistent_after_shuffle(pz30):
+    """Face.tris must point at triangles lying on the face plane, coloured clay."""
+    from swarm.asset import CLAY_RGB
+    for s in pz30.shards:
+        V, F = s.mesh.vertices, s.mesh.faces
+        for f in s.faces:
+            d = np.abs((V[F[f.tris]] - f.centroid) @ f.normal)
+            assert d.max() < 1e-5
+            assert (s.face_colours[f.tris] == np.array(CLAY_RGB, np.uint8)).all()
+            assert s.mesh.area_faces[f.tris].sum() == pytest.approx(f.area, rel=1e-6)
