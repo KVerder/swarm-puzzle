@@ -96,7 +96,10 @@ def mid_wall_candidates(mesh: trimesh.Trimesh, n: int, rng: np.random.Generator)
 def sample_seeds(mesh: trimesh.Trimesh, n: int, heterogeneity: float, rng: np.random.Generator,
                  min_dist: float = 2e-3) -> np.ndarray:
     """n seeds. heterogeneity h in [0,1]: fraction of seeds drawn from Gaussian clusters
-    (small shards there, large elsewhere). h=0 -> uniform over the wall."""
+    (small shards there, large elsewhere). h=0 -> uniform over the wall.
+    Cluster width scales with the uniform seed spacing s0 = sqrt(mid-wall area / n):
+    sigma = 0.5 * s0, so h means the same thing at every shard count (a fixed 2 cm made
+    crumbs at n=30 and barely clustered at n=1000; see WORKLOG)."""
     cand = mid_wall_candidates(mesh, max(30 * n, 6000), rng)
     n_cl = int(round(heterogeneity * n))
     chosen: list[int] = []
@@ -116,7 +119,8 @@ def sample_seeds(mesh: trimesh.Trimesh, n: int, heterogeneity: float, rng: np.ra
     if n_cl > 0:
         n_centres = max(1, n_cl // 12)
         centres = rng.choice(len(cand), n_centres, replace=False)
-        sigma = 0.02
+        s0 = np.sqrt(mesh.area / 2 / n)  # mesh.area counts outer + inner wall
+        sigma = 0.5 * s0
         w_all = np.zeros(len(cand))
         for c in centres:
             w_all += np.exp(-((cand - cand[c]) ** 2).sum(1) / (2 * sigma**2))
@@ -340,15 +344,14 @@ class Puzzle:
         return d
 
 
-def _merge_dust(pieces: list[Piece], dust_frac: float) -> list[Piece]:
-    """Merge pieces smaller than dust_frac * median volume into the touching piece with which
-    they share the largest cut area. Repeats until no dust remains. All cut planes of both
-    pieces are kept: a plane between two now-merged cells can still carry a real face
-    against another piece of one of those cells (bug found by test, see WORKLOG)."""
+def _merge_dust(pieces: list[Piece], min_volume: float) -> list[Piece]:
+    """Merge pieces smaller than min_volume into the touching piece with which they share the
+    largest cut area. Repeats until no dust remains. All cut planes of both pieces are kept: a
+    plane between two now-merged cells can still carry a real face against another piece of
+    one of those cells (bug found by test, see WORKLOG)."""
     while True:
         vols = np.array([p.manifold.volume() for p in pieces])
-        med = np.median(vols)
-        small = np.where(vols < dust_frac * med)[0]
+        small = np.where(vols < min_volume)[0]
         if len(small) == 0 or len(pieces) < 3:
             return pieces
         k = int(small[np.argmin(vols[small])])
@@ -397,14 +400,17 @@ def pick_anchors(shards: list[Shard], vase_height: float) -> list[int]:
 
 
 def build_puzzle(vase: Vase, n_seeds: int, heterogeneity: float = 0.0, seed: int = 0,
-                 dust_frac: float = 0.05) -> Puzzle:
+                 dust_frac: float = 0.02) -> Puzzle:
+    """dust_frac: pieces smaller than dust_frac * (vase volume / n_seeds), i.e. a fixed share of
+    the mean shard volume, are merged into a neighbour. (Was 5 % of the *median*, which shrinks
+    as heterogeneity rises and merged up to 27 % of pieces at h=0.5; see WORKLOG.)"""
     rng = np.random.default_rng(seed)
     seeds = sample_seeds(vase.mesh, n_seeds, heterogeneity, rng)
     vm = to_manifold(vase.mesh)
     total_vol = vm.volume()
     pieces = fracture(vm, seeds)
     n_raw = len(pieces)
-    pieces = _merge_dust(pieces, dust_frac)
+    pieces = _merge_dust(pieces, dust_frac * total_vol / n_seeds)
 
     # world-frame meshes + faces
     world = []

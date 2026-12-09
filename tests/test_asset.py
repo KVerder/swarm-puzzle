@@ -145,3 +145,44 @@ def test_face_tris_and_colours_consistent_after_shuffle(pz30):
             assert d.max() < 1e-5
             assert (s.face_colours[f.tris] == np.array(CLAY_RGB, np.uint8)).all()
             assert s.mesh.area_faces[f.tris].sum() == pytest.approx(f.area, rel=1e-6)
+
+
+def test_true_pose_assembly_renders_like_original(vase, pz30):
+    """BUILD_PLAN P0 check: all shards at their true poses look like the unbroken vase."""
+    from swarm.render import DEFAULT_VIEWS, rasterise, scene_triangles
+    tris, cols = scene_triangles(pz30, {s.id: s.true_pose for s in pz30.shards})
+    orig = vase.mesh.vertices[vase.mesh.faces]
+    ocol = np.full((len(orig), 3), 128.0)
+    for v in DEFAULT_VIEWS:
+        _, m1 = rasterise(tris, cols, v, 160)
+        _, m2 = rasterise(orig, ocol, v, 160)
+        iou = (m1 & m2).sum() / (m1 | m2).sum()
+        assert iou > 0.999, (v, iou)
+
+
+def test_texture_orientation_matches_trimesh(vase):
+    """Our UV->texel lookup (glTF v flipped) must agree with trimesh's own conversion."""
+    import trimesh
+    sc = trimesh.load(vase_path())
+    g = list(sc.geometry.values())[0]
+    ref = g.visual.to_color().vertex_colors[:, :3].astype(float)
+    idx = np.random.default_rng(0).choice(len(ref), 500, replace=False)
+    ours = vase.colour_at(vase.tex_mesh.vertices[idx])
+    assert np.abs(ours - ref[idx]).mean() < 2.0
+
+
+def vase_path():
+    from pathlib import Path
+    return str(Path(__file__).resolve().parents[1] / "polyhaven-antique-ceramic-vase-01.glb")
+
+
+def test_heterogeneity_does_not_change_shard_count(vase):
+    """Regression: clustered seeds used to make crumbs that dust-merging removed, so h also
+    changed the shard count (30 seeds -> 21-27 shards at h=0.5-0.9)."""
+    cvs = []
+    for h in (0.0, 0.5, 0.9):
+        pz = build_puzzle(vase, 100, h, seed=2)
+        assert abs(len(pz.shards) - 100) <= 3, (h, len(pz.shards))
+        v = np.array([s.volume for s in pz.shards])
+        cvs.append(v.std() / v.mean())
+    assert cvs[0] < cvs[1] < cvs[2]

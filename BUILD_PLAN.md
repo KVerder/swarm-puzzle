@@ -33,7 +33,7 @@ Dependent variables: accuracy, time to solve, tokens spent, efficiency frontier.
 ### [A] Asset pipeline (offline, run once per difficulty setting)
 - Load the GLB (trimesh), normalise scale, centre.
 - ~~Make it fracturable in Blender~~ Not needed: the Poly Haven vase is a closed solid with a 9–15 mm wall once UV-seam vertices are merged (WORKLOG 2026-12-09).
-- **Fracture** (built): Voronoi cells via `manifold3d` plane trims; seeds on the wall mid-surface (through-wall, sherd-like cuts). Seed count → shard count; clustered fraction `h` → heterogeneity. Fracture faces are planar (limitation: real breaks are rough; v2).
+- **Fracture** (built): Voronoi cells via `manifold3d` plane trims; seeds on the wall mid-surface (through-wall, sherd-like cuts). Seed count → shard count; clustered fraction `h` → heterogeneity (cluster width scales with seed spacing, so `h` doesn't change the shard count). Fracture faces are planar (limitation: real breaks are rough; v2).
 - Mark the **3 anchor shards** (base, belly, rim). Same shards and positions across all runs at a given difficulty.
 - Outputs per shard: mesh, texture, true pose, list of fracture faces, ground-truth adjacency (which shards share a fracture face). Ground truth is stored apart from what agents can access.
 - Sanity test: placing every shard at its true pose renders identically to the original.

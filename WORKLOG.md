@@ -149,3 +149,15 @@ Cells: correct/wrong placements per seed.
 
 ### Design gap (needs a decision, not fixed)
 Joint compare can establish that two **unplaced** shards fit, but `snap` needs a placed target, so they cannot be joined off the vase (no "glue two sherds into a sub-assembly"). Options: (a) keep as is; joint compare is then only information ("place Y right after X"); (b) add a pre-assembly action that fuses two held shards into one rigid group. (b) changes the puzzle (bottom-up assembly) and the scoring path. [INFERENCE] (a) is simpler and keeps the anchors meaningful; (b) is closer to how people actually reassemble pottery.
+
+### More checks
+- **P0 sanity check from BUILD_PLAN**: all shards at their true poses vs the unbroken vase, 5 views: silhouette IoU > 0.999 at each view. Test added.
+- **UV orientation**: my texel lookup (glTF v flipped) agrees with trimesh's own UV→colour conversion to a mean of 0.4/255 per channel; the unflipped alternative differs by 31/255. Test added.
+- **Oracle sweep** (`scripts/oracle_sweep.py`): 27 builds (n ∈ {30, 100, 300} × h ∈ {0, 0.5, 0.9} × 3 seeds), small-world graphs with 6–20 agents. Oracle 100 % on all 27, every log replays exactly. Ticks: 16–21 (n ≤ 100), 53 (n = 300).
+
+### Heterogeneity was confounded with shard count (fixed)
+- Found in the oracle sweep output: with h = 0.5, 30 seeds gave only 22–27 shards and 100 gave 92–93. Measured: at h = 0.5, 4–8 of 30 raw pieces fell under the dust cut (5 % of the *median* volume, which itself shrinks as h rises).
+- Root cause: a fixed cluster width (σ = 2 cm) for every n. At 30 seeds it packed ~13 seeds into a few cm (crumbs that then got merged); at 1000 seeds it was wider than the normal seed spacing (barely any clustering).
+- Fix: σ = 0.5 × uniform seed spacing, where spacing = √(mid-wall area / n). The dust cut is now 2 % of the *mean* shard volume (vase volume / n), a fixed reference.
+- After (3 seeds each): shard count within ~1 % of n at every (n, h), one exception (27 of 30). Size spread (CV) increases with h at every n: about 0.55 / 0.9 / 1.4 for h = 0 / 0.5 / 0.9. h now means the same thing at every shard count. Regression test added.
+- Cached builds rebuilt. Calibration results above were measured on h = 0 puzzles, so they are unaffected.
