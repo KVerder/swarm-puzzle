@@ -8,3 +8,53 @@ Chronological log of what was built, tested and decided. Newest at the bottom.
 - **Asset check.** The GLB in the folder is Poly Haven `antique_ceramic_vase_01` by James Ray Cock (blue floral transferware pattern, i.e. the vase the session summary means). License CC0, verified on [polyhaven.com/a/antique_ceramic_vase_01](https://polyhaven.com/a/antique_ceramic_vase_01) and [polyhaven.com/license](https://polyhaven.com/license), so committing it to a public repo is allowed. Mesh: 5024 verts / 9408 tris, one material, 2048² base-colour texture. Bounds 25.5 × 44.0 × 25.5 cm (Y up).
   - Not watertight as loaded, because UV seams split vertices. After merging vertices ignoring UV/normals: 4706 verts, watertight, consistent winding, Euler 2, one component → a valid closed volume. **No Blender repair or solidify needed.**
   - Hollow, open-top vessel. Wall thickness by ray cast from the axis: ~11 mm (y=5 cm), 15 mm (y=15, 25 cm), 13 mm (y=35 cm), 9 mm (rim). Floor ~27 mm thick.
+
+### Built: asset pipeline [A] (`swarm/asset.py`)
+- Load GLB, normalise (base at y=0, axis at x=z=0, metres), merge vertices for a watertight solid; keep the unmerged UV mesh + 2048² texture for colour lookups.
+- **Seeds** on the wall mid-surface: sample the surface, ray-cast inward, move halfway through the wall. Reason: seeds spread through the wall's thickness would split it into inner/outer layers; mid-surface seeds give through-wall cuts, i.e. sherd-like shards. Heterogeneity `h` = fraction of seeds drawn from Gaussian clusters (σ = 2 cm); min seed spacing 2 mm.
+- **Fracture**: Voronoi cell of seed *i* = vase trimmed by bisector half-spaces (`manifold3d.trim_by_plane`), for neighbours = Delaunay ∪ 24-NN (a superset is harmless: every bisector half-space contains the cell). Cells that come out disconnected are split into separate shards. Dust (< 5 % of median volume) is merged into the neighbour with the largest shared cut area.
+- **Faces**: fracture faces are planar (Voronoi). Each triangle on a cut plane is classified to that plane; connected regions → faces. Per face: outward normal, area centroid, boundary segments, 64 boundary samples (geometry), 256 boundary samples with RGB from the texture (NaN where the point is inside the wall, not on the glazed surface).
+- **Ground truth**: adjacency = faces on the same bisector with coincident centroids, equal area and opposed normals. True pose = world_from_local, local frame = shard centroid + **random rotation**; shard ids randomly permuted → neither ids nor local coordinates leak the solution.
+- **Anchors**: 3 shards nearest (2 %, 45 %, 97 % of height) at azimuth 0°/120°/240°, preferring substantial pieces.
+- Output: `build/p{n}_h{h}_s{seed}/puzzle.{npz,json}` + exploded preview PNG (`scripts/build_assets.py`).
+- 30 shards: 2–3 s. 300 shards: ~17 s.
+- Limitation [INFERENCE]: planar Voronoi cuts are cleaner than real ceramic fractures (rough, curved). Logged as v2 task.
+
+### Built: renderer (`swarm/render.py`)
+Numpy z-buffer rasteriser, orthographic, per-triangle colour + Lambert shading. Headless and deterministic. Colours are per triangle (texture sampled at the triangle centre), so the floral pattern shows as a coarse mosaic; good enough for scoring, not for pretty pictures.
+
+### Built: fit (`swarm/fit.py`, `swarm/geometry.py`)
+- `match_faces(A.face i, B.face j)`: put B's face against A's (normals opposed), then a 2D rigid alignment of the boundary curves: coarse search over 72 rotations about the area centroids, then symmetric point-to-polyline ICP. Returns the relative pose (used by `snap`), RMS residual, seam-colour difference, area ratio.
+- Score = exp(−rms/1 mm) · exp(−tex/0.08), texture optional (knob).
+- Measured on the 30-shard puzzle, 82 true pairs: residual ≤ 2.4 µm; recovered relative pose error ≤ 9 µm / 0.004°; true scores median 0.82 (with texture); random false pairs: max 0.31, 95th pct 0.06. ~10 ms per false pair, ~26 ms per true pair (cached in the engine).
+
+### Built: engine [B] (`swarm/engine.py`)
+Implements the rules from BUILD_PLAN. Synchronous ticks; actions: `fit`, `request_compare`/`accept_compare`/`decline_compare` (joint compare with a graph neighbour, both busy, each gets their own noisy score), `give` (neighbours only, ownership moves), `snap` (exact pose from geometry, collision check with manifold booleans, overlap > 1 % of the smaller volume rejects), `remove` (only the placer; never anchors), `wait`. Observations (free): `held`, `placed`, `open_faces` (geometric mates via KD-tree), `describe_shard` (volume, faces with area/perimeter, glazed area, mean glaze colour; no pose), inbox.
+- **Noise**: per agent, deterministic: N(0,σ) keyed on SHA-256 of (seed, agent, the two faces). Re-querying the same pair returns the same number, so an agent can't average noise away; different agents disagree → the diversity Lazer & Friedman's effect needs.
+- Simplifications [INFERENCE, revisit]: no movement time (snap includes moving); removing a shard leaves shards attached to it floating (no gravity); a decline costs no ticks.
+
+### Built: scoring [F] (`swarm/scoring.py`), logs [G] (`swarm/runlog.py`), baselines (`swarm/baselines.py`)
+- Scores: adjacency accuracy (true pairs with correct relative pose; anchor–anchor pairs excluded), placed correct/wrong (world pose within 1 mm / 2°; anchors fix the frame, so no alignment step is needed), silhouette IoU and SSIM over 5 fixed views vs the full vase.
+- Logs: JSONL with header (puzzle params, engine config, graph, ownership), every action + result, per-tick state digest (SHA-256 of ownership/placement/poses), optional score snapshots, final. `replay()` re-runs a log and checks every action result and every digest.
+- Baselines: Oracle (truth), Random (random snaps), Greedy (rule-based; fit held shards vs open faces one at a time; snap at once above 0.8, else best of scan above 0.5).
+
+### Results: smoke runs, 30 shards, 4 agents, complete graph
+| agent | noise σ | placed correct | wrong | adjacency acc. | sil. IoU | SSIM | ticks |
+|---|---|---|---|---|---|---|---|
+| oracle | 0 | 27/27 | 0 | 1.00 | 1.000 | 0.997 | 25 |
+| random | 0 | 0/27 | 27 | 0.00 | 0.50 | 0.41 | 55 |
+| greedy | 0 | 27/27 | 0 | 1.00 | – | – | 1524 |
+| greedy | 0.1 | 27/27 | 0 | 1.00 | – | – | 1524 |
+| greedy | 0.2 | 23/27 | 2 | 0.76 | – | – | 2028 |
+All three logged runs replay exactly. Observation: silhouette IoU is a weak metric at the floor (random still covers ~50 % of the silhouette because shards are piled near the vase); adjacency accuracy is the primary metric, as planned.
+
+### Bugs found by testing (and fixed)
+1. **Greedy never snapped in time**: it only snapped after scanning all 400 queued candidates (800 ticks); it had found a 0.92 match at tick 1073 and ran out of ticks at 3000. Fix: snap immediately above an accept threshold (0.8).
+2. **Dust merge dropped a real face**: when a dust fragment of cell 5 was merged into cell 13's shard, the (5,13) plane was deleted as "internal", but the big cell-5 shard still had a real face on that plane → that face had no partner. Fix: keep every plane (with both orientations); internal faces disappear geometrically anyway.
+3. **ICP converged poorly**: true-pair pose error up to 155 µm (found by a test that changes a shard's local frame). Fix: symmetric ICP (both correspondence directions), 60 iterations max. Error now ≤ 9 µm.
+4. **Score depended on argument order** by up to 0.007 (asymmetric seam-colour term). Fix: canonical face order in `true_score`; fit(A,B) == fit(B,A) exactly.
+5. **Collision check counted a shard against itself** if it was already placed. Fix: skip self.
+6. **Near-coplanar bisectors** (stress test, n=300, h=0.5, seed 0): a 0.09 mm² sliver went to face (51,234) on one side and (192,234) on the other → 4 unmatched faces. Fix: assign each triangle to the plane it fits best (smallest residual), and match partner faces with tolerance (centroid < 0.2 mm, area within 2 %).
+
+### Tests (`uv run pytest`): 54 passed, ~70 s
+Asset invariants (volume conserved to 1e-6, every face has exactly one partner, partners coincide in world, adjacency graph connected, anchors spread, local frames centred and randomly rotated, ids uncorrelated with height, deterministic, save/load roundtrip, heterogeneity widens size spread); fit (true pairs recover the pose, symmetry, AUC > 0.99, frame invariance, fit code never references truth); engine (every scope rule, tick costs, one action per tick, noise determinism/distribution/per-agent, snap/collision/remove/give/joint-compare rules, determinism, simultaneous-snap conflicts); scoring; baselines (oracle 100 % on complete, ring, empty and n=1 graphs; random < 10 %; greedy noise-free 100 %); replay (exact, and detects a tampered log).

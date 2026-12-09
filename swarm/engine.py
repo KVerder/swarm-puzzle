@@ -1,0 +1,458 @@
+"""[B] World engine: shared physical state, ticks, and the actions agents can take.
+
+Rules (decided 2026-12-09, see BUILD_PLAN.md):
+- Shards are split equally among agents at t=0; anchors (3) are pre-placed at their true
+  pose and owned by nobody.
+- An agent acts only on shards it holds. A placed shard stays owned by the agent that
+  placed it; only that agent can remove it. Anchors can never be removed.
+- fit = physically holding two edges together: one comparison at a time per agent, costs
+  ticks. Scope: shard A held by the caller x shard B held by the caller or placed.
+- Joint compare with a graph neighbour: request_compare -> neighbour accept_compare; both
+  agents are busy for the cost and each receives a score with its own noise.
+- give(shard, neighbour): only along graph edges; ownership moves with the shard.
+- snap: engine solves the exact pose from geometry; rejected on collision.
+- Synchronous ticks. Each tick, every idle agent may submit one action. Actions resolve in a
+  per-tick seeded random order. An action costing c ticks keeps the agent busy for c ticks.
+
+Noise: each agent sees fit scores with its own deterministic noise
+(score + N(0, sigma) keyed on (seed, agent, the two faces)), so re-querying the same pair
+returns the same value and agents genuinely hold different beliefs.
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field, asdict
+from typing import Any
+
+import manifold3d as m3
+import networkx as nx
+import numpy as np
+from scipy.spatial import cKDTree
+
+from . import geometry as G
+from .asset import CLAY_RGB, Puzzle
+from .fit import Match, match_faces, score_from_match
+
+
+@dataclass
+class EngineConfig:
+    seed: int = 0
+    noise_sigma: float = 0.0          # per-agent fit-score noise (std, score units)
+    use_texture: bool = True          # texture term in fit score (ambiguity knob)
+    cost_fit: int = 2
+    cost_joint_fit: int = 2
+    cost_snap: int = 3
+    cost_remove: int = 2
+    cost_give: int = 1
+    request_ttl: int = 5              # ticks a compare request stays open
+    collision_frac: float = 0.01      # overlap volume / smaller volume that counts as collision
+    mate_dist: float = 5e-4           # m, face centroids this close + opposed normals = mated
+    max_ticks: int = 10_000
+
+
+class ActionError(Exception):
+    pass
+
+
+@dataclass
+class ShardState:
+    owner: int | None                 # agent id, None for anchors
+    placed: bool
+    pose: np.ndarray | None           # world_from_local when placed
+    anchor: bool = False
+
+
+@dataclass
+class AgentState:
+    busy_until: int = 0               # agent may act at ticks >= busy_until
+    inbox: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class CompareRequest:
+    rid: int
+    frm: int
+    to: int
+    frm_shard: int
+    frm_face: int
+    to_shard: int
+    to_face: int
+    expires: int
+
+
+def _noise(seed: int, agent: int, a: tuple[int, int], b: tuple[int, int]) -> float:
+    key = sorted([a, b])
+    h = hashlib.sha256(f"{seed}|{agent}|{key}".encode()).digest()
+    u1 = (int.from_bytes(h[:8], "little") + 0.5) / 2**64
+    u2 = (int.from_bytes(h[8:16], "little") + 0.5) / 2**64
+    return float(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2))  # Box-Muller N(0,1)
+
+
+class World:
+    def __init__(self, puzzle: Puzzle, graph: nx.Graph, cfg: EngineConfig | None = None,
+                 ownership: dict[int, int] | None = None):
+        self.pz = puzzle
+        self.cfg = cfg or EngineConfig()
+        self.graph = graph
+        self.agents = sorted(graph.nodes)
+        if self.agents != list(range(len(self.agents))):
+            raise ValueError("graph nodes must be 0..n-1")
+        self.n_agents = len(self.agents)
+        self.tick = 0
+        self.astate = {a: AgentState() for a in self.agents}
+        self.shards: dict[int, ShardState] = {}
+        anchors = set(puzzle.anchors)
+        rng = np.random.default_rng(self.cfg.seed)
+        free = [s.id for s in puzzle.shards if s.id not in anchors]
+        if ownership is None:
+            order = rng.permutation(free)
+            ownership = {int(sid): int(k % self.n_agents) for k, sid in enumerate(order)}
+        for s in puzzle.shards:
+            if s.id in anchors:
+                self.shards[s.id] = ShardState(None, True, s.true_pose.copy(), anchor=True)
+            else:
+                self.shards[s.id] = ShardState(ownership[s.id], False, None)
+        self.initial_ownership = dict(ownership)
+        self._match_cache: dict[tuple, Match] = {}
+        self._manifold: dict[int, m3.Manifold] = {}
+        self._requests: dict[int, CompareRequest] = {}
+        self._next_rid = 0
+        self._pending: dict[int, tuple] = {}
+        self.history: list[dict] = []  # every resolved action (for logs / replay)
+        self._fidx = None  # face index cache, invalidated on place/remove
+
+    # ------------------------------------------------------------ observations (free)
+
+    def held(self, agent: int) -> list[int]:
+        return sorted(sid for sid, s in self.shards.items() if s.owner == agent and not s.placed)
+
+    def placed(self) -> list[int]:
+        return sorted(sid for sid, s in self.shards.items() if s.placed)
+
+    def owned_placed(self, agent: int) -> list[int]:
+        return sorted(sid for sid, s in self.shards.items() if s.owner == agent and s.placed)
+
+    def is_idle(self, agent: int) -> bool:
+        return self.tick >= self.astate[agent].busy_until
+
+    def neighbours(self, agent: int) -> list[int]:
+        return sorted(self.graph.neighbors(agent))
+
+    def n_faces(self, sid: int) -> int:
+        return len(self.pz.shards[sid].faces)
+
+    def describe_shard(self, sid: int) -> dict:
+        """Observable properties only (no pose, no truth)."""
+        s = self.pz.shards[sid]
+        area = s.mesh.area_faces
+        clay = (s.face_colours == np.array(CLAY_RGB, np.uint8)).all(1)
+        w = area * ~clay
+        glazed_rgb = (s.face_colours * w[:, None]).sum(0) / max(w.sum(), 1e-30)
+        st = self.shards[sid]
+        return dict(
+            id=sid, volume_cm3=round(s.volume * 1e6, 2), n_faces=len(s.faces),
+            faces=[dict(face=i, area_cm2=round(f.area * 1e4, 3),
+                        perimeter_cm=round(float(np.linalg.norm(f.seg1 - f.seg0, axis=1).sum()) * 100, 2))
+                   for i, f in enumerate(s.faces)],
+            glazed_area_cm2=round(float(w.sum()) * 1e4, 2),
+            mean_glaze_rgb=[int(round(x)) for x in glazed_rgb],
+            owner=st.owner, placed=st.placed, anchor=st.anchor,
+        )
+
+    def _face_index(self):
+        """KD-tree over world centroids of all faces of placed shards (rebuilt when dirty)."""
+        if self._fidx is None:
+            keys, cents, nrms = [], [], []
+            for sid in self.placed():
+                pose = self.shards[sid].pose
+                for fi, f in enumerate(self.pz.shards[sid].faces):
+                    keys.append((sid, fi))
+                    cents.append(G.apply(pose, f.centroid[None])[0])
+                    nrms.append(G.apply_dir(pose, f.normal[None])[0])
+            tree = cKDTree(np.array(cents)) if cents else None
+            self._fidx = (keys, np.array(cents).reshape(-1, 3), np.array(nrms).reshape(-1, 3), tree)
+        return self._fidx
+
+    def mated_faces(self, sid: int) -> dict[int, tuple[int, int]]:
+        """For a placed shard: face -> (other placed shard, face) that it touches (geometric:
+        centroids within mate_dist and normals opposed). Observable, not ground truth."""
+        st = self.shards[sid]
+        if not st.placed:
+            return {}
+        keys, cents, nrms, tree = self._face_index()
+        out = {}
+        for fi, f in enumerate(self.pz.shards[sid].faces):
+            c = G.apply(st.pose, f.centroid[None])[0]
+            n = G.apply_dir(st.pose, f.normal[None])[0]
+            for k in tree.query_ball_point(c, self.cfg.mate_dist):
+                oid, fj = keys[k]
+                if oid != sid and n @ nrms[k] < -0.99:
+                    out[fi] = (oid, fj)
+        return out
+
+    def open_faces(self) -> list[tuple[int, int]]:
+        """(placed shard, face) pairs with nothing snapped against them."""
+        out = []
+        for sid in self.placed():
+            m = self.mated_faces(sid)
+            out += [(sid, fi) for fi in range(self.n_faces(sid)) if fi not in m]
+        return out
+
+    # ------------------------------------------------------------ geometry services
+
+    def match(self, a: int, fa: int, b: int, fb: int) -> Match:
+        """Pose of shard b in a's frame when face fb is put against face fa (cached)."""
+        key = (a, fa, b, fb)
+        if key not in self._match_cache:
+            self._match_cache[key] = match_faces(self.pz.shards[a].faces[fa], self.pz.shards[b].faces[fb])
+        return self._match_cache[key]
+
+    def true_score(self, a: int, fa: int, b: int, fb: int) -> float:
+        """Noise-free score; canonical face order so fit(A,B) == fit(B,A) exactly."""
+        if (b, fb) < (a, fa):
+            a, fa, b, fb = b, fb, a, fa
+        return score_from_match(self.match(a, fa, b, fb), self.cfg.use_texture)
+
+    def noisy_score(self, agent: int, a: int, fa: int, b: int, fb: int) -> float:
+        s = self.true_score(a, fa, b, fb)
+        if self.cfg.noise_sigma > 0:
+            s += self.cfg.noise_sigma * _noise(self.cfg.seed, agent, (a, fa), (b, fb))
+        return float(np.clip(s, 0.0, 1.0))
+
+    def _manifold_of(self, sid: int) -> m3.Manifold:
+        if sid not in self._manifold:
+            mesh = self.pz.shards[sid].mesh
+            self._manifold[sid] = m3.Manifold(m3.Mesh(vert_properties=np.asarray(mesh.vertices, np.float32),
+                                                      tri_verts=np.asarray(mesh.faces, np.uint32)))
+        return self._manifold[sid]
+
+    def _world_manifold(self, sid: int, pose: np.ndarray) -> m3.Manifold:
+        return self._manifold_of(sid).transform(pose[:3, :].tolist())
+
+    def collides(self, sid: int, pose: np.ndarray) -> list[int]:
+        """Placed shards that overlap shard sid at pose by more than the tolerance."""
+        s = self.pz.shards[sid]
+        r = float(np.linalg.norm(s.mesh.vertices, axis=1).max())
+        c = pose[:3, 3]
+        me = None
+        hits = []
+        for oid in self.placed():
+            if oid == sid:
+                continue
+            o = self.pz.shards[oid]
+            op = self.shards[oid].pose
+            ro = float(np.linalg.norm(o.mesh.vertices, axis=1).max())
+            if np.linalg.norm(op[:3, 3] - c) > r + ro:
+                continue
+            if me is None:
+                me = self._world_manifold(sid, pose)
+            inter = me ^ self._world_manifold(oid, op)
+            if inter.is_empty():
+                continue
+            if inter.volume() > self.cfg.collision_frac * min(s.volume, o.volume):
+                hits.append(oid)
+        return hits
+
+    # ------------------------------------------------------------ actions
+
+    def submit(self, agent: int, action: tuple) -> None:
+        """Queue one action for this tick. Validated at resolution time."""
+        self._pending[agent] = action
+
+    def step(self) -> dict[int, dict]:
+        """Resolve all submitted actions in a seeded random order, then advance one tick."""
+        results: dict[int, dict] = {}
+        rng = np.random.default_rng([self.cfg.seed, self.tick])
+        order = sorted(self._pending)
+        order = [order[i] for i in rng.permutation(len(order))]
+        for agent in order:
+            action = self._pending[agent]
+            try:
+                if not self.is_idle(agent):
+                    raise ActionError(f"agent {agent} busy until tick {self.astate[agent].busy_until}")
+                res = self._do(agent, action)
+                res["ok"] = True
+            except ActionError as e:
+                res = {"ok": False, "error": str(e)}
+            results[agent] = res
+            self.history.append({"tick": self.tick, "agent": agent, "action": list(action), "result": _jsonable(res)})
+        self._pending.clear()
+        # expire requests
+        for rid in [r for r, q in self._requests.items() if q.expires <= self.tick]:
+            q = self._requests.pop(rid)
+            self.astate[q.frm].inbox.append({"type": "compare_expired", "rid": rid, "tick": self.tick})
+        self.tick += 1
+        return results
+
+    def _busy(self, agent: int, cost: int) -> None:
+        self.astate[agent].busy_until = self.tick + cost
+
+    def _require_held(self, agent: int, sid: int) -> None:
+        st = self.shards.get(sid)
+        if st is None:
+            raise ActionError(f"no shard {sid}")
+        if st.owner != agent or st.placed:
+            raise ActionError(f"shard {sid} is not held by agent {agent}")
+
+    def _require_face(self, sid: int, f: int) -> None:
+        if not (0 <= f < self.n_faces(sid)):
+            raise ActionError(f"shard {sid} has no face {f}")
+
+    def _do(self, agent: int, action: tuple) -> dict:
+        kind, *args = action
+        handler = getattr(self, f"_act_{kind}", None)
+        if handler is None:
+            raise ActionError(f"unknown action {kind!r}")
+        try:
+            return handler(agent, *args)
+        except TypeError as e:
+            raise ActionError(f"bad arguments for {kind}: {e}") from None
+
+    def _act_wait(self, agent: int) -> dict:
+        self._busy(agent, 1)
+        return {}
+
+    def _act_fit(self, agent: int, a: int, fa: int, b: int, fb: int) -> dict:
+        self._require_held(agent, a)
+        self._require_face(a, fa)
+        if a == b:
+            raise ActionError("cannot compare a shard with itself")
+        stb = self.shards.get(b)
+        if stb is None:
+            raise ActionError(f"no shard {b}")
+        if not (stb.placed or (stb.owner == agent)):
+            raise ActionError(f"shard {b} is neither held by agent {agent} nor placed")
+        self._require_face(b, fb)
+        self._busy(agent, self.cfg.cost_fit)
+        return {"score": round(self.noisy_score(agent, a, fa, b, fb), 4)}
+
+    def _act_request_compare(self, agent: int, my_shard: int, my_face: int, to: int,
+                             their_shard: int, their_face: int) -> dict:
+        self._require_held(agent, my_shard)
+        self._require_face(my_shard, my_face)
+        if to not in self.astate or not self.graph.has_edge(agent, to):
+            raise ActionError(f"agent {to} is not a neighbour of {agent}")
+        if their_shard not in self.shards:
+            raise ActionError(f"no shard {their_shard}")
+        self._require_face(their_shard, their_face)
+        rid = self._next_rid
+        self._next_rid += 1
+        q = CompareRequest(rid, agent, to, my_shard, my_face, their_shard, their_face,
+                           self.tick + self.cfg.request_ttl)
+        self._requests[rid] = q
+        self.astate[to].inbox.append({"type": "compare_request", "rid": rid, "from": agent,
+                                      "their_shard": my_shard, "their_face": my_face,
+                                      "your_shard": their_shard, "your_face": their_face,
+                                      "expires": q.expires, "tick": self.tick})
+        self._busy(agent, 1)
+        return {"rid": rid}
+
+    def _act_accept_compare(self, agent: int, rid: int) -> dict:
+        q = self._requests.get(rid)
+        if q is None or q.to != agent:
+            raise ActionError(f"no open compare request {rid} for agent {agent}")
+        if not self.graph.has_edge(q.frm, q.to):
+            raise ActionError("agents are not neighbours")
+        self._require_held(agent, q.to_shard)
+        st = self.shards[q.frm_shard]
+        if st.owner != q.frm or st.placed:
+            self._requests.pop(rid)
+            raise ActionError(f"requester no longer holds shard {q.frm_shard}")
+        if not self.is_idle(q.frm):
+            raise ActionError(f"requester {q.frm} is busy")
+        self._requests.pop(rid)
+        cost = self.cfg.cost_joint_fit
+        self._busy(agent, cost)
+        self._busy(q.frm, cost)
+        s_me = self.noisy_score(agent, q.to_shard, q.to_face, q.frm_shard, q.frm_face)
+        s_them = self.noisy_score(q.frm, q.frm_shard, q.frm_face, q.to_shard, q.to_face)
+        self.astate[q.frm].inbox.append({"type": "compare_result", "rid": rid, "with": agent,
+                                         "my_shard": q.frm_shard, "my_face": q.frm_face,
+                                         "their_shard": q.to_shard, "their_face": q.to_face,
+                                         "score": round(s_them, 4), "tick": self.tick})
+        return {"score": round(s_me, 4), "with": q.frm}
+
+    def _act_decline_compare(self, agent: int, rid: int) -> dict:
+        q = self._requests.get(rid)
+        if q is None or q.to != agent:
+            raise ActionError(f"no open compare request {rid} for agent {agent}")
+        self._requests.pop(rid)
+        self.astate[q.frm].inbox.append({"type": "compare_declined", "rid": rid, "by": agent, "tick": self.tick})
+        return {}
+
+    def _act_give(self, agent: int, sid: int, to: int) -> dict:
+        self._require_held(agent, sid)
+        if to not in self.astate or not self.graph.has_edge(agent, to):
+            raise ActionError(f"agent {to} is not a neighbour of {agent}")
+        self.shards[sid].owner = to
+        self.astate[to].inbox.append({"type": "gift", "shard": sid, "from": agent, "tick": self.tick})
+        self._busy(agent, self.cfg.cost_give)
+        return {}
+
+    def _act_snap(self, agent: int, sid: int, f: int, target: int, tf: int) -> dict:
+        self._require_held(agent, sid)
+        self._require_face(sid, f)
+        stt = self.shards.get(target)
+        if stt is None or not stt.placed:
+            raise ActionError(f"target shard {target} is not placed")
+        self._require_face(target, tf)
+        self._busy(agent, self.cfg.cost_snap)
+        m = self.match(target, tf, sid, f)
+        pose = stt.pose @ m.rel_pose
+        hits = self.collides(sid, pose)
+        if hits:
+            return {"placed": False, "collides_with": hits}
+        st = self.shards[sid]
+        st.placed, st.pose = True, pose
+        self._fidx = None
+        return {"placed": True}
+
+    def _act_remove(self, agent: int, sid: int) -> dict:
+        st = self.shards.get(sid)
+        if st is None or not st.placed:
+            raise ActionError(f"shard {sid} is not placed")
+        if st.anchor:
+            raise ActionError("anchors cannot be removed")
+        if st.owner != agent:
+            raise ActionError(f"shard {sid} was placed by agent {st.owner}, not {agent}")
+        st.placed, st.pose = False, None
+        self._fidx = None
+        self._busy(agent, self.cfg.cost_remove)
+        return {}
+
+    # ------------------------------------------------------------ inbox / state
+
+    def read_inbox(self, agent: int) -> list[dict]:
+        msgs, self.astate[agent].inbox = self.astate[agent].inbox, []
+        return msgs
+
+    def poses(self) -> dict[int, np.ndarray]:
+        return {sid: s.pose for sid, s in self.shards.items() if s.placed}
+
+    def state_digest(self) -> str:
+        """Hash of the physical state (ownership, placement, poses rounded to 1 um)."""
+        h = hashlib.sha256()
+        for sid in sorted(self.shards):
+            s = self.shards[sid]
+            h.update(f"{sid}|{s.owner}|{s.placed}|".encode())
+            if s.pose is not None:
+                h.update(np.round(s.pose, 6).tobytes())
+        h.update(str(self.tick).encode())
+        return h.hexdigest()
+
+    def config_dict(self) -> dict:
+        return asdict(self.cfg)
+
+
+def _jsonable(x: Any) -> Any:
+    if isinstance(x, dict):
+        return {k: _jsonable(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_jsonable(v) for v in x]
+    if isinstance(x, (np.integer,)):
+        return int(x)
+    if isinstance(x, (np.floating,)):
+        return float(x)
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    return x
