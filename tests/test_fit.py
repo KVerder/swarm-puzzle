@@ -95,3 +95,30 @@ def test_area_gate_and_factor(pz30):
     for a, i, b, j in pz30.adjacency:
         assert not quick_reject(pz30.shards[a].faces[i], pz30.shards[b].faces[j])
     assert AREA_GATE == 0.5
+
+
+def _poly_segments(P):
+    return P, np.roll(P, -1, axis=0)
+
+
+def _resample_closed(P, k=64):
+    s0, s1 = _poly_segments(P)
+    L = np.linalg.norm(s1 - s0, axis=1)
+    cum = np.concatenate([[0], np.cumsum(L)])
+    s = (np.arange(k) + 0.5) / k * cum[-1]
+    j = np.searchsorted(cum, s, side="right") - 1
+    t = (s - cum[j]) / L[j]
+    return s0[j] + t[:, None] * (s1[j] - s0[j])
+
+
+@pytest.mark.parametrize("phi_deg", [0, 37, 90, 179, 181, 250, 333])
+def test_alignment_near_symmetric_rectangle(phi_deg):
+    """Regression (1000-shard oracle placed a shard flipped by 180 deg): a rectangle with one
+    slightly chamfered corner must be aligned in the right orientation, not the mirror basin."""
+    A = np.array([[0, 0], [0.020, 0], [0.020, 0.0115], [0.0195, 0.012], [0, 0.012]]) - [0.010, 0.006]
+    phi = np.radians(phi_deg)
+    B = A @ G.rot2(-phi).T  # B expressed in its own frame; R(phi) maps it back onto A
+    R, t, r = G.align_faces_2d(_resample_closed(A), _poly_segments(A), _resample_closed(B), _poly_segments(B))
+    ang = np.degrees(np.arctan2(R[1, 0], R[0, 0])) % 360
+    assert min(abs(ang - phi_deg % 360), 360 - abs(ang - phi_deg % 360)) < 0.5
+    assert r < 1e-6

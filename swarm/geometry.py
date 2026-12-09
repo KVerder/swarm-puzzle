@@ -139,20 +139,34 @@ def align_faces_2d(
     dAB = _batch_min_dist(PBr, SA[0], SA[1])
     dBA = _batch_min_dist(PAr, SB[0], SB[1])
     rms_all = np.sqrt((np.mean(dAB ** 2, 1) + np.mean(dBA ** 2, 1)) / 2)
-    k = int(np.argmin(rms_all))
-    R, t, r = Rs[k], np.zeros(2), float(rms_all[k])
-    # symmetric ICP refinement: B points -> closest points on A's boundary, and A points ->
-    # closest points on (transformed) B's boundary, one Procrustes on both correspondence sets
-    for _ in range(icp_iters):
-        PBt = PB @ R.T + t
-        _, cpA = point_segment_dist(PBt, SA[0], SA[1])
-        _, cpB = point_segment_dist(PA, SB[0] @ R.T + t, SB[1] @ R.T + t)
-        dR, dt = procrustes2(np.vstack([PBt, cpB]), np.vstack([cpA, PA]))
-        R2, t2 = dR @ R, dR @ t + dt
-        r2 = sym_rms(R2, t2)
-        if r2 > r - 1e-9:  # converged (sub-nanometre improvement)
-            break
-        R, t, r = R2, t2, r2
+    # Refine several starting rotations, not just the coarse best: near-symmetric faces
+    # (e.g. rectangular wall strips) have a second basin ~180 deg away whose residual after
+    # refinement is only ~10-40 um, and the coarse grid can land in it (found at 1000 shards,
+    # 4 of 3056 true pairs). Candidates = circular local minima of the coarse residual within
+    # 3x (+0.2 mm) of the best, at most 4.
+    left, right = np.roll(rms_all, 1), np.roll(rms_all, -1)
+    minima = np.where((rms_all <= left) & (rms_all <= right))[0]
+    minima = minima[np.argsort(rms_all[minima])]
+    best_r = rms_all[minima[0]]
+    cands = [int(k) for k in minima if rms_all[k] <= 3 * best_r + 2e-4][:4]
+
+    def refine(R, t):
+        r = sym_rms(R, t)  # full-resolution residual (the coarse pass used every 2nd point)
+        # symmetric ICP: B points -> closest points on A's boundary, and A points -> closest
+        # points on (transformed) B's boundary, one Procrustes on both correspondence sets
+        for _ in range(icp_iters):
+            PBt = PB @ R.T + t
+            _, cpA = point_segment_dist(PBt, SA[0], SA[1])
+            _, cpB = point_segment_dist(PA, SB[0] @ R.T + t, SB[1] @ R.T + t)
+            dR, dt = procrustes2(np.vstack([PBt, cpB]), np.vstack([cpA, PA]))
+            R2, t2 = dR @ R, dR @ t + dt
+            r2 = sym_rms(R2, t2)
+            if r2 > r - 1e-9:  # converged (sub-nanometre improvement)
+                break
+            R, t, r = R2, t2, r2
+        return R, t, r
+
+    R, t, r = min((refine(Rs[k], np.zeros(2)) for k in cands), key=lambda x: x[2])
     return R, t, r
 
 

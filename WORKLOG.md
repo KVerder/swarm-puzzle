@@ -77,3 +77,31 @@ Asset invariants (volume conserved to 1e-6, every face has exactly one partner, 
 ### Stress sweep (`scripts/stress_assets.py`)
 - v1 (before fix 6): 48 builds, n ∈ {10, 30, 100, 300} × h ∈ {0, 0.5, 0.9} × 4 seeds: 2 failures, both n=300, h=0.5 (near-coplanar bisectors). Led to fix 6.
 - 1000 shards, fixed code: ~56 s per build, 3,050 adjacent pairs; first 4 builds clean.
+
+## 2026-12-10
+
+### Bug 7 (found at 1000 shards): oracle placed a shard flipped by 180°
+- Oracle at 1000 shards / 100 agents (Watts–Strogatz k=4, p=0.1): 995/997 correct, **1 wrong**. The oracle must be perfect, so this was an engine bug.
+- Cause: 4 of 3,056 true pairs have near-symmetric faces (4–7 boundary segments, roughly rectangular wall strips). The coarse rotation search landed in the basin ~180° away; ICP converged there with 7–41 µm residual (true orientation: ~1 µm).
+- Fix: refine up to 4 starting rotations (circular local minima of the coarse residual within 3× + 0.2 mm of the best), keep the lowest refined residual. Also fixed a related flaw: the ICP's starting residual was the half-resolution coarse value, which could stop refinement early.
+- After: all 3,056 true pairs recover the true pose (max error 1 µm / 0.004°). Regression test with a chamfered rectangle at 7 angles; stress check now also asserts alignment correctness for every true pair.
+- Oracle at 1000 shards / 100 agents: **997/997 correct in 42 ticks**, replay exact.
+
+### Performance
+- `held()`/`placed()` scanned all shards on every call (56 of 90 s in the 1000-shard oracle run). Now incremental sets; a randomized test checks them against a full recomputation after every tick (200 ticks of random snap/give/remove).
+- Collision broad phase vectorised (bounding spheres), narrow phase unchanged (manifold intersection volume).
+- 1000-shard oracle run: 90 s → 16.6 s, now dominated by the face alignment in `snap` (~15 ms each).
+
+### Stress sweep v2 (fixed code): 72/72 builds clean (n ∈ {10,30,100,300} × h ∈ {0,0.5,0.9} × 6 seeds), 1000 shards 6/6 clean.
+
+### Calibration, 30 shards, greedy agents, **no communication** (empty graph), 1500-tick limit, 2 seeds
+| agents | texture | σ=0 | σ=0.1 | σ=0.2 | σ=0.3 |
+|---|---|---|---|---|---|
+| 1 | on | 0.22, 0.37 | 0.22, 0.37 | 0.22, 0.37 | 0.11, 0.30 (1 wrong) |
+| 1 | off | 0.22, 0.37 | 0.22, 0.37 | 0.22, 0.37 | 0.07, 0.22 (2–3 wrong) |
+| 10 | on | 1.0, 1.0 | 1.0, 1.0 | 1.0, 1.0 | 0.48, 0.78 (14, 4 wrong) |
+| 10 | off | 1.0, 1.0 | 1.0, 1.0 | 1.0, 0.93 (1 wrong) | 0.48, 0.74 (12, 6 wrong) |
+(placed-correct fraction per seed)
+- A lone agent is **time-bound**: 1500 ticks = ~740 comparisons. Its few snaps are high-confidence ones, so noise up to 0.2 doesn't change them (checked in the logs: scores differ, decisions don't).
+- 10 silent agents solve 30 shards completely up to σ = 0.2. At σ = 0.3 wrong placements cascade (greedy never removes a wrong shard, and later shards snap onto wrong ones).
+- [INFERENCE] For 30 shards, the interesting regime for communication is σ ≈ 0.25–0.3, or bigger puzzles. A 100-shard calibration is next.

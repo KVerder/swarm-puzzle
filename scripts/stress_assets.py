@@ -13,6 +13,7 @@ import numpy as np
 
 from swarm import geometry as G
 from swarm.asset import build_puzzle, load_vase
+from swarm.fit import match_faces
 
 
 def check(pz) -> list[str]:
@@ -30,6 +31,12 @@ def check(pz) -> list[str]:
         cb = G.apply(pz.shards[b].true_pose, fb.centroid[None])[0]
         if np.linalg.norm(ca - cb) > 1e-5:
             errs.append(f"partner faces apart {a},{i}-{b},{j}")
+        # the engine's alignment must recover the true relative pose (snap correctness)
+        m = match_faces(fa, fb)
+        Tt = G.inv_pose(pz.shards[a].true_pose) @ pz.shards[b].true_pose
+        dt, dr = G.pose_distance(m.rel_pose, Tt, 0)
+        if dt > 1e-3 or dr > np.radians(2):
+            errs.append(f"alignment wrong for true pair {a},{i}-{b},{j}: {dt * 1e3:.2f} mm {np.degrees(dr):.1f} deg")
     allf = {(s.id, k) for s in pz.shards for k in range(len(s.faces))}
     if seen != allf:
         errs.append(f"{len(allf - seen)} faces without partner")

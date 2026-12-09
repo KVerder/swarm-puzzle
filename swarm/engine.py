@@ -119,15 +119,28 @@ class World:
         self._next_rid = 0
         self._pending: dict[int, tuple] = {}
         self.history: list[dict] = []  # every resolved action (for logs / replay)
+        # incremental indices (kept in sync by give/snap/remove; checked by tests)
+        self._placed: set[int] = {sid for sid, st in self.shards.items() if st.placed}
+        self._held: dict[int, set[int]] = {a: set() for a in self.agents}
+        for sid, st in self.shards.items():
+            if not st.placed and st.owner is not None:
+                self._held[st.owner].add(sid)
+        self._radius = np.array([np.linalg.norm(s.mesh.vertices, axis=1).max() for s in puzzle.shards])
         self._fidx = None  # face index cache, invalidated on place/remove
 
     # ------------------------------------------------------------ observations (free)
 
     def held(self, agent: int) -> list[int]:
-        return sorted(sid for sid, s in self.shards.items() if s.owner == agent and not s.placed)
+        return sorted(self._held[agent])
 
     def placed(self) -> list[int]:
-        return sorted(sid for sid, s in self.shards.items() if s.placed)
+        return sorted(self._placed)
+
+    def is_placed(self, sid: int) -> bool:
+        return sid in self._placed
+
+    def holds(self, agent: int, sid: int) -> bool:
+        return sid in self._held[agent]
 
     def owned_placed(self, agent: int) -> list[int]:
         return sorted(sid for sid, s in self.shards.items() if s.owner == agent and s.placed)
@@ -232,26 +245,23 @@ class World:
         return self._manifold_of(sid).transform(pose[:3, :].tolist())
 
     def collides(self, sid: int, pose: np.ndarray) -> list[int]:
-        """Placed shards that overlap shard sid at pose by more than the tolerance."""
-        s = self.pz.shards[sid]
-        r = float(np.linalg.norm(s.mesh.vertices, axis=1).max())
-        c = pose[:3, 3]
+        """Placed shards that overlap shard sid at pose by more than the tolerance.
+        Broad phase: bounding spheres (vectorised); narrow phase: manifold intersection."""
+        others = np.array([o for o in self._placed if o != sid], dtype=int)
+        if len(others) == 0:
+            return []
+        centres = np.array([self.shards[o].pose[:3, 3] for o in others])
+        near = np.linalg.norm(centres - pose[:3, 3], axis=1) <= self._radius[sid] + self._radius[others]
         me = None
         hits = []
-        for oid in self.placed():
-            if oid == sid:
-                continue
-            o = self.pz.shards[oid]
-            op = self.shards[oid].pose
-            ro = float(np.linalg.norm(o.mesh.vertices, axis=1).max())
-            if np.linalg.norm(op[:3, 3] - c) > r + ro:
-                continue
+        vol = self.pz.shards[sid].volume
+        for oid in sorted(others[near].tolist()):
             if me is None:
                 me = self._world_manifold(sid, pose)
-            inter = me ^ self._world_manifold(oid, op)
+            inter = me ^ self._world_manifold(oid, self.shards[oid].pose)
             if inter.is_empty():
                 continue
-            if inter.volume() > self.cfg.collision_frac * min(s.volume, o.volume):
+            if inter.volume() > self.cfg.collision_frac * min(vol, self.pz.shards[oid].volume):
                 hits.append(oid)
         return hits
 
@@ -293,7 +303,7 @@ class World:
         st = self.shards.get(sid)
         if st is None:
             raise ActionError(f"no shard {sid}")
-        if st.owner != agent or st.placed:
+        if sid not in self._held[agent]:
             raise ActionError(f"shard {sid} is not held by agent {agent}")
 
     def _require_face(self, sid: int, f: int) -> None:
@@ -387,6 +397,8 @@ class World:
         if to not in self.astate or not self.graph.has_edge(agent, to):
             raise ActionError(f"agent {to} is not a neighbour of {agent}")
         self.shards[sid].owner = to
+        self._held[agent].discard(sid)
+        self._held[to].add(sid)
         self.astate[to].inbox.append({"type": "gift", "shard": sid, "from": agent, "tick": self.tick})
         self._busy(agent, self.cfg.cost_give)
         return {}
@@ -406,6 +418,8 @@ class World:
             return {"placed": False, "collides_with": hits}
         st = self.shards[sid]
         st.placed, st.pose = True, pose
+        self._placed.add(sid)
+        self._held[agent].discard(sid)
         self._fidx = None
         return {"placed": True}
 
@@ -418,6 +432,8 @@ class World:
         if st.owner != agent:
             raise ActionError(f"shard {sid} was placed by agent {st.owner}, not {agent}")
         st.placed, st.pose = False, None
+        self._placed.discard(sid)
+        self._held[agent].add(sid)
         self._fidx = None
         self._busy(agent, self.cfg.cost_remove)
         return {}

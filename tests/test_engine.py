@@ -289,3 +289,33 @@ def test_seeded_action_order_resolves_conflicts(pz30):
     # whatever the order, the final physical state never has overlapping shards
     for sid in w.placed():
         assert w.collides(sid, w.shards[sid].pose) == []
+
+
+def test_incremental_indices_match_state(pz30, ring4):
+    """held()/placed() are cached sets; they must always equal a full recomputation."""
+    w = world(pz30, ring4, seed=2)
+    rng = np.random.default_rng(1)
+    part = pz30.true_partner()
+
+    def check():
+        assert set(w.placed()) == {s for s, st in w.shards.items() if st.placed}
+        for a in range(4):
+            assert set(w.held(a)) == {s for s, st in w.shards.items() if st.owner == a and not st.placed}
+
+    for _ in range(200):
+        for a in range(4):
+            if not w.is_idle(a):
+                continue
+            r = rng.random()
+            h = w.held(a)
+            if r < 0.4 and h:
+                sid = int(rng.choice(h))
+                opts = [(sid, fi) + part[(sid, fi)] for fi in range(w.n_faces(sid)) if w.is_placed(part[(sid, fi)][0])]
+                if opts:
+                    w.submit(a, ("snap",) + opts[0])
+            elif r < 0.6 and h:
+                w.submit(a, ("give", int(rng.choice(h)), int(rng.choice(w.neighbours(a)))))
+            elif r < 0.7 and w.owned_placed(a):
+                w.submit(a, ("remove", int(rng.choice(w.owned_placed(a)))))
+        w.step()
+        check()

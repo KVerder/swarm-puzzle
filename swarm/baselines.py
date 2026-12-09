@@ -21,11 +21,10 @@ class OracleAgent:
         self.partner = puzzle.true_partner()
 
     def act(self, w: World, me: int):
-        placed = set(w.placed())
         for sid in w.held(me):
             for fi in range(w.n_faces(sid)):
                 p = self.partner.get((sid, fi))
-                if p and p[0] in placed:
+                if p and w.is_placed(p[0]):
                     return ("snap", sid, fi, p[0], p[1])
         return None
 
@@ -103,7 +102,7 @@ class GreedyAgent:
             cand = q.pop()
             sid, fi, t, tf = cand
             self.tried[me].add(cand)
-            if sid in held and w.shards[t].placed:
+            if sid in held and w.is_placed(t):
                 self.last_fit[me] = cand
                 return ("fit", sid, fi, t, tf)
         return None
