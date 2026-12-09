@@ -105,3 +105,13 @@ Asset invariants (volume conserved to 1e-6, every face has exactly one partner, 
 - A lone agent is **time-bound**: 1500 ticks = ~740 comparisons. Its few snaps are high-confidence ones, so noise up to 0.2 doesn't change them (checked in the logs: scores differ, decisions don't).
 - 10 silent agents solve 30 shards completely up to σ = 0.2. At σ = 0.3 wrong placements cascade (greedy never removes a wrong shard, and later shards snap onto wrong ones).
 - [INFERENCE] For 30 shards, the interesting regime for communication is σ ≈ 0.25–0.3, or bigger puzzles. A 100-shard calibration is next.
+
+### Engine hardening (fuzz + malformed input)
+- `tests/test_fuzz.py`: 4 settings (ring, star, complete, path; noise 0–0.3), 120 ticks each of random valid and invalid actions from every agent. After every tick it checks: anchors never move; every non-anchor shard has exactly one integer owner; placed ⇔ has pose; cached held/placed indices equal a full recomputation; **no two placed shards overlap**. Then the log must replay exactly. Passes.
+- Bugs found by feeding malformed arguments (what an LLM tool call could send):
+  8. `give(shard, 1.0)` was accepted, and the state would then hold `owner = 1.0` (a float), which breaks digests and replay.
+  9. `fit(True, ...)` was accepted as shard 1.
+  10. An empty action `()` crashed the engine (uncaught ValueError).
+  Fix: every argument must be an integer (numpy ints accepted and converted; bools, floats and strings rejected with an error). A rejected action costs no ticks [INFERENCE: the LLM harness will charge tokens for it anyway; revisit if agents spam invalid calls].
+- Logs now record the code version (git commit + whether `swarm/` had uncommitted changes). Replay of a log made by different code reports a note. Found because a calibration log written before the alignment fix no longer replayed: an expected divergence, now labelled as such instead of looking like nondeterminism.
+- `scripts/render_run.py`: replays a log and renders the final state (correct = glaze colours, wrong = red, anchors = green) to PNG + GLB. A 30-shard run, 10 agents, σ = 0.3 (`docs/example_run_noise0.3.png`): the 12 wrong shards visibly stick out at wrong angles, which confirms the placement metric matches what you see.

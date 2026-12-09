@@ -311,7 +311,16 @@ class World:
             raise ActionError(f"shard {sid} has no face {f}")
 
     def _do(self, agent: int, action: tuple) -> dict:
-        kind, *args = action
+        if not isinstance(action, (tuple, list)) or not action or not isinstance(action[0], str):
+            raise ActionError(f"malformed action {action!r}: expected (name, int, ...)")
+        kind, *raw = action
+        # every action argument is an integer id; reject bools/floats/strings (an LLM tool call
+        # sending 1.0 or "1" must not silently become a valid id, or float ids leak into state)
+        args = []
+        for x in raw:
+            if isinstance(x, (bool, np.bool_)) or not isinstance(x, (int, np.integer)):
+                raise ActionError(f"bad arguments for {kind}: {x!r} is not an integer")
+            args.append(int(x))
         handler = getattr(self, f"_act_{kind}", None)
         if handler is None:
             raise ActionError(f"unknown action {kind!r}")

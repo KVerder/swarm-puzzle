@@ -20,6 +20,21 @@ import networkx as nx
 from .engine import EngineConfig, World, _jsonable
 
 
+def code_version() -> dict:
+    """Git commit of the code that produced a log (replays of logs made by other code
+    versions are not expected to match: fit/alignment changes alter scores and poses)."""
+    import subprocess
+    root = Path(__file__).resolve().parents[1]
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
+                                timeout=5).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "swarm"], cwd=root,
+                                    capture_output=True, text=True, timeout=5).stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        commit, dirty = "unknown", True
+    return {"commit": commit or "unknown", "swarm_dirty": dirty}
+
+
 class RunLogger:
     def __init__(self, path: str | Path, world: World, meta: dict | None = None):
         self.path = Path(path)
@@ -32,7 +47,7 @@ class RunLogger:
                     "engine": world.config_dict(), "n_agents": world.n_agents,
                     "edges": [list(e) for e in world.graph.edges],
                     "ownership": {str(k): v for k, v in world.initial_ownership.items()},
-                    "meta": meta or {}})
+                    "code": code_version(), "meta": meta or {}})
 
     def write(self, obj: dict) -> None:
         self.f.write(json.dumps(_jsonable(obj)) + "\n")
@@ -72,6 +87,12 @@ def replay(path: str | Path, puzzle) -> tuple[World, bool, list[str]]:
     own = {int(k): v for k, v in hdr["ownership"].items()}
     w = World(puzzle, g, cfg, ownership=own)
     problems = []
+    now = code_version()
+    then = hdr.get("code", {"commit": "unknown"})
+    if then.get("commit") != now["commit"] or then.get("swarm_dirty") or now["swarm_dirty"]:
+        problems.append(f"note: log made by code {then.get('commit', '?')[:8]}"
+                        f"{' (dirty)' if then.get('swarm_dirty') else ''}, replaying with "
+                        f"{now['commit'][:8]}{' (dirty)' if now['swarm_dirty'] else ''}")
     pending: dict[int, list] = {}
     for r in recs[1:]:
         if r["type"] == "action":
@@ -89,7 +110,9 @@ def replay(path: str | Path, puzzle) -> tuple[World, bool, list[str]]:
                 problems.append(f"action results differ at tick {t}")
             if w.state_digest() != r["digest"]:
                 problems.append(f"digest mismatch at tick {r['tick']}")
-    ok = not problems and (recs[-1]["type"] != "final" or recs[-1]["digest"] == w.state_digest())
+    real = [p for p in problems if not p.startswith("note:")]
+    ok = not real and (recs[-1]["type"] != "final" or recs[-1]["digest"] == w.state_digest())
     if recs[-1]["type"] == "final" and recs[-1]["digest"] != w.state_digest():
         problems.append("final digest mismatch")
+        ok = False
     return w, ok, problems

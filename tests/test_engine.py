@@ -319,3 +319,29 @@ def test_incremental_indices_match_state(pz30, ring4):
                 w.submit(a, ("remove", int(rng.choice(w.owned_placed(a)))))
         w.step()
         check()
+
+
+@pytest.mark.parametrize("bad", [
+    (), ("fit",), (3, 1), ["fit", "0", 0, 0, 0], ("fit", 0, "0", 0, 0), ("fit", 0, 0.0, 0, 0),
+    ("fit", 0, None, 0, 0), ("give", 0, 1.0), ("fit", True, 0, 0, 0), ("remove", [1]), "fit",
+    ("accept_compare", "x"), ("snap", 0, 0, None, 0),
+])
+def test_malformed_actions_rejected_cleanly(pz16, bad):
+    w = world(pz16, nx.cycle_graph(3))
+    w.submit(0, bad)
+    r = w.step()[0]
+    assert r["ok"] is False and r["error"]
+    assert set(w.placed()) == set(pz16.anchors)
+    assert w.is_idle(0)  # a rejected action costs no time
+    assert all(st.owner is None or type(st.owner) is int for st in w.shards.values())
+    assert set(w.held(0)) | set(w.held(1)) | set(w.held(2)) == {s.id for s in pz16.shards} - set(pz16.anchors)
+
+
+def test_numpy_integer_arguments_accepted(pz16):
+    w = world(pz16, nx.cycle_graph(3))
+    h = w.held(0)[0]
+    r = do(w, 0, ("fit", np.int64(h), np.int32(0), np.int64(pz16.anchors[0]), 0))
+    assert r["ok"]
+    from swarm.engine import _jsonable
+    import json
+    json.dumps(_jsonable(w.history[-1]))  # logged action is serialisable

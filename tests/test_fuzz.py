@@ -1,0 +1,106 @@
+"""Fuzz the engine with random (valid and invalid) actions from many agents and check
+physical / bookkeeping invariants after every tick, then replay the log exactly."""
+import networkx as nx
+import numpy as np
+import pytest
+
+from swarm.engine import EngineConfig, World
+from swarm.runlog import RunLogger, replay
+
+
+def random_action(w: World, a: int, rng: np.random.Generator, part):
+    n_shards = len(w.pz.shards)
+    r = rng.random()
+    held = w.held(a)
+    placed = w.placed()
+    nb = w.neighbours(a)
+    any_shard = int(rng.integers(n_shards))
+    if r < 0.05:
+        return ("wait",)
+    if r < 0.10:  # garbage
+        return [("fly",), ("fit", 1), ("snap", -1, 0, 0, 0), ("give", any_shard, 999),
+                ("accept_compare", 12345), ("remove", any_shard)][int(rng.integers(6))]
+    if r < 0.35:
+        s = int(rng.choice(held)) if held and rng.random() < 0.9 else any_shard
+        t = int(rng.choice(placed + held)) if rng.random() < 0.9 else any_shard
+        return ("fit", s, int(rng.integers(6)), t, int(rng.integers(6)))
+    if r < 0.60:
+        if held and rng.random() < 0.5:  # a true snap if possible
+            sid = int(rng.choice(held))
+            for fi in range(w.n_faces(sid)):
+                p = part[(sid, fi)]
+                if w.is_placed(p[0]):
+                    return ("snap", sid, fi, p[0], p[1])
+        s = int(rng.choice(held)) if held else any_shard
+        t = int(rng.choice(placed))
+        return ("snap", s, int(rng.integers(w.n_faces(s))), t, int(rng.integers(w.n_faces(t))))
+    if r < 0.70:
+        own = w.owned_placed(a)
+        return ("remove", int(rng.choice(own)) if own and rng.random() < 0.8 else any_shard)
+    if r < 0.82:
+        to = int(rng.choice(nb)) if nb and rng.random() < 0.85 else int(rng.integers(w.n_agents))
+        return ("give", int(rng.choice(held)) if held else any_shard, to)
+    if r < 0.92:
+        to = int(rng.choice(nb)) if nb else int(rng.integers(w.n_agents))
+        theirs = w.held(to)
+        return ("request_compare", int(rng.choice(held)) if held else any_shard, 0, to,
+                int(rng.choice(theirs)) if theirs else any_shard, 0)
+    inbox = [m for m in w.astate[a].inbox if m["type"] == "compare_request"]
+    if inbox:
+        m = inbox[int(rng.integers(len(inbox)))]
+        return ("accept_compare" if rng.random() < 0.8 else "decline_compare", m["rid"])
+    return ("wait",)
+
+
+def check_invariants(w: World, initial_total: int):
+    pz = w.pz
+    # every shard: exactly one status; anchors fixed
+    owners = {}
+    for sid, st in w.shards.items():
+        if st.anchor:
+            assert st.placed and st.owner is None
+            assert np.allclose(st.pose, pz.shards[sid].true_pose)
+        else:
+            assert st.owner is not None and 0 <= st.owner < w.n_agents
+            assert (st.pose is not None) == st.placed
+        owners[sid] = st.owner
+    assert len(owners) == initial_total
+    # cached indices agree with the state
+    assert set(w.placed()) == {s for s, st in w.shards.items() if st.placed}
+    for a in w.agents:
+        assert set(w.held(a)) == {s for s, st in w.shards.items() if st.owner == a and not st.placed}
+    # no two placed shards overlap beyond tolerance
+    for sid in w.placed():
+        assert w.collides(sid, w.shards[sid].pose) == []
+
+
+@pytest.mark.parametrize("graph_fn,seed,noise", [
+    (lambda: nx.cycle_graph(5), 0, 0.0),
+    (lambda: nx.star_graph(4), 1, 0.2),
+    (lambda: nx.complete_graph(3), 2, 0.1),
+    (lambda: nx.path_graph(4), 3, 0.3),
+])
+def test_fuzz_invariants_and_replay(tmp_path, pz16, graph_fn, seed, noise):
+    g = graph_fn()
+    w = World(pz16, g, EngineConfig(seed=seed, noise_sigma=noise, cost_fit=1, cost_snap=1, request_ttl=3))
+    rng = np.random.default_rng(seed)
+    part = pz16.true_partner()
+    path = tmp_path / "fuzz.jsonl"
+    lg = RunLogger(path, w)
+    n_ok = n_err = 0
+    for _ in range(120):
+        for a in w.agents:
+            if rng.random() < 0.85:
+                w.submit(a, random_action(w, a, rng, part))
+        res = w.step()
+        n_ok += sum(r["ok"] for r in res.values())
+        n_err += sum(not r["ok"] for r in res.values())
+        lg.after_step()
+        check_invariants(w, len(pz16.shards))
+    lg.final({})
+    lg.close()
+    assert n_ok > 50 and n_err > 20  # both paths exercised
+    kinds = {h["action"][0] for h in w.history if h["result"]["ok"]}
+    assert {"fit", "snap", "give", "request_compare"} <= kinds
+    w2, ok, problems = replay(path, pz16)
+    assert ok, problems[:5]
