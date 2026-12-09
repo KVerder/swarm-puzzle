@@ -14,6 +14,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 - [x] Calibrate noise σ (30 and 100 shards, greedy, no comms; see WORKLOG). 100 shards with σ 0.1–0.2 leaves room below ceiling
 - [ ] Decide noise σ and tick limit for the first topology sweep (needs comms layer)
 
+- [x] Process metrics from logs: accuracy over time, t50/t90, removals, gives (`swarm/analysis.py`)
+
 ## Later (not this session)
 - [ ] [C] Comms layer: inbox, token budget, per-message cap
 - [ ] [D] LLM agent harness, prompts, tool schemas

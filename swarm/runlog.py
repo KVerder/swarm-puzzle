@@ -3,6 +3,8 @@
 Line types
 - {"type":"header", ...}       puzzle id/params, engine config, graph edges, ownership, agents
 - {"type":"action", ...}       every resolved action with its result (tick, agent, action, result)
+- {"type":"eval", ...}         analysis-only truth: each successful placement/removal and
+                               whether the placement was correct (agents never see this)
 - {"type":"tick", ...}         end-of-tick state digest (and score snapshot every k ticks)
 - {"type":"final", ...}        final scores, ticks used, digest
 
@@ -18,6 +20,7 @@ from pathlib import Path
 import networkx as nx
 
 from .engine import EngineConfig, World, _jsonable
+from .scoring import pose_ok
 
 
 def code_version() -> dict:
@@ -56,6 +59,15 @@ class RunLogger:
         w = self.world
         for h in w.history[self._n_hist:]:
             self.write({"type": "action", **h})
+            # analysis-only ground truth (never shown to agents): was a placement correct?
+            if h["result"].get("ok") and h["action"][0] == "snap" and h["result"].get("placed"):
+                sid = int(h["action"][1])
+                self.write({"type": "eval", "tick": h["tick"], "event": "placed", "shard": sid,
+                            "agent": h["agent"],
+                            "correct": bool(pose_ok(w.shards[sid].pose, w.pz.shards[sid].true_pose))})
+            elif h["result"].get("ok") and h["action"][0] == "remove":
+                self.write({"type": "eval", "tick": h["tick"], "event": "removed",
+                            "shard": int(h["action"][1]), "agent": h["agent"]})
         self._n_hist = len(w.history)
         rec = {"type": "tick", "tick": w.tick, "digest": w.state_digest()}
         if scores is not None:

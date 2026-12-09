@@ -1,0 +1,57 @@
+"""Process metrics from a run log alone (no replay needed): accuracy over time, time to
+50 % / 90 % correct, wrong placements, removals, gives, joint compares, per-agent activity.
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+import numpy as np
+
+from .runlog import read_log
+
+
+def timeline(path) -> dict:
+    recs = read_log(path)
+    hdr = recs[0]
+    n_free = hdr["puzzle_params"]["n_shards"] - len(hdr["anchors"])
+    end = max((r.get("tick", 0) for r in recs if r["type"] in ("tick", "final")), default=0)
+    correct = np.zeros(end + 1, int)
+    wrong = np.zeros(end + 1, int)
+    state: dict[int, bool] = {}   # placed shard -> correct?
+    events = sorted((r for r in recs if r["type"] == "eval"), key=lambda r: r["tick"])
+    k = 0
+    c = w = 0
+    for t in range(end + 1):
+        while k < len(events) and events[k]["tick"] <= t:
+            e = events[k]
+            if e["event"] == "placed":
+                state[e["shard"]] = e["correct"]
+                c += e["correct"]
+                w += not e["correct"]
+            elif e["event"] == "removed" and e["shard"] in state:
+                was = state.pop(e["shard"])
+                c -= was
+                w -= not was
+            k += 1
+        correct[t], wrong[t] = c, w
+    frac = correct / n_free if n_free else np.ones_like(correct, float)
+
+    def first(th):
+        idx = np.where(frac >= th)[0]
+        return int(idx[0]) if len(idx) else None
+
+    acts = [r for r in recs if r["type"] == "action"]
+    kinds = Counter((r["action"][0], r["result"]["ok"]) for r in acts)
+    per_agent = Counter(r["agent"] for r in acts)
+    removed_wrong = sum(1 for e in events if e["event"] == "removed")
+    return {
+        "n_free": n_free, "ticks": end, "correct": correct, "wrong": wrong, "frac_correct": frac,
+        "t50": first(0.5), "t90": first(0.9), "t100": first(1.0),
+        "final_correct": int(c), "final_wrong": int(w),
+        "placements": sum(1 for e in events if e["event"] == "placed"),
+        "wrong_placements_total": sum(1 for e in events if e["event"] == "placed" and not e["correct"]),
+        "removals": removed_wrong,
+        "gives": kinds[("give", True)], "joint_compares": kinds[("accept_compare", True)],
+        "fits": kinds[("fit", True)], "failed_actions": sum(v for (k_, ok), v in kinds.items() if not ok),
+        "actions_per_agent": dict(per_agent),
+    }

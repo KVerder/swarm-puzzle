@@ -161,3 +161,7 @@ Joint compare can establish that two **unplaced** shards fit, but `snap` needs a
 - Fix: σ = 0.5 × uniform seed spacing, where spacing = √(mid-wall area / n). The dust cut is now 2 % of the *mean* shard volume (vase volume / n), a fixed reference.
 - After (3 seeds each): shard count within ~1 % of n at every (n, h), one exception (27 of 30). Size spread (CV) increases with h at every n: about 0.55 / 0.9 / 1.4 for h = 0 / 0.5 / 0.9. h now means the same thing at every shard count. Regression test added.
 - Cached builds rebuilt. Calibration results above were measured on h = 0 puzzles, so they are unaffected.
+
+### Process metrics from logs (`swarm/analysis.py`)
+- The logger now also writes analysis-only `eval` lines: every successful placement with whether it was correct, and every removal. These are ground truth, so they live only in the log; the engine's action results (what an agent could be shown) carry no correctness field (tested).
+- `timeline(log)` builds the correct/wrong curve per tick from the log alone (no replay), plus t50 / t90 / t100, total wrong placements, removals, gives, joint compares, failed actions and actions per agent. Tested against final scores for oracle, random and noisy greedy runs, including a place-then-remove sequence.
