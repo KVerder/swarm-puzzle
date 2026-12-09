@@ -142,3 +142,47 @@ def run(world: World, agents, max_ticks: int, logger=None, score_every: int = 0,
     if logger:
         logger.final(final)
     return final
+
+
+class ShareAgent(GreedyAgent):
+    """Greedy, plus the physical-sharing actions (no messages; the comms layer isn't built):
+    - accepts incoming compare requests when idle;
+    - after a full scan finds nothing above `threshold` for a held shard, gives that shard to a
+      random graph neighbour (shards wander through the network until someone can place them);
+    - occasionally asks a neighbour to jointly compare one of its shards with one of theirs.
+    Mainly a load test for give / joint compare; not a research agent."""
+
+    def __init__(self, *a, p_request: float = 0.05, **kw):
+        super().__init__(*a, **kw)
+        self.p_request = p_request
+        self.failed: dict[int, dict[int, int]] = {}   # agent -> shard -> scans without a match
+        self.known_pairs: list[tuple] = []             # (agent, my shard, my face, other, face, score)
+
+    def act(self, w: World, me: int):
+        for m in w.read_inbox(me):
+            if m["type"] == "compare_request" and w.holds(me, m["your_shard"]):
+                return ("accept_compare", m["rid"])
+            if m["type"] == "compare_result":
+                self.known_pairs.append((me, m["my_shard"], m["my_face"], m["their_shard"], m["their_face"], m["score"]))
+        held = w.held(me)
+        nb = w.neighbours(me)
+        if held and nb and self.rng.random() < self.p_request:
+            to = int(self.rng.choice(nb))
+            theirs = w.held(to)
+            if theirs:
+                s = int(self.rng.choice(held))
+                t = int(self.rng.choice(theirs))
+                return ("request_compare", s, int(self.rng.integers(w.n_faces(s))), to, t,
+                        int(self.rng.integers(w.n_faces(t))))
+        # give away a shard that failed two full scans
+        fails = self.failed.setdefault(me, {})
+        for sid in held:
+            if fails.get(sid, 0) >= 2 and nb:
+                fails.pop(sid)
+                return ("give", sid, int(self.rng.choice(nb)))
+        q = self.queue.get(me)
+        if q is not None and not q and self.best.get(me) is None:
+            for sid in held:  # a whole scan ended without a usable candidate
+                fails[sid] = fails.get(sid, 0) + 1
+            self.tried[me] = {c for c in self.tried.get(me, set()) if c[0] not in held}
+        return super().act(w, me)

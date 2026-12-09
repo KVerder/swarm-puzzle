@@ -379,3 +379,21 @@ def test_submit_unknown_agent_and_bad_ownership(pz16):
         World(pz16, nx.cycle_graph(3), ownership={sid: 1.0 for sid in free})        # float id
     w = World(pz16, nx.cycle_graph(3), ownership={sid: 2 for sid in free})          # all to one agent
     assert len(w.held(2)) == len(free) and w.held(0) == []
+
+
+def test_accept_waits_for_busy_requester(pz30, path3):
+    w = world(pz30, path3, cost_joint_fit=2, cost_fit=4)
+    a_s, b_s = w.held(0)[0], w.held(1)[0]
+    rid = do(w, 0, ("request_compare", a_s, 0, 1, b_s, 0))["rid"]
+    t_req = w.tick
+    # requester starts a long fit (busy 4 ticks); neighbour accepts during it
+    w.submit(0, ("fit", a_s, 0, pz30.anchors[0], 0))
+    w.step()
+    busy_until = w.astate[0].busy_until
+    w.submit(1, ("accept_compare", rid))
+    r = w.step()[1]
+    assert r["ok"]
+    assert w.astate[0].busy_until == busy_until + 2
+    assert w.astate[1].busy_until == busy_until + 2
+    assert any(m["type"] == "compare_result" for m in w.read_inbox(0))
+    assert t_req < busy_until

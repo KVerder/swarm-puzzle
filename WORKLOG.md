@@ -139,3 +139,13 @@ Cells: correct/wrong placements per seed.
 - Read through `engine.py`. Fixed: `submit()` with an unknown agent id crashed later inside `step()` (now a ValueError at submit time); a custom ownership map wasn't validated (a missing shard gave an unclear KeyError, and a float or out-of-range agent id was accepted). Both tested.
 - Checked and left as is (deterministic, intended): joint-compare acceptance depends on the seeded within-tick order (if the requester's own action resolves first, it is busy and the accept fails); requests can be accepted in ticks t+1 … t+ttl; snapping onto an already-mated face is caught by the collision check (tested).
 - **Cross-process determinism**: same build + 6-agent noisy greedy run under PYTHONHASHSEED 1, 2, 3 → identical puzzle hash, identical final state digest, identical score. Added as a test (subprocesses with different hash seeds).
+
+### Load test of give / joint compare (`ShareAgent`, 100 shards, 10 agents, σ = 0.1, 1500 ticks)
+- `ShareAgent` = greedy + accepts compare requests + occasionally requests one + gives away shards it failed to place in 2 full scans. It is a load test, not a research agent.
+- **Protocol flaw found**: accepting required the requester to be idle in that same tick. Requesters keep working, so 253–269 of ~340 accepts failed with "requester busy" (~76 %). Fix: an accepted compare starts when the requester finishes its current action (the acceptor waits), then both are busy for the cost. Accept success went from 24 % to 98 % (298/303). Test added.
+- With 400-candidate scans, a full scan takes ~800 ticks, so the "give after 2 failed scans" rule never fired in 1500 ticks. With 60-candidate scans, 8 gives happened on a ring. Gives are also covered by the fuzz test.
+- Remaining "busy" errors (~1 %): an agent's own action is pre-empted in the same tick by a neighbour accepting its compare request. Deterministic and intended.
+- All runs replay exactly.
+
+### Design gap (needs a decision, not fixed)
+Joint compare can establish that two **unplaced** shards fit, but `snap` needs a placed target, so they cannot be joined off the vase (no "glue two sherds into a sub-assembly"). Options: (a) keep as is; joint compare is then only information ("place Y right after X"); (b) add a pre-assembly action that fuses two held shards into one rigid group. (b) changes the puzzle (bottom-up assembly) and the scoring path. [INFERENCE] (a) is simpler and keeps the anchors meaningful; (b) is closer to how people actually reassemble pottery.

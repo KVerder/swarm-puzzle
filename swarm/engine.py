@@ -7,8 +7,9 @@ Rules (decided 2026-12-09, see BUILD_PLAN.md):
   placed it; only that agent can remove it. Anchors can never be removed.
 - fit = physically holding two edges together: one comparison at a time per agent, costs
   ticks. Scope: shard A held by the caller x shard B held by the caller or placed.
-- Joint compare with a graph neighbour: request_compare -> neighbour accept_compare; both
-  agents are busy for the cost and each receives a score with its own noise.
+- Joint compare with a graph neighbour: request_compare -> neighbour accept_compare; the
+  compare starts when the requester is free (the acceptor waits), both are busy for the
+  cost, and each receives a score with its own noise.
 - give(shard, neighbour): only along graph edges; ownership moves with the shard.
 - snap: engine solves the exact pose from geometry; rejected on collision.
 - Synchronous ticks. Each tick, every idle agent may submit one action. Actions resolve in a
@@ -388,12 +389,14 @@ class World:
         if st.owner != q.frm or st.placed:
             self._requests.pop(rid)
             raise ActionError(f"requester no longer holds shard {q.frm_shard}")
-        if not self.is_idle(q.frm):
-            raise ActionError(f"requester {q.frm} is busy")
         self._requests.pop(rid)
-        cost = self.cfg.cost_joint_fit
-        self._busy(agent, cost)
-        self._busy(q.frm, cost)
+        # The compare starts when the requester finishes its current action (the acceptor
+        # waits for it); both are then busy for the cost. Requiring both to be idle in the same
+        # tick made ~76 % of accepts fail in a 10-agent load test (WORKLOG).
+        start = max(self.tick, self.astate[q.frm].busy_until)
+        end = start + self.cfg.cost_joint_fit
+        self.astate[agent].busy_until = end
+        self.astate[q.frm].busy_until = end
         s_me = self.noisy_score(agent, q.to_shard, q.to_face, q.frm_shard, q.frm_face)
         s_them = self.noisy_score(q.frm, q.frm_shard, q.frm_face, q.to_shard, q.to_face)
         self.astate[q.frm].inbox.append({"type": "compare_result", "rid": rid, "with": agent,

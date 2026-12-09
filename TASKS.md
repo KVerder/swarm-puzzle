@@ -23,6 +23,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 - [ ] Gravity / support: removing a shard leaves attached shards floating
 
 ## Design decisions still open
+- [ ] Sub-assemblies: may two matching *unplaced* shards be glued off the vase? (now: no; joint compare is information only; see WORKLOG)
+- [ ] Should held (unplaced) shards of other agents be visible to everyone? `World.held(a)` is public to code; decide what the LLM observation shows
 - [ ] Shard counts per difficulty (proposal: 30 / 100 / 1000)
 - [ ] Synchronous vs async rounds (built synchronous)
 - [ ] Token budget size and per-message cap
