@@ -201,3 +201,4 @@ Joint compare can establish that two **unplaced** shards fit, but `snap` needs a
   - The Chrome extension couldn't reach this machine's localhost, and there is no X display, so **actual WebGL pixels are not verified**. Open the file in a normal browser to check.
   - Logic: `tests/viewer/harness.mjs` runs the page script under Node with the real three.js + jsdom (renderer stubbed) and checks, at **every one of 1,501 ticks**, that the correct/wrong counts and visible shards match `timeline()` from the log, and that every visible shard's matrix equals its logged pose.
   - Found on the way: the exporter stamped events one tick later than the log's convention, which could show a placement one tick late. Fixed; the all-tick check passes.
+- End-to-end on the build that exposed bug 11 (1000 shards, h = 0.9, seed 1; 100 agents, small-world): oracle 997/997 correct in 41 ticks.

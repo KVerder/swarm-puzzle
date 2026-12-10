@@ -4,7 +4,7 @@ LLM agent swarms on static communication networks reassemble a broken 3D vase. T
 
 ![exploded 30-shard puzzle](docs/exploded_30.png)
 
-**Status:** the physical world is built and tested: fracture pipeline, world engine, scoring, logs with exact replay, and rule-based baselines. The communication layer and the LLM agent harness come next.
+**Status:** built and tested: fracture pipeline, world engine, communication layer (neighbour-only messages, shared token budget), scoring, logs with exact replay, process metrics, a persistent fit cache, a replay viewer and rule-based baselines (123+ tests). Next: the LLM agent harness, after a few design decisions listed in `TASKS.md`.
 - `BUILD_PLAN.md`: design
 - `WORKLOG.md`: everything built, measured and fixed, with numbers
 - `TASKS.md`: open work
@@ -14,7 +14,7 @@ Asset: [Antique Ceramic Vase 01](https://polyhaven.com/a/antique_ceramic_vase_01
 ## Setup
 ```bash
 uv sync
-uv run pytest            # 84 tests, ~2 min
+uv run pytest            # ~125 tests, ~3 min
 ```
 
 ## Use
@@ -30,6 +30,12 @@ uv run python scripts/calibrate.py --puzzle build/p100_h0_s1 --agents 1 10 --noi
 
 # replay a run log and render its final state (red = wrongly placed, green = anchors)
 uv run python scripts/render_run.py runs/calibration/<run>.jsonl build/p30_h0_s1 out.png
+
+# export a self-contained HTML replay viewer (tick slider, colour modes)
+uv run python scripts/export_viewer.py runs/calibration/<run>.jsonl build/p30_h0_s1 replay.html
+
+# end-to-end check: oracle must be perfect on every build
+uv run python scripts/oracle_sweep.py --n 30 100 --het 0 0.9 --seeds 2
 ```
 
 ```python
@@ -50,10 +56,13 @@ print(run(w, GreedyAgent(), max_ticks=2000, logger=log))
 |---|---|
 | `swarm/asset.py` | Voronoi fracture with seeds on the wall mid-surface; planar fracture faces; ground-truth adjacency; anchors; random local frames and shuffled ids, faces and triangles (no leakage) |
 | `swarm/fit.py`, `geometry.py` | face-against-face alignment (coarse rotation search plus multi-start symmetric ICP); score = geometry × area ratio × seam-colour agreement |
-| `swarm/engine.py` | synchronous ticks; `fit`, `request/accept/decline_compare`, `give`, `snap`, `remove`, `wait`; scope and neighbour rules; per-agent deterministic noise; collision check |
+| `swarm/engine.py` | synchronous ticks; `fit`, `request/accept/decline_compare`, `give`, `snap`, `remove`, `wait`; scope and neighbour rules; per-agent deterministic noise; collision check; messages to graph neighbours with a shared token budget, per-message cap and rate limit |
 | `swarm/scoring.py` | adjacency accuracy (primary), correct/wrong placements, silhouette IoU, SSIM |
 | `swarm/runlog.py` | JSONL logs (header with config, graph, ownership, code version; every action and result; per-tick state digests) and exact replay |
-| `swarm/baselines.py` | oracle (100 %), random (floor), greedy rule-based agent, runner |
+| `swarm/analysis.py` | from a log alone: correct/wrong over time, t50/t90, removals, gives, joint compares, messages per edge, tokens |
+| `swarm/fitcache.py` | per-puzzle SQLite cache of fit results, shared across runs and processes; results bit-identical |
+| `swarm/baselines.py` | oracle (100 %), random (floor), greedy and sharing rule-based agents, runner |
+| `scripts/export_viewer.py` | one-file HTML replay of a run (three.js) |
 
 Agent rules: each agent holds shards and acts only on its own. Comparing two edges is a physical act: one comparison at a time, and it costs ticks. An agent can compare a held shard against another held shard or a placed one, or with a graph neighbour's held shard through a joint compare. Shards can be given to graph neighbours. `snap` solves the exact pose from geometry and rejects collisions.
 
