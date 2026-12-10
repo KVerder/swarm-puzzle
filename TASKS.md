@@ -3,6 +3,12 @@
 Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for everything done are in `WORKLOG.md`.
 
 ## Decisions needed (block the next phase)
+- [ ] **Iterated rounds with LLM agents (user, 2026-12-10)**: 10 tries per agent group, only the 10th scored; between tries each agent writes a personal strategy log, and agents plan together over the network. No hand-tuned agent behaviour. Blocked on:
+  - which LLM (no LLM is used yet: all agents so far are rule-based Python), and the budget;
+  - whether the LLM's thinking time counts against the 10-minute physical clock;
+  - same broken vase every try, or a fresh fracture per try (a fresh one stops agents memorising the answer);
+  - what agents see after a practice try (e.g. which of their placements were wrong);
+  - planning phase limits: exchanges per phase, tokens per message, log length.
 - [ ] **Confirm two choices made while building pooling (2026-12-10):** (1) joint compare may target a *placed* shard ("second opinion"), otherwise no two agents can read the same held × placed pair; (2) perceived face sizes carry 15 % per-agent noise (exact sizes leaked the solution).
 - [ ] **Next sweep design**: the first sweep shows a degree threshold set by the pooling rule (z, τ, n_max), and no flip. Options: sweep n_max and helping cost; add removal/warnings (cascades are the main error); add a copying channel (claims gossip with hops > 1) to test for a Lazer & Friedman flip.
 - [ ] **Sub-assemblies**: may two matching *unplaced* shards be glued off the vase? Now: no, so joint compare is information only.
