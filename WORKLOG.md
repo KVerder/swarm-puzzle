@@ -349,3 +349,10 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
   - Render cost unchanged (0.19 s per 720² view); scene build 1.6 s instead of 0.4 s. Comparison image: `docs/render_flat_vs_textured.png`. Test: UVs inside the texture, break faces on the clay strip, colours sampled through the UVs match the puzzle's own triangle colours.
 - **Files policy** (user): every deliverable lives in the project folder (`docs/` for videos, images and guides; `runs/` for raw logs and videos) and is kept current with the code.
 - Demo `docs/physical_textured_60fps.mp4`: 15 s, 10 agents, complete graph, 901 frames at 60 fps, 375 s wall time (25× slower than real time).
+
+## 2026-12-10 (later): local LLM with Ollama (user: open-source model, Qwen, home PC)
+- Found: Ollama 0.40.14 running as a service (`/usr/local/bin`), plus a second install (Manjaro package 0.40.16, `/usr/bin`). GPU in use. No small Qwen pulled.
+- Current small Qwen in Ollama: qwen3.5 (0.8b/2b/4b/9b fit 10 GB VRAM; tools + thinking) [SOURCE](https://ollama.com/library/qwen3.5). Ollama's default context under 24 GB VRAM is 4k tokens [SOURCE](https://docs.ollama.com/context-length); default parallel requests 1 [SOURCE](https://docs.ollama.com/faq).
+- Built `scripts/ollama_check.py` (stdlib HTTP only): real observation → one tool call → engine. Tested with gemma4:12b (already installed): 8/8 valid actions; 1.2 s per decision alone, 3.3 s each with 4 concurrent agents (~1 decision/s total); prompt ~1,800 tokens; ~150 tokens/s.
+- [INFERENCE] ~50,000 calls per agent group (10 agents × 10 rounds) → ~14 h at 1 decision/s, so the physics clock should pause while agents think, and trials should be small.
+- Guide: `docs/OLLAMA_GUIDE.md`.

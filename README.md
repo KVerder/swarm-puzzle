@@ -70,6 +70,7 @@ print(run(w, GreedyAgent(), max_ticks=2000, logger=log))
 | `swarm/physics.py`, `physrun.py` | physical time: PyBullet table, every action is a motion whose duration comes from distance and speed limits; timed runs (e.g. 60 s) rendered to MP4 |
 | `scripts/physical_run.py` | one timed, rendered physical run |
 | `scripts/export_viewer.py` | one-file HTML replay of a run (three.js) |
+| `scripts/ollama_check.py` | checks that a local Ollama model can play: one real observation → one tool call → run in the engine (guide: `docs/OLLAMA_GUIDE.md`) |
 
 Agent rules: each agent holds shards and acts only on its own. Comparing two edges is a physical act: one comparison at a time, and it costs ticks. An agent can compare a held shard against another held shard or a placed one, or, through a joint compare with a graph neighbour, against the neighbour's held shard or (as a second opinion) a placed shard. Face sizes are perceived with per-agent noise, like fit scores. Shards can be given to graph neighbours. `snap` solves the exact pose from geometry and rejects collisions.
 

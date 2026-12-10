@@ -75,6 +75,11 @@ Compare with `GreedyAgent` [baselines.py:49](../swarm/baselines.py:49) (no commu
 - `Recorder` [physrun.py:95](../swarm/physrun.py:95): 60 fps video, frames taken between physics substeps; messages drawn as beads running along network edges.
 - `_skin_uv_normals` [physics.py:229](../swarm/physics.py:229): renders shards with the original model's 2K texture and smooth normals (break faces in plain clay). Comparison: `docs/render_flat_vs_textured.png`.
 
+## 6b. Local LLM (planned agents)
+
+- [docs/OLLAMA_GUIDE.md](OLLAMA_GUIDE.md): running agents on a local Qwen model with Ollama.
+- `scripts/ollama_check.py`: shows a model one real observation, runs its chosen action in the engine, reports validity and speed. The LLM agent harness itself is not built yet.
+
 ## 7. Evidence trail: logs, replay, scores (1 min skim)
 
 - `RunLogger` [runlog.py:42](../swarm/runlog.py:42) and `replay` [runlog.py:106](../swarm/runlog.py:106): every action is logged; replay re-runs it and checks a state hash every tick.
