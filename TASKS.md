@@ -18,6 +18,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 
 - [x] Persistent fit cache per puzzle, shared across runs/processes (warm run 31 s → 0.1 s, bit-identical)
 
+- [ ] `World.history` keeps every action in memory (fine for 30–1000 shards × a few thousand ticks; for 1000 agents × 10k ticks stream to the log and trim)
+
 ## Later (not this session)
 - [x] [C] Comms layer: neighbour-only messages, broadcast, shared token budget, per-message cap, rate limit, logged + replayed
 - [ ] Swap the placeholder tokenizer (`approx4`) for the chosen model's tokenizer

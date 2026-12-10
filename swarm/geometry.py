@@ -41,7 +41,7 @@ def random_rotation(rng: np.random.Generator) -> np.ndarray:
     return q
 
 
-def pose_distance(A: np.ndarray, B: np.ndarray, radius: float) -> tuple[float, float]:
+def pose_distance(A: np.ndarray, B: np.ndarray, radius: float = 0.0) -> tuple[float, float]:
     """(translation error m, rotation error rad). `radius` unused, kept for API symmetry."""
     dt = float(np.linalg.norm(A[:3, 3] - B[:3, 3]))
     Rrel = A[:3, :3].T @ B[:3, :3]
