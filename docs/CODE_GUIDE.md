@@ -77,6 +77,8 @@ Compare with `GreedyAgent` [baselines.py:49](../swarm/baselines.py:49) (no commu
 
 ## 6b. Local LLM (planned agents)
 
+- [docs/LIT_REVIEW.md](LIT_REVIEW.md): related research, for the blog post.
+
 - [docs/OLLAMA_GUIDE.md](OLLAMA_GUIDE.md): running agents on a local Qwen model with Ollama.
 - `swarm/llm.py`: Ollama backend and the thinking accounting (time and tokens per decision, logged as `cognition` lines; game time is physical only).
 - `scripts/ollama_check.py`: shows a model one real observation, runs its chosen action in the engine, reports validity and speed. The LLM agent harness itself is not built yet.
