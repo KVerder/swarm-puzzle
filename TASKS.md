@@ -16,7 +16,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 
 - [x] Process metrics from logs: accuracy over time, t50/t90, removals, gives (`swarm/analysis.py`)
 
-- [ ] Persistent fit cache per puzzle, shared across runs (true scores and poses are fixed per puzzle; noise is added per agent on top). Would speed up rule-based sweeps a lot
+- [x] Persistent fit cache per puzzle, shared across runs/processes (warm run 31 s → 0.1 s, bit-identical)
 
 ## Later (not this session)
 - [ ] [C] Comms layer: inbox, token budget, per-message cap

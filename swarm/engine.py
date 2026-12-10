@@ -91,8 +91,9 @@ def _noise(seed: int, agent: int, a: tuple[int, int], b: tuple[int, int]) -> flo
 
 class World:
     def __init__(self, puzzle: Puzzle, graph: nx.Graph, cfg: EngineConfig | None = None,
-                 ownership: dict[int, int] | None = None):
+                 ownership: dict[int, int] | None = None, fit_cache=None):
         self.pz = puzzle
+        self.fit_cache = fit_cache  # optional persistent FitCache shared across runs
         self.cfg = cfg or EngineConfig()
         self.graph = graph
         self.agents = sorted(graph.nodes)
@@ -224,7 +225,12 @@ class World:
         """Pose of shard b in a's frame when face fb is put against face fa (cached)."""
         key = (a, fa, b, fb)
         if key not in self._match_cache:
-            self._match_cache[key] = match_faces(self.pz.shards[a].faces[fa], self.pz.shards[b].faces[fb])
+            m = self.fit_cache.get(key) if self.fit_cache is not None else None
+            if m is None:
+                m = match_faces(self.pz.shards[a].faces[fa], self.pz.shards[b].faces[fb])
+                if self.fit_cache is not None:
+                    self.fit_cache.put(key, m)
+            self._match_cache[key] = m
         return self._match_cache[key]
 
     def true_score(self, a: int, fa: int, b: int, fb: int) -> float:

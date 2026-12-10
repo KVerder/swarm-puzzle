@@ -19,6 +19,7 @@ import networkx as nx
 from swarm.asset import load_puzzle
 from swarm.baselines import GreedyAgent, run
 from swarm.engine import EngineConfig, World
+from swarm.fitcache import FitCache
 from swarm.runlog import RunLogger
 
 
@@ -27,12 +28,14 @@ def one(job):
     pz = load_puzzle(puzzle_dir)
     g = nx.empty_graph(n_agents)  # no communication at all
     cfg = EngineConfig(seed=seed, noise_sigma=noise, use_texture=texture)
-    w = World(pz, g, cfg)
+    cache = FitCache.for_puzzle_dir(puzzle_dir)  # shared across runs/processes; results identical
+    w = World(pz, g, cfg, fit_cache=cache)
     name = f"{Path(puzzle_dir).name}_a{n_agents}_n{noise}_t{int(texture)}_s{seed}"
     lg = RunLogger(Path(out) / f"{name}.jsonl", w, {"agent": "greedy", "graph": "empty"})
     t = time.time()
     sc = run(w, {a: GreedyAgent(0.5, 0.8, seed=seed * 100 + a) for a in range(n_agents)}, ticks, lg, score_every=100)
     lg.close()
+    cache.close()
     return dict(run=name, puzzle=Path(puzzle_dir).name, n_agents=n_agents, noise=noise, texture=texture,
                 seed=seed, ticks=w.tick, sec=round(time.time() - t, 1),
                 **{k: float(v) for k, v in sc.items()})

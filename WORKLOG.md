@@ -173,3 +173,7 @@ Joint compare can establish that two **unplaced** shards fit, but `snap` needs a
 - Oracle: all 997 free shards correct in 12 ticks (t50 = 6, t90 = 9), 14.6 s wall time; peak memory 267 MB.
 - Greedy (σ = 0.1, 50-candidate scans): 2.3 s per tick, almost all of it fit computations (~500 new comparisons per tick at 4–10 ms each). Negligible next to LLM latency; for rule-based sweeps a fit cache shared across runs would help (task added).
 - Geometry unit tests added (Haar-uniform rotations, pose inverse, right-handed plane bases, face frames put faces against each other, point–segment distance).
+
+### Persistent fit cache (`swarm/fitcache.py`)
+- SQLite per puzzle (WAL, safe for several processes). Keys are directional (a, fa, b, fb) exactly as the engine asks, so cached runs are **bit-identical** to uncached ones (test compares full action histories and state digests: none / cold / warm). It stamps itself with a fingerprint of the puzzle files and of `fit.py` + `geometry.py`, and wipes itself on mismatch (tested).
+- Benchmark, 100 shards, 10 greedy agents, 800 ticks: no cache 31.4 s, cold cache 31.3 s, **warm 0.1 s**, same final digest. 4 concurrent processes with different seeds wrote one cache without errors; each already got ~60 % hits from the others' entries. Used by `scripts/calibrate.py`.
