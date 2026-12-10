@@ -7,7 +7,9 @@
   the best of a full scan if it clears `threshold`. No communication yet (comms layer is P2).
 
 Agents implement `act(world, agent_id) -> action tuple | None` and are only called when
-idle. They read the world through observation methods; only OracleAgent touches truth.
+idle. Optional: `before_tick(world, agent_id)` runs every tick for every agent (busy or not),
+for reading the inbox and sending messages; `observe(agent_id, result)` gets action results.
+They read the world through observation methods; only OracleAgent touches truth.
 """
 from __future__ import annotations
 
@@ -118,6 +120,11 @@ def run(world: World, agents, max_ticks: int, logger=None, score_every: int = 0,
     policy = (lambda a: agents[a]) if isinstance(agents, dict) else (lambda a: agents)
     while world.tick < max_ticks:
         submitted = 0
+        for a in world.agents:   # optional per-tick hook (read inbox, send messages), busy or not
+            hook = getattr(policy(a), "before_tick", None)
+            if hook:
+                hook(world, a)
+        sent = len(world._pending_msgs)
         for a in world.agents:
             if world.is_idle(a):
                 act = policy(a).act(world, a)
@@ -135,7 +142,7 @@ def run(world: World, agents, max_ticks: int, logger=None, score_every: int = 0,
         if logger:
             logger.after_step(snap)
         busy = any(not world.is_idle(a) for a in world.agents)
-        idle_streak = 0 if (submitted or busy) else idle_streak + 1
+        idle_streak = 0 if (submitted or busy or sent) else idle_streak + 1
         if idle_streak >= stop_when_idle:
             break
     final = score_state(world.pz, world.poses(), scorer)

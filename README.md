@@ -4,7 +4,7 @@ LLM agent swarms on static communication networks reassemble a broken 3D vase. T
 
 ![exploded 30-shard puzzle](docs/exploded_30.png)
 
-**Status:** built and tested: fracture pipeline, world engine, communication layer (neighbour-only messages, shared token budget), scoring, logs with exact replay, process metrics, a persistent fit cache, a replay viewer and rule-based baselines (123+ tests). Next: the LLM agent harness, after a few design decisions listed in `TASKS.md`.
+**Status:** built and tested: fracture pipeline, world engine, communication layer (neighbour-only messages, shared token budget), scoring, logs with exact replay, process metrics, a persistent fit cache, a replay viewer, rule-based baselines and an evidence-pooling gossip agent with a first topology sweep (131 tests). First result: pooling lets connected swarms solve at noise levels where silent agents place nothing; what matters is agent degree, not edge count (details in `WORKLOG.md`, 2026-12-10). Next: the LLM agent harness, after the design decisions listed in `TASKS.md`.
 - `BUILD_PLAN.md`: design
 - `WORKLOG.md`: everything built, measured and fixed, with numbers
 - `TASKS.md`: open work
@@ -36,6 +36,8 @@ uv run python scripts/export_viewer.py runs/calibration/<run>.jsonl build/p30_h0
 
 # end-to-end check: oracle must be perfect on every build
 uv run python scripts/oracle_sweep.py --n 30 100 --het 0 0.9 --seeds 2
+uv run python scripts/topology_sweep.py --puzzle build/p100_h0_s1 --noise 0.2 0.3 --z 2 --seeds 0 1 2
+uv run python scripts/sweep_report.py runs/sweep1/summary.jsonl
 ```
 
 ```python
@@ -62,9 +64,11 @@ print(run(w, GreedyAgent(), max_ticks=2000, logger=log))
 | `swarm/analysis.py` | from a log alone: correct/wrong over time, t50/t90, removals, gives, joint compares, messages per edge, tokens |
 | `swarm/fitcache.py` | per-puzzle SQLite cache of fit results, shared across runs and processes; results bit-identical |
 | `swarm/baselines.py` | oracle (100 %), random (floor), greedy and sharing rule-based agents, runner |
+| `swarm/pooling.py` | evidence-pooling gossip agent: shares noisy readings as text messages, asks neighbours for second opinions, snaps on a pooled confidence bound |
+| `scripts/topology_sweep.py`, `sweep_report.py` | same agents, different communication graphs; summary table |
 | `scripts/export_viewer.py` | one-file HTML replay of a run (three.js) |
 
-Agent rules: each agent holds shards and acts only on its own. Comparing two edges is a physical act: one comparison at a time, and it costs ticks. An agent can compare a held shard against another held shard or a placed one, or with a graph neighbour's held shard through a joint compare. Shards can be given to graph neighbours. `snap` solves the exact pose from geometry and rejects collisions.
+Agent rules: each agent holds shards and acts only on its own. Comparing two edges is a physical act: one comparison at a time, and it costs ticks. An agent can compare a held shard against another held shard or a placed one, or, through a joint compare with a graph neighbour, against the neighbour's held shard or (as a second opinion) a placed shard. Face sizes are perceived with per-agent noise, like fit scores. Shards can be given to graph neighbours. `snap` solves the exact pose from geometry and rejects collisions.
 
 ![30 shards, 10 silent greedy agents, noise 0.3](docs/example_run_noise0.3.png)
 *30 shards, 10 greedy agents with no communication, noise σ = 0.3: 14 correct, 12 wrong (red), anchors green.*

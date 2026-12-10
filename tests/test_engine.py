@@ -249,6 +249,46 @@ def test_joint_compare_rules(pz30, path3):
     assert any(m["type"] == "compare_declined" for m in w.read_inbox(0))
 
 
+def test_second_opinion_on_placed_shard(pz30, path3):
+    """A neighbour may help compare the requester's held shard against a placed shard it
+    does not hold; each side gets its own independent noisy reading."""
+    w = world(pz30, path3, noise_sigma=0.2, cost_joint_fit=2)
+    anc = pz30.anchors[0]
+    a_s = w.held(0)[0]
+    r = do(w, 0, ("request_compare", a_s, 0, 1, anc, 0))
+    assert r["ok"]
+    req = w.read_inbox(1)[0]
+    assert req["placed"] is True and req["your_shard"] == anc
+    w.step()
+    w.submit(1, ("accept_compare", r["rid"]))
+    res = w.step()[1]
+    assert res["ok"] and res["shard"] == anc and res["their_shard"] == a_s
+    assert res["score"] == pytest.approx(w.noisy_score(1, a_s, 0, anc, 0), abs=1e-4)
+    mine = [m for m in w.read_inbox(0) if m["type"] == "compare_result"][0]
+    assert mine["score"] == pytest.approx(w.noisy_score(0, a_s, 0, anc, 0), abs=1e-4)
+    assert mine["score"] != res["score"]                      # independent noise
+    assert w.holds(0, a_s) and w.is_placed(anc)               # nothing moved
+
+
+def test_second_opinion_target_removed(pz30, path3):
+    w = world(pz30, path3)
+    p = pz30.true_partner()
+    # agent 0 places a shard on an anchor (oracle move), then agent 1 asks for a second opinion
+    sid, fi, (t, tf) = next((s, f, v) for (s, f), v in p.items()
+                            if w.holds(0, s) and v[0] in pz30.anchors)
+    assert do(w, 0, ("snap", sid, fi, t, tf))["placed"]
+    for _ in range(3):
+        w.step()
+    b = w.held(1)[0]
+    rid = do(w, 1, ("request_compare", b, 0, 0, sid, 0))["rid"]
+    assert do(w, 0, ("remove", sid))["ok"]
+    for _ in range(2):
+        w.step()
+    r = do(w, 0, ("accept_compare", rid))
+    assert not r["ok"] and "no longer placed" in r["error"]
+    assert not do(w, 1, ("request_compare", b, 0, 0, b, 0))["ok"]   # self-compare
+
+
 # ------------------------------------------------------------------ determinism
 
 
@@ -347,12 +387,36 @@ def test_numpy_integer_arguments_accepted(pz16):
     json.dumps(_jsonable(w.history[-1]))  # logged action is serialisable
 
 
+def test_face_sizes_do_not_identify_partners(pz30, ring4):
+    """Regression (2026-12-10): exact face areas identified every true partner (planar break
+    faces of a pair are the same polygon). Perceived sizes carry per-agent noise."""
+    w = world(pz30, ring4, size_noise=0.15)
+    P = pz30.true_partner()
+    keys = [(s.id, i) for s in pz30.shards for i in range(len(s.faces))]
+    seen = {k: w.perceived_face_size(0, *k)[0] for k in keys}
+    nearest = []
+    for k, v in P.items():
+        others = [j for j in keys if j[0] != k[0]]
+        best = min(others, key=lambda j: abs(np.log(seen[j] / seen[k])))
+        nearest.append(best == v)
+    assert np.mean(nearest) < 0.5                       # was 1.0 with exact areas
+    # deterministic per viewer, different across viewers, unbiased-ish
+    assert w.perceived_face_size(0, *keys[5]) == w.perceived_face_size(0, *keys[5])
+    assert any(w.perceived_face_size(0, *k) != w.perceived_face_size(1, *k) for k in keys[:10])
+    w0 = world(pz30, ring4, size_noise=0.0)
+    k = keys[3]
+    f = pz30.shards[k[0]].faces[k[1]]
+    assert w0.perceived_face_size(2, *k)[0] == float(f"{f.area * 1e4:.2g}")
+    with pytest.raises(ValueError):
+        w.describe_shard(keys[0][0], 99)
+
+
 def test_observations_expose_no_truth(pz30, ring4):
     """Agent-facing outputs must not contain poses, cell ids or plane keys (partner faces
     share a plane key, so exposing it would give the solution away)."""
     import json
     w = world(pz30, ring4)
-    d = w.describe_shard(w.held(0)[0])
+    d = w.describe_shard(w.held(0)[0], 0)
     assert set(d) == {"id", "volume_cm3", "n_faces", "faces", "glazed_area_cm2", "mean_glaze_rgb",
                       "owner", "placed", "anchor"}
     for f in d["faces"]:

@@ -213,3 +213,70 @@ Joint compare can establish that two **unplaced** shards fit, but `snap` needs a
 - **Also fixed**: a joint-compare protocol flaw (76 % of accepts failing), two leaks (face index order; plane keys kept out of observations), and heterogeneity changing the shard count.
 - Not verified: the viewer's WebGL rendering in a real browser (its logic is verified tick by tick).
 - Open decisions are listed at the top of `TASKS.md`.
+
+## 2026-12-10: evidence-pooling agents and the first topology sweep
+
+**Decision (user, 2026-12-10):** rule-based gossip agents share *evidence*: their noisy fit readings.
+
+### Engine change: second-opinion compares
+- Problem: only the holder of shard x can measure x against the vase, so no two agents could ever read the same held × placed pair. Pooling of independent readings was impossible.
+- Change: `request_compare` may name a **placed** shard as the neighbour's side. The neighbour (graph edge required) helps hold the requester's shard against it; both are busy for `cost_joint_fit`; each gets its own noisy reading. The acceptor's action result now names the pair. If the placed shard is removed before acceptance, the accept fails. Tests: `test_second_opinion_on_placed_shard`, `test_second_opinion_target_removed`.
+- [INFERENCE] Physically plausible ("come and look at this with me") and within the user's rule "agents that can communicate can jointly compare shards". Flagged as a decision I made; easy to switch off.
+
+### Leak found and fixed: exact face sizes
+- `describe_shard` reported each face's area (0.001 cm²) and perimeter (0.01 cm). A planar break gives both faces of a true pair the same polygon, so **the closest area identified the true partner in 400/400 checks** (100 shards, 590 faces). An agent could have solved the puzzle by sorting areas, with no fits.
+- Rounding does not help: identical values land in the same bin. 25 % log bins still kept the partner in 100 % of cases while cutting candidates to 8 %.
+- Fix: perceived sizes carry per-agent noise like fit scores: true value × exp(`size_noise` · N(0,1)), keyed on (seed, agent, face), 2 significant figures; `size_noise` = 0.15 by default (new `EngineConfig` field; a second ambiguity knob). `describe_shard(sid, viewer)` now needs the viewing agent; `perceived_face_size(viewer, sid, face)` is the direct call. Regression test: the nearest perceived area is the true partner in < 50 % of faces (was 100 %).
+
+### Agent: `swarm/pooling.py` (`PoolAgent`)
+- Scan held faces × open faces one fit at a time, **ordered by perceived size similarity** (area and perimeter); the queue is rebuilt when the open faces or held shards change.
+- Report own readings ≥ 0.5 and every second-opinion reading to all neighbours as plain text (`ev 12.3>45.0 0.734 a7 h1`; several items per message up to the token cap). Relay received readings until they have travelled `hops` edges.
+- Pool: mean of distinct agents' readings of a pair (an agent's repeated reading is identical, so it counts once).
+- Snap when mean − z·σ̂/√n ≥ τ (σ̂ = true σ: rule-based agents know the noise level; τ = 0.6) and no known claim on the same open face or same held face has a higher pooled mean. Otherwise ask a neighbour not yet asked for a second opinion when mean ≥ 0.5 and n < 5. Accept every incoming request before own work.
+- `talk=False` (or no neighbours) gives the silent control: snap iff reading − z·σ̂ ≥ τ. Test: on an empty graph, talk on and off end in the identical state.
+- Runner: `run()` now calls an optional `before_tick(world, agent)` hook every tick for every agent (busy or not) to read the inbox and send messages.
+- Bug found in the agent: when a neighbour accepted its compare request in the same tick, the agent's own fit failed ("busy"), and the pair was still marked as tried, so it was never measured. Fixed: failed fits go back to the queue.
+- Tests (`tests/test_pooling.py`, 5): message round trip, pooling arithmetic, a 4-agent ring run (second opinions happen, some pair gets ≥ 2 readers, messages only on edges, ≥ 20 correct and ≤ 2 wrong on 30 shards, exact replay), silent mode sends nothing, empty graph = silent.
+
+### Smoke results, 100 shards, 10 agents, 3000-tick limit, 1 seed
+- Before size ordering, the search was the bottleneck: about 14,500 fits, nearly all false pairs, and only 31–36 correct after 3000 ticks. Pooling had little to act on.
+- With size ordering (correct / wrong):
+
+| σ | silent | ring | complete |
+|---|---|---|---|
+| 0.2 | 67 / 31 | 95 / 1 | 95 / 1 |
+| 0.3 | 14 / 81 | 49 / 46 | 35 / 62 |
+
+### First topology sweep (`scripts/topology_sweep.py`, report: `scripts/sweep_report.py`)
+Setup: 100-shard build (98 free), 10 agents, `PoolAgent` (τ = 0.6, n_max = 5, hops = 1), texture on, size noise 0.15, 3000-tick limit. Graphs: empty (0 edges), ring (10), small world (ring rewired, p = 0.3, 10 edges), 4-regular lattice (20), star (9), complete (45). Summary: `runs/sweep1/summary.jsonl` (108 runs); every run's full log is in `runs/sweep1/` (not in git: `runs/` is ignored). Cells are mean ± SD over seeds.
+
+**Permissive rule z = 1** (3 seeds): wrong placements everywhere (σ 0.2: 6–23 wrong per run on average; σ 0.3: 55–76). A single reading can clear the bound, and over thousands of comparisons false readings that high occur. The topology differences are within the seed spread. Not a usable rule; kept as a record.
+
+**z = 2, σ = 0.2** (6 seeds):
+
+| graph | edges | correct | wrong | t50 (ticks) | 2nd opinions | msg tokens |
+|---|---|---|---|---|---|---|
+| empty | 0 | 92 ± 4 | 0 ± 0 | 1278 ± 176 | 0 | 0 |
+| ring | 10 | 98 ± 0 | 0 ± 0 | 691 ± 90 | 237 ± 12 | 2880 ± 146 |
+| small world | 10 | 89 ± 17 | 8 ± 16 | 810 ± 201 | 246 ± 21 | 3047 ± 251 |
+| lattice4 | 20 | 96 ± 6 | 2 ± 4 | 645 ± 62 | 245 ± 20 | 2868 ± 184 |
+| star | 9 | 98 ± 1 | 0 ± 0 | 848 ± 44 | 198 ± 16 | 2899 ± 205 |
+| complete | 45 | 98 ± 0 | 0 ± 0 | 654 ± 54 | 245 ± 28 | 2822 ± 246 |
+
+**z = 2, σ = 0.3** (6 seeds):
+
+| graph | edges | correct | wrong | t50 reached | 2nd opinions | msg tokens |
+|---|---|---|---|---|---|---|
+| empty | 0 | 0 ± 0 | 0 ± 0 | 0/6 | 0 | 0 |
+| ring | 10 | 30 ± 11 | 0 ± 0 | 0/6 | 1184 ± 152 | 12695 ± 1515 |
+| small world | 10 | 19 ± 10 | 0 ± 0 | 0/6 | 1088 ± 104 | 12002 ± 1065 |
+| lattice4 | 20 | 90 ± 5 | 0 ± 0 | 6/6 (t50 1835 ± 256) | 1497 ± 79 | 14746 ± 823 |
+| star | 9 | 2 ± 1 | 0 ± 0 | 0/6 | 573 ± 83 | 7516 ± 1133 |
+| complete | 45 | 82 ± 16 | 2 ± 5 | 6/6 (t50 2161 ± 443) | 1480 ± 146 | 14597 ± 1419 |
+
+Findings:
+- Pooling helps strongly. At σ = 0.3 silent agents place nothing, because a single reading can never clear the bound. 4-regular and complete graphs place 82–90 of 98 with ~0 wrong. At σ = 0.2 any connected graph halves the time to 50 % (empty 1278 → 645–848 ticks).
+- **Degree, not edge count, decides.** [INFERENCE from the rule's arithmetic, matching the data] At σ = 0.3 a snap needs mean − 0.6/√n ≥ 0.6. Clipped true readings average ≈ 0.85–0.9, so about 5 readers are needed: the agent plus 4 neighbours. Graphs where every agent has ≥ 4 neighbours (lattice4, complete) succeed. Degree-2 graphs (ring, small world) stall at 19–30. The star fails (2) because 9 of 10 agents have a single neighbour. Complete (45 edges) is no better than lattice4 (20 edges), and costs the same tokens, because `n_max` = 5 caps asking.
+- **No sparse-beats-dense flip.** [INFERENCE] Pooling independent readings has no premature-convergence channel (nobody copies a solution), so more neighbours can only help, up to the `n_max` cap. A Lazer & Friedman-style flip would need a copying or conformity mechanism, or a real cost of being interrupted to help. Here helping costs 2 ticks and was cheap relative to the gain.
+- **Remaining errors are cue ambiguity plus cascades.** Traced: small world, σ = 0.2, seed 1. Agent 4 pooled three readings (0.71, 1.00, 0.83; bound 0.617 ≥ 0.6) of a **false pair whose noise-free score is 0.64**, above τ, so pooling converged confidently on the wrong answer. That one wrong shard was followed by 38 more (55 correct / 39 wrong). Pooling cannot fix a pair whose true score is ambiguous; removing wrong shards could limit the cascade.
+- Caveats: one puzzle, 10 agents, 3–6 seeds, one policy. The topology effect here is largely set by the policy parameters (z, τ, n_max), so it is a property of this rule as much as of the graphs.

@@ -3,7 +3,8 @@
 Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for everything done are in `WORKLOG.md`.
 
 ## Decisions needed (block the next phase)
-- [ ] **What do rule-based gossip agents share?** (P2 ABM and the first topology sweep). Candidates: (a) evidence pooling: noise is independent per agent, so joint compares plus messages give several estimates of one pair; (b) warnings about wrong placements (only the placer can remove); (c) shard routing with `give` ("who can use shard X?"). Each predicts a different topology effect.
+- [ ] **Confirm two choices made while building pooling (2026-12-10):** (1) joint compare may target a *placed* shard ("second opinion"), otherwise no two agents can read the same held × placed pair; (2) perceived face sizes carry 15 % per-agent noise (exact sizes leaked the solution).
+- [ ] **Next sweep design**: the first sweep shows a degree threshold set by the pooling rule (z, τ, n_max), and no flip. Options: sweep n_max and helping cost; add removal/warnings (cascades are the main error); add a copying channel (claims gossip with hops > 1) to test for a Lazer & Friedman flip.
 - [ ] **Sub-assemblies**: may two matching *unplaced* shards be glued off the vase? Now: no, so joint compare is information only.
 - [ ] **Visibility**: should agents see which shards other agents hold? (`World.held(a)` is public to code; the LLM observation must choose.)
 - [ ] Shard counts per difficulty (proposal: 30 / 100 / 1000). Calibration: 100 shards is already hard for silent rule-based agents.
@@ -16,7 +17,6 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] [D] LLM agent harness: observation builder, tool schemas over the engine actions, prompt, bounded memory
 - [ ] [E] Inference backend (hosted dev model, then vLLM)
 - [ ] Swap the placeholder tokenizer (`approx4`) for the chosen model's tokenizer
-- [ ] Rule-based gossip agent + first topology sweep (after the decision above)
 - [ ] Open `docs/viewer_example.html` in a normal browser and confirm it renders (logic verified per tick under Node; WebGL pixels not checkable headless here)
 - [ ] Viewer: network panel (agents as nodes, message flow on edges)
 - [ ] `World.history` keeps every action in memory: fine up to ~1000 agents × a few thousand ticks; for longer runs stream to the log and trim
@@ -29,6 +29,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] Surface continuity (normals across the seam) as an extra fit-score cue; now used only to break ties in `snap`
 
 ## Done
+- [x] Evidence-pooling agent (`swarm/pooling.py`) and first topology sweep (108 runs; results in WORKLOG 2026-12-10). Decision: agents share evidence (user, 2026-12-10)
+- [x] Leak fixed: exact face sizes identified every true partner; sizes are now perceived with per-agent noise
 - [x] [A] Asset pipeline: Voronoi fracture, true poses, faces, adjacency, anchors, leak-free ids/frames/face order
 - [x] [B] World engine: ticks, fit (noisy, per-agent), joint compare, give, snap, remove, collisions, strict input validation
 - [x] [C] Comms layer: neighbour-only messages, broadcast, shared token budget, per-message cap, rate limit

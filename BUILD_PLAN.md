@@ -45,6 +45,7 @@ Dependent variables: accuracy, time to solve, tokens spent, efficiency frontier.
 - **snap(shard, face, target_shard, target_face)**: engine solves the exact 6-DoF pose; the LLM never writes coordinates. Rejects collisions.
 - Fit scores are computed lazily and cached per run (~4 ms per rejected pair, ~12–26 ms per true pair). Faces whose areas differ by more than 2× score 0 without alignment.
 - Noise knob (built): per-agent deterministic Gaussian noise on fit scores. Chipped edges and missing shards: v2.
+- **Added 2026-12-10:** joint compare may also target a *placed* shard (a neighbour gives a second opinion on the requester's held shard), so independent readings of one held × placed pair can be pooled. Perceived face sizes (`describe_shard`) carry per-agent log-normal noise (`size_noise`, default 0.15): exact sizes identified every true partner (WORKLOG).
 
 ### [C] Communication layer
 - Static networkx graph over agents.

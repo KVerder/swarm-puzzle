@@ -9,7 +9,10 @@ Rules (decided 2026-12-09, see BUILD_PLAN.md):
   ticks. Scope: shard A held by the caller x shard B held by the caller or placed.
 - Joint compare with a graph neighbour: request_compare -> neighbour accept_compare; the
   compare starts when the requester is free (the acceptor waits), both are busy for the
-  cost, and each receives a score with its own noise.
+  cost, and each receives a score with its own noise. The neighbour's shard is either held
+  by the neighbour, or placed on the vase ("second opinion": the neighbour helps hold the
+  requester's shard against a placed one; added 2026-12-10 for evidence pooling, because
+  otherwise only the holder can ever measure a held x placed pair).
 - give(shard, neighbour): only along graph edges; ownership moves with the shard.
 - snap: engine solves the exact pose from geometry; rejected on collision.
 - Synchronous ticks. Each tick, every idle agent may submit one action. Actions resolve in a
@@ -40,6 +43,7 @@ class EngineConfig:
     seed: int = 0
     noise_sigma: float = 0.0          # per-agent fit-score noise (std, score units)
     use_texture: bool = True          # texture term in fit score (ambiguity knob)
+    size_noise: float = 0.15          # per-agent log-normal error on perceived face area/perimeter
     cost_fit: int = 2
     cost_joint_fit: int = 2
     cost_snap: int = 3
@@ -96,6 +100,7 @@ class CompareRequest:
     to_shard: int
     to_face: int
     expires: int
+    to_placed: bool = False           # second opinion against a placed shard
 
 
 def _noise(seed: int, agent: int, a: tuple[int, int], b: tuple[int, int]) -> float:
@@ -104,6 +109,19 @@ def _noise(seed: int, agent: int, a: tuple[int, int], b: tuple[int, int]) -> flo
     u1 = (int.from_bytes(h[:8], "little") + 0.5) / 2**64
     u2 = (int.from_bytes(h[8:16], "little") + 0.5) / 2**64
     return float(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2))  # Box-Muller N(0,1)
+
+
+def _noise_key(seed: int, agent: int, *parts) -> float:
+    """Deterministic N(0,1) keyed on (seed, agent, parts); used for perceived face sizes."""
+    h = hashlib.sha256(f"{seed}|{agent}|{parts}".encode()).digest()
+    u1 = (int.from_bytes(h[:8], "little") + 0.5) / 2**64
+    u2 = (int.from_bytes(h[8:16], "little") + 0.5) / 2**64
+    return float(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2))
+
+
+def _sig2(x: float) -> float:
+    """Round to 2 significant figures."""
+    return float(f"{x:.2g}") if x > 0 else 0.0
 
 
 class World:
@@ -183,8 +201,21 @@ class World:
     def n_faces(self, sid: int) -> int:
         return len(self.pz.shards[sid].faces)
 
-    def describe_shard(self, sid: int) -> dict:
-        """Observable properties only (no pose, no truth)."""
+    def perceived_face_size(self, viewer: int, sid: int, fi: int) -> tuple[float, float]:
+        """(area cm^2, perimeter cm) of a face as this agent sees it: true value times a
+        per-(agent, face) log-normal error, 2 significant figures. Exact sizes would give the
+        solution away: partner faces of a planar break are the same polygon (WORKLOG 2026-12-10)."""
+        f = self.pz.shards[sid].faces[fi]
+        z = self.cfg.size_noise
+        a = f.area * 1e4 * np.exp(z * _noise_key(self.cfg.seed, viewer, "area", sid, fi))
+        per = float(np.linalg.norm(f.seg1 - f.seg0, axis=1).sum()) * 100
+        per *= np.exp(z * _noise_key(self.cfg.seed, viewer, "perim", sid, fi))
+        return _sig2(a), _sig2(per)
+
+    def describe_shard(self, sid: int, viewer: int) -> dict:
+        """Observable properties only (no pose, no truth), as seen by agent `viewer`."""
+        if viewer not in self.astate:
+            raise ValueError(f"unknown agent {viewer!r}")
         s = self.pz.shards[sid]
         area = s.mesh.area_faces
         clay = (s.face_colours == np.array(CLAY_RGB, np.uint8)).all(1)
@@ -193,9 +224,8 @@ class World:
         st = self.shards[sid]
         return dict(
             id=sid, volume_cm3=round(s.volume * 1e6, 2), n_faces=len(s.faces),
-            faces=[dict(face=i, area_cm2=round(f.area * 1e4, 3),
-                        perimeter_cm=round(float(np.linalg.norm(f.seg1 - f.seg0, axis=1).sum()) * 100, 2))
-                   for i, f in enumerate(s.faces)],
+            faces=[dict(face=i, **dict(zip(("area_cm2", "perimeter_cm"), self.perceived_face_size(viewer, sid, i))))
+                   for i in range(len(s.faces))],
             glazed_area_cm2=round(float(w.sum()) * 1e4, 2),
             mean_glaze_rgb=[int(round(x)) for x in glazed_rgb],
             owner=st.owner, placed=st.placed, anchor=st.anchor,
@@ -446,13 +476,16 @@ class World:
         self._require_face(their_shard, their_face)
         rid = self._next_rid
         self._next_rid += 1
+        to_placed = self.shards[their_shard].placed
+        if their_shard == my_shard:
+            raise ActionError("cannot compare a shard with itself")
         q = CompareRequest(rid, agent, to, my_shard, my_face, their_shard, their_face,
-                           self.tick + self.cfg.request_ttl)
+                           self.tick + self.cfg.request_ttl, to_placed)
         self._requests[rid] = q
         self.astate[to].inbox.append({"type": "compare_request", "rid": rid, "from": agent,
                                       "their_shard": my_shard, "their_face": my_face,
                                       "your_shard": their_shard, "your_face": their_face,
-                                      "expires": q.expires, "tick": self.tick})
+                                      "placed": to_placed, "expires": q.expires, "tick": self.tick})
         self._busy(agent, 1)
         return {"rid": rid}
 
@@ -462,7 +495,12 @@ class World:
             raise ActionError(f"no open compare request {rid} for agent {agent}")
         if not self.graph.has_edge(q.frm, q.to):
             raise ActionError("agents are not neighbours")
-        self._require_held(agent, q.to_shard)
+        if q.to_placed:
+            if not self.shards[q.to_shard].placed:
+                self._requests.pop(rid)
+                raise ActionError(f"shard {q.to_shard} is no longer placed")
+        else:
+            self._require_held(agent, q.to_shard)
         st = self.shards[q.frm_shard]
         if st.owner != q.frm or st.placed:
             self._requests.pop(rid)
@@ -481,7 +519,8 @@ class World:
                                          "my_shard": q.frm_shard, "my_face": q.frm_face,
                                          "their_shard": q.to_shard, "their_face": q.to_face,
                                          "score": round(s_them, 4), "tick": self.tick})
-        return {"score": round(s_me, 4), "with": q.frm}
+        return {"score": round(s_me, 4), "with": q.frm, "shard": q.to_shard, "face": q.to_face,
+                "their_shard": q.frm_shard, "their_face": q.frm_face}
 
     def _act_decline_compare(self, agent: int, rid: int) -> dict:
         q = self._requests.get(rid)
