@@ -20,6 +20,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] Cap on shards held per agent (only if hoarding shows up).
 
 ## Next build steps
+- [ ] **Review `docs/PROTOCOL.md`** (10-try LLM protocol; six defaults to confirm), then build the harness
+- [ ] Set `OLLAMA_NUM_PARALLEL` (4) on the service and re-run `scripts/qwen_bench.py` (currently no gain from parallel agents)
 - [ ] Decide the time budget per puzzle size: 60 s on 30 shards lets 10 agents place ~5 of 27; graphs don't differ (time-bound). Options: 2–5 min, or fewer shards, or rules that save time (`docs/RULES_PLAN.md`)
 - [ ] Confirm the physical speed assumptions (hand 0.6 m/s, 2.5 m/s², wrist 6 rad/s, 0.8 s per check) or measure them
 - [ ] Implement the rule ablations in `docs/RULES_PLAN.md` (A4 self-correction + C4 warnings first: cascades are the main error mode)
@@ -38,6 +40,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] Surface continuity (normals across the seam) as an extra fit-score cue; now used only to break ties in `snap`
 
 ## Done
+- [x] Video at 10x (max 1 min, 60 fps, parallel rendering); rule-based target sweep (120 physical runs) with plots, 95 % CIs and rank tests (`docs/figures/physical_sweep/`); Qwen settings benchmark; prompt-sensitivity check
 - [x] Physical time with PyBullet: motion-based durations, results after the motion, 60 s limit, MP4 renders, exact replay; code-reviewed (10 findings fixed)
 - [x] Rules plan for rule-based agents (`docs/RULES_PLAN.md`)
 - [x] Evidence-pooling agent (`swarm/pooling.py`) and first topology sweep (108 runs; results in WORKLOG 2026-12-10). Decision: agents share evidence (user, 2026-12-10)

@@ -83,6 +83,11 @@ Compare with `GreedyAgent` [baselines.py:49](../swarm/baselines.py:49) (no commu
 - `swarm/llm.py`: Ollama backend and the thinking accounting (time and tokens per decision, logged as `cognition` lines; game time is physical only).
 - `scripts/ollama_check.py`: shows a model one real observation, runs its chosen action in the engine, reports validity and speed. The LLM agent harness itself is not built yet.
 
+## 6c. Results pipeline
+
+- `scripts/physical_sweep.py` → `runs/<sweep>/` logs + summary; `scripts/plot_results.py` → `docs/figures/<sweep>/` (time series with 95 % CIs, `stats.md` with Kruskal-Wallis, Holm-corrected Mann-Whitney, Cliff's δ, Spearman with bootstrap CI).
+- `docs/PROTOCOL.md`: the planned 10-try LLM protocol (draft).
+
 ## 7. Evidence trail: logs, replay, scores (1 min skim)
 
 - `RunLogger` [runlog.py:42](../swarm/runlog.py:42) and `replay` [runlog.py:106](../swarm/runlog.py:106): every action is logged; replay re-runs it and checks a state hash every tick.

@@ -368,3 +368,26 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
 ## 2026-12-10 (later): qwen3.5:4b check; literature review
 - User installed `qwen3.5:4b`. `scripts/ollama_check.py`: 10/10 valid actions alone, 0.76 s per decision; 8/8 with 4 concurrent agents, 1.48 decisions/s overall; 3.4 GB fully on the GPU (server still at the default of one request at a time).
 - `docs/LIT_REVIEW.md` for the blog post: network structure in collective problem solving, wisdom of crowds, LLM multi-agent topology, 2025–2026 studies of LLM agent networks, learning across rounds with written memory, fragment reassembly. Every claim links to the page it was checked against; papers whose findings were not checked are listed as "related" only.
+
+## 2026-12-10 (later): 10x video, rule-based target sweep, plots and statistics, protocol, Qwen checks
+
+### Video (user: 10x speed, at most 1 min, 60 fps, frames rendered in parallel)
+- `Recorder` rewritten: during a run it stores only snapshots (shard and hand poses, overlay counts) every speed/60 physical seconds (1/6 s at 10x), dropping the frames in between. After the run, worker processes (cores − 2), each with its own textured scene, render the snapshots in parallel; frames go to ffmpeg in order.
+- Speed = max(10, cap / 60 s), so a video is never longer than 1 minute. Measured: a 600 s run became 60.0 s of video (3,601 frames at 60 fps), 286 s wall time for run plus render (the old inline renderer needed ~25× real time). Test: speed rule, frame count, 60 fps, frame size.
+- Bug found: `physical_run.py` named outputs with `Path.with_suffix`, so a name with a dot (`complete_n0.3_600s`) lost everything after the dot. Fixed (names are appended).
+- Videos: `docs/physical_10x_solved_95s.mp4` (solved in 95 s, 9.5 s of video), `docs/physical_600s_as_60s.mp4` (10 minutes as 1 minute).
+
+### Rule-based target sweep (`scripts/physical_sweep.py`, `runs/physical_sweep/`)
+120 runs: 30-shard puzzle (27 free), 10 PoolAgents (z = 2, τ = 0.6, n_max = 5, batch 8), hands 2× human, 10-minute cap; 6 graphs × σ ∈ {0.2, 0.3} × 10 seeds. Figures and full statistics: `docs/figures/physical_sweep/` (`stats.md`).
+- σ = 0.2: every communicating graph places all or nearly all 27 shards (ring, lattice and complete solve 10/10 runs; small world 9/10; star 6/10). No communication: 24.9 ± 1.0 correct, 0/10 solved (Kruskal-Wallis p = 5e-8; each communicating graph except star vs none: Cliff's δ ≈ −1, Holm p < 0.002). Median time to solve 122 s (complete) to 174 s (star); star vs complete p_adj = 0.049. Message tokens do not differ by graph (p = 0.88).
+- σ = 0.3: almost nothing is placed in 10 minutes. Complete 4.1 ± 2.8 correct, all others ≤ 0.6, none solved. Complete beats no communication, ring and small world (Holm p ≤ 0.023) and spends the most tokens (1,429 ± 240 vs ~900).
+- [INFERENCE] At σ = 0.3 the rule needs ~5 readings per snap, and in physical time each second opinion costs two agents 5–8 s. Evidence is too slow to gather within the cap. In the tick-based sweep (fixed costs) the same rule placed 82–90 of 98. Physical time changes which graphs can work at all; reported as measured, agents not tuned.
+- Communication rate vs success rate (per run): Spearman ρ = 0.48 [0.18, 0.69] at σ = 0.2 and 0.70 [0.50, 0.84] at σ = 0.3. [INFERENCE] Confounded by graph: complete both talks and places the most.
+
+### Protocol draft
+- `docs/PROTOCOL.md`: the 10-try LLM protocol, with every default marked for review.
+
+### Qwen (`qwen3.5:4b`) checks
+- `docs/figures/qwen_bench.md`: thinking off 11/12 valid [0.65, 0.99], 0.8 s per decision; thinking on 11/12, 6 s, ~790 thinking tokens per decision; context 8K = 16K; 4 concurrent agents give no throughput gain (service runs one request at a time: `OLLAMA_NUM_PARALLEL` unset).
+- `docs/figures/prompt_sensitivity.md`: four same-content rewordings of the system prompt on the same 20 observations. All rewordings chose `fit` every time (valid 19–20/20, Cochran's Q p = 0.39), but two rewordings chose the identical action only 13 % of the time [0.07, 0.21]. Chosen pairs score 0.00–0.02 true fit on average (random pair: 0.013; rule-based first choice: 0.066); Friedman p = 0.017 across rewordings, all near random. [INFERENCE] The model's first moves are no better than random; prompt wording changes *which* random pair it picks.
+- Tests: 146 pass.

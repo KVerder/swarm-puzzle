@@ -70,12 +70,14 @@ print(run(w, GreedyAgent(), max_ticks=2000, logger=log))
 | `swarm/physics.py`, `physrun.py` | physical time: PyBullet table, every action is a motion whose duration comes from distance and speed limits; timed runs (e.g. 60 s) rendered to MP4 |
 | `scripts/physical_run.py` | one timed, rendered physical run |
 | `scripts/export_viewer.py` | one-file HTML replay of a run (three.js) |
+| `scripts/physical_sweep.py`, `plot_results.py` | timed physical runs across graphs/noise/seeds; figures (time series with 95 % CIs) and rank tests → `docs/figures/<sweep>/` |
+| `scripts/qwen_bench.py`, `prompt_sensitivity.py` | local-model settings benchmark; same-content prompt rewordings vs chosen actions |
 | `scripts/ollama_check.py` | checks that a local Ollama model can play: one real observation → one tool call → run in the engine (guide: `docs/OLLAMA_GUIDE.md`) |
 
 Agent rules: each agent holds shards and acts only on its own. Comparing two edges is a physical act: one comparison at a time, and it costs ticks. An agent can compare a held shard against another held shard or a placed one, or, through a joint compare with a graph neighbour, against the neighbour's held shard or (as a second opinion) a placed shard. Face sizes are perceived with per-agent noise, like fit scores. Shards can be given to graph neighbours. `snap` solves the exact pose from geometry and rejects collisions.
 
 ![Physical run, textured, 60 fps](docs/physical_textured_60fps.png)
-*Physical run (PyBullet), 60 s: table with the communication graph (left), vase close-up (right). Videos: `docs/physical_textured_60fps.mp4` (textured, 60 fps, message beads), `docs/physical_p30_a10_complete.mp4` (60 s run, earlier flat rendering). Code guide: `docs/CODE_GUIDE.md`. Rules plan: `docs/RULES_PLAN.md`.*
+*Physical run (PyBullet), 60 s: table with the communication graph (left), vase close-up (right). Videos (10× speed, max 1 min): `docs/physical_10x_solved_95s.mp4`, `docs/physical_600s_as_60s.mp4`. Earlier real-time videos: `docs/physical_textured_60fps.mp4` (textured, 60 fps, message beads), `docs/physical_p30_a10_complete.mp4` (60 s run, earlier flat rendering). Code guide: `docs/CODE_GUIDE.md`. Rules plan: `docs/RULES_PLAN.md`.*
 
 ![30 shards, 10 silent greedy agents, noise 0.3](docs/example_run_noise0.3.png)
 *30 shards, 10 greedy agents with no communication, noise σ = 0.3: 14 correct, 12 wrong (red), anchors green.*

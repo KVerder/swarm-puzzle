@@ -10,7 +10,7 @@ import json
 import time
 from pathlib import Path
 
-from swarm.asset import load_puzzle, load_vase
+from swarm.asset import load_puzzle
 from swarm.engine import EngineConfig, World
 from swarm.fitcache import FitCache
 from swarm.physics import PhysicalTable, PhysicsConfig
@@ -35,6 +35,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-video", action="store_true")
     ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--workers", type=int, default=None, help="render processes (default: cores - 2)")
     ap.add_argument("--vase", default="polyhaven-antique-ceramic-vase-01.glb",
                     help="original model, for textured rendering ('' = flat colours)")
     ap.add_argument("--out", default="runs/physical/run")
@@ -44,20 +45,21 @@ def main():
     pz = load_puzzle(a.puzzle)
     g = make_graph(a.graph, a.agents, a.seed)
     w = World(pz, g, EngineConfig(seed=a.seed, noise_sigma=a.noise), fit_cache=FitCache.for_puzzle_dir(a.puzzle))
-    tb = PhysicalTable(w, PhysicsConfig(seed=a.seed), vase=load_vase(a.vase) if a.vase and not a.no_video else None)
+    tb = PhysicalTable(w, PhysicsConfig(seed=a.seed))   # rendering builds its own textured scene
     agents = {i: PoolAgent(sigma_hat=a.noise, z=a.z, seed=a.seed * 1000 + i, talk=a.graph != "empty", batch=8)
               for i in range(a.agents)}
-    lg = RunLogger(out.with_suffix(".jsonl"), w, {"agent": "pool", "graph": a.graph, "z": a.z,
+    lg = RunLogger(Path(f"{out}.jsonl"), w, {"agent": "pool", "graph": a.graph, "z": a.z,
                                                   "physics": tb.c.__dict__, "seconds": a.seconds})
     title = (f"{Path(a.puzzle).name}: {a.agents} agents, {a.graph} graph, noise {a.noise}, "
              f"{a.seconds:.0f} s limit")
-    rec = None if a.no_video else Recorder(tb, out.with_suffix(".mp4"), title=title, fps=a.fps)
+    rec = None if a.no_video else Recorder(tb, Path(f"{out}.mp4"), a.puzzle, vase_path=a.vase or None, cap_s=a.seconds,
+                                          fps=a.fps, workers=a.workers, title=title)
     t0 = time.time()
     final = run_physical(w, agents, tb, a.seconds, lg, rec)
     lg.close()
     if rec:
         rec.close()
-        save_png(out.with_suffix(".png"), rec.last)
+        save_png(Path(f"{out}.png"), rec.last)
     tb.close()
     final["wall_s"] = round(time.time() - t0, 1)
     print(json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in final.items()}))

@@ -84,13 +84,15 @@ def get(path):
         return json.loads(r.read())
 
 
-def trial(model, think, num_ctx, seed, puzzle):
-    """One decision: fresh world (seeded), one model call, run the chosen action."""
+def trial(model, think, num_ctx, seed, puzzle, system=None):
+    """One decision: fresh world (seeded), one model call, run the chosen action. For analysis
+    only, fit/snap choices also report the pair's noise-free score (`true_score`; the model
+    never sees it)."""
     w = World(puzzle, nx.cycle_graph(4), EngineConfig(seed=seed, noise_sigma=0.2))
     me = 0
     body = {"model": model, "stream": False, "tools": TOOLS, "think": think,
             "options": {"num_ctx": num_ctx, "seed": seed},
-            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": observation(w, me)}]}
+            "messages": [{"role": "system", "content": system or SYSTEM}, {"role": "user", "content": observation(w, me)}]}
     t = time.time()
     try:
         r = post("/api/chat", body)
@@ -116,9 +118,15 @@ def trial(model, think, num_ctx, seed, puzzle):
     if name == "request_compare":       # engine order: my_shard, my_face, to, their_shard, their_face
         action = ("request_compare", args["my_shard"], args["my_face"], args["neighbour"],
                   args["target_shard"], args["target_face"])
+    truth = None
+    if name in ("fit", "snap"):
+        try:
+            truth = round(w.true_score(*action[1:]), 4)
+        except Exception:  # noqa: BLE001 - invalid ids: the engine reports it below
+            truth = None
     w.submit(me, action)
     res = w.step()[me]
-    return {**out, "ok": bool(res["ok"]), "stage": "engine", "action": list(action),
+    return {**out, "ok": bool(res["ok"]), "stage": "engine", "action": list(action), "true_score": truth,
             "result": res if res["ok"] else res.get("error")}
 
 

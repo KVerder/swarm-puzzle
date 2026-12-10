@@ -4,11 +4,9 @@
   (`World.timer = PhysicalTable`), and an agent receives an action's result only when the
   motion is finished (no reading a fit score before the faces have been held together).
   The final score counts only shards that are physically on the vase when time runs out.
-- `Recorder`: renders at a fixed frame rate (default 60 fps, frames taken between physics
-  substeps) with PyBullet's CPU renderer; overlays the clock, counts and the communication
-  graph, where every message is drawn as a bead running from sender to receiver; pipes frames
-  to ffmpeg. Beads take `bead_s` seconds on screen; that is visual only (messages are delivered
-  the next tick, 0.1 s).
+- `Recorder`: sped-up video (10x, at most 1 minute, 60 fps), frames rendered in parallel
+  after the run; overlays the clock, counts and the communication graph, where every message
+  is a bead running from sender to receiver (visual only: messages arrive the next tick).
 """
 from __future__ import annotations
 
@@ -93,105 +91,161 @@ def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60
 
 
 class Recorder:
-    """Two views side by side: the whole table (left, with the communication graph) and a
-    close-up of the vase (right)."""
+    """Video of a physical run, sped up and rendered in parallel.
 
-    def __init__(self, table: PhysicalTable, path, size=(1600, 720), fps=60, title="", bead_s=0.6,
-                 eye=(1.55, -1.55, 1.75), target=(0.0, 0.0, 0.05), fov=40,
-                 eye2=(0.62, -0.62, 0.52), target2=(0.0, 0.0, 0.2), fov2=42):
-        self.tb, self.W, self.H, self.title = table, size[0], size[1], title
-        self.w1 = self.W * 9 // 16
-        self.w2 = self.W - self.w1
-        self.fps = fps
-        if table.c.sim_hz % fps:
-            raise ValueError(f"fps must divide the simulation rate {table.c.sim_hz} Hz")
-        self.bead_s = bead_s
-        self.beads: list = []            # (sender, receiver, start time)
-        self.view = pb.computeViewMatrix(list(eye), list(target), [0, 0, 1])
-        self.proj = pb.computeProjectionMatrixFOV(fov, self.w1 / self.H, 0.05, 6)
-        self.view2 = pb.computeViewMatrix(list(eye2), list(target2), [0, 0, 1])
-        self.proj2 = pb.computeProjectionMatrixFOV(fov2, self.w2 / self.H, 0.05, 6)
-        self.n_hist = 0
-        self.counts = {"fit": 0, "accept_compare": 0, "give": 0, "msg": 0, "msg_tokens": 0}
-        import colorsys
-        n = len(table.hands)
-        self.colour = {a: tuple(int(255 * x) for x in colorsys.hsv_to_rgb(a / max(n, 1), 0.75, 0.95))
-                       for a in table.hands}
+    Playback speed = max(min_speed, run cap / max_len_s): default 10x, and never longer than
+    `max_len_s` (60 s) for a run of up to `cap_s` physical seconds. Output is `fps` (60) frames
+    per second of video, so one frame per speed/fps physical seconds (1/6 s at 10x); frames in
+    between are dropped. During the run only cheap snapshots are stored (shard and hand poses,
+    overlay counts); `close()` renders them in `workers` processes, each with its own copy of
+    the scene, and pipes them to ffmpeg in order.
+
+    Two views side by side: the whole table with the communication graph (messages are beads
+    running along the edges; a bead takes `bead_screen_s` of video time) and a vase close-up."""
+
+    def __init__(self, table: PhysicalTable, path, puzzle_dir, vase_path=None, cap_s=600.0, max_len_s=60.0,
+                 min_speed=10.0, fps=60, workers=None, size=(1600, 720), title="", bead_screen_s=0.4):
+        import os
         import shutil
         if shutil.which("ffmpeg") is None:
             raise RuntimeError("Recorder needs ffmpeg on PATH (or run with --no-video)")
-        self.proc = subprocess.Popen(
-            ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
-             "-s", f"{self.W}x{self.H}", "-r", str(self.fps), "-i", "-", "-c:v", "libx264",
-             "-pix_fmt", "yuv420p", "-crf", "23", str(path)], stdin=subprocess.PIPE)
+        self.tb, self.path, self.title = table, str(path), title
+        self.speed = max(min_speed, cap_s / max_len_s)
+        self.fps = fps
+        self.every = max(1, int(round(table.c.sim_hz * self.speed / fps)))   # substeps per frame
+        self.bead_s = bead_screen_s * self.speed                                # physical seconds
+        self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
+        self.scene = dict(puzzle_dir=str(puzzle_dir), vase_path=vase_path, n_agents=len(table.hands),
+                          edges=[list(e) for e in table.w.graph.edges], seed=table.w.cfg.seed,
+                          physics=dict(table.c.__dict__), size=list(size))
+        self.snaps: list[dict] = []
+        self.beads: list = []
+        self.n_hist = 0
+        self.counts = {"fit": 0, "accept_compare": 0, "give": 0, "msg": 0, "msg_tokens": 0}
         self.last = None
 
     def attach(self, world: World):
-        """Take frames from inside the physics loop at self.fps."""
-        self.tb.frame_every = self.tb.c.sim_hz // self.fps
+        self.tb.frame_every = self.every
         self.tb.frame_hook = lambda: self.frame(world)
 
-    def _project(self, p):
-        V = np.array(self.view).reshape(4, 4).T
-        P = np.array(self.proj).reshape(4, 4).T
-        c = P @ V @ np.array([p[0], p[1], p[2], 1.0])
-        n = c[:3] / c[3]
-        return (n[0] + 1) / 2 * self.w1, (1 - n[1]) / 2 * self.H
-
     def frame(self, world: World):
-        from PIL import Image, ImageDraw
+        """Store a snapshot (called from inside the physics loop)."""
+        t = self.tb.t
         for h in world.history[self.n_hist:]:
             if "message" in h and h["result"].get("ok"):
                 self.counts["msg"] += 1
                 self.counts["msg_tokens"] += h["result"]["cost"]
                 for r in h["result"]["recipients"]:
-                    self.beads.append((h["agent"], r, self.tb.t))
+                    self.beads.append((h["agent"], r, t))
             elif "action" in h and h["result"].get("ok") and h["action"][0] in self.counts:
                 self.counts[h["action"][0]] += 1
         self.n_hist = len(world.history)
-        def shot(w, view, proj):
-            img = pb.getCameraImage(w, self.H, view, proj, renderer=pb.ER_TINY_RENDERER,
-                                    lightDirection=[0.6, -0.8, 1.6], shadow=1, physicsClientId=self.tb.cid)[2]
-            return np.reshape(np.asarray(img, np.uint8), (self.H, w, 4))[:, :, :3]
-        im = Image.fromarray(np.concatenate([shot(self.w1, self.view, self.proj),
-                                             shot(self.w2, self.view2, self.proj2)], axis=1))
-        d = ImageDraw.Draw(im)
-        d.line([(self.w1, 0), (self.w1, self.H)], fill=(255, 255, 255), width=2)
-        st = {a: self._project(h.station / np.linalg.norm(h.station) * (self.tb.c.station_radius + 0.3))
-              for a, h in self.tb.hands.items()}
-        for u, v in world.graph.edges:
-            d.line([st[u], st[v]], fill=(225, 225, 225), width=2)
-        live = []
-        for u, v, t0 in self.beads:              # messages as beads running down the edges
-            f = (self.tb.t - t0) / self.bead_s
-            if f > 1:
-                continue
-            live.append((u, v, t0))
-            x = st[u][0] + f * (st[v][0] - st[u][0])
-            y = st[u][1] + f * (st[v][1] - st[u][1])
-            d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=self.colour[u], outline=(30, 30, 30))
-        self.beads = live
-        for a, (x, y) in st.items():
-            d.text((x - 4, y - 18), str(a), fill=(20, 20, 20))
+        self.beads = [b for b in self.beads if t - b[2] <= self.bead_s]
         ok, bad = count_physical(world, self.tb)
         n_free = len(world.pz.shards) - len(world.pz.anchors)
-        t = self.tb.t
-        lines = [self.title,
+        poses = np.array([np.concatenate(self.tb.live_pose(sid)) for sid in sorted(self.tb.body)], np.float32)
+        hands = np.array([getattr(self.tb.hands[a], "hand_now", self.tb.hands[a].hand) for a in sorted(self.tb.hands)],
+                         np.float32)
+        lines = [f"{self.title}   (video {self.speed:g}x real time)",
                  f"t = {t:5.1f} s",
                  f"on the vase: {ok} correct, {bad} wrong  (of {n_free})",
                  f"fits {self.counts['fit']}   second opinions {self.counts['accept_compare']}   "
                  f"gives {self.counts['give']}",
                  f"messages {self.counts['msg']}  ({self.counts['msg_tokens']} tokens)"]
-        d.rectangle([8, 8, 470, 22 + 18 * len(lines)], fill=(255, 255, 255))
-        for i, s in enumerate(lines):
-            d.text((16, 14 + 18 * i), s, fill=(10, 10, 10))
-        arr = np.asarray(im)
-        self.last = arr
-        try:
-            self.proc.stdin.write(arr.tobytes())
-        except BrokenPipeError:
-            raise RuntimeError(f"ffmpeg exited with code {self.proc.poll()} while recording") from None
+        beads = [(u, v, (t - t0) / self.bead_s) for u, v, t0 in self.beads]
+        self.snaps.append({"poses": poses, "hands": hands, "lines": lines, "beads": beads})
 
     def close(self):
-        self.proc.stdin.close()
-        self.proc.wait()
+        """Render all snapshots in parallel and encode the video."""
+        from concurrent.futures import ProcessPoolExecutor
+        W, H = self.scene["size"]
+        proc = subprocess.Popen(
+            ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+             "-r", str(self.fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", self.path],
+            stdin=subprocess.PIPE)
+        try:
+            with ProcessPoolExecutor(self.workers, initializer=_render_init, initargs=(self.scene,)) as ex:
+                for img in ex.map(_render_frame, self.snaps, chunksize=4):
+                    proc.stdin.write(img)
+                    self.last = img
+        except BrokenPipeError:
+            raise RuntimeError(f"ffmpeg exited with code {proc.poll()} while encoding") from None
+        finally:
+            proc.stdin.close()
+            proc.wait()
+        if self.last is not None:
+            self.last = np.frombuffer(self.last, np.uint8).reshape(H, W, 3)
+        self.n_frames = len(self.snaps)
+        self.snaps = []
+
+
+# ---- render workers (one scene per process)
+_R: dict = {}
+
+
+def _render_init(scene):
+    import colorsys
+
+    import networkx as nx
+
+    from .asset import load_puzzle, load_vase
+    from .engine import EngineConfig
+    from .physics import PhysicsConfig
+    pz = load_puzzle(scene["puzzle_dir"])
+    g = nx.Graph()
+    g.add_nodes_from(range(scene["n_agents"]))
+    g.add_edges_from(tuple(e) for e in scene["edges"])
+    w = World(pz, g, EngineConfig(seed=scene["seed"]))
+    vase = load_vase(scene["vase_path"]) if scene["vase_path"] else None
+    tb = PhysicalTable(w, PhysicsConfig(**scene["physics"]), vase=vase)
+    W, H = scene["size"]
+    w1 = W * 9 // 16
+    view = pb.computeViewMatrix([1.55, -1.55, 1.75], [0.0, 0.0, 0.05], [0, 0, 1])
+    proj = pb.computeProjectionMatrixFOV(40, w1 / H, 0.05, 6)
+    view2 = pb.computeViewMatrix([0.62, -0.62, 0.52], [0.0, 0.0, 0.2], [0, 0, 1])
+    proj2 = pb.computeProjectionMatrixFOV(42, (W - w1) / H, 0.05, 6)
+    V = np.array(view).reshape(4, 4).T
+    P = np.array(proj).reshape(4, 4).T
+
+    def project(p):
+        c = P @ V @ np.array([p[0], p[1], p[2], 1.0])
+        n = c[:3] / c[3]
+        return (n[0] + 1) / 2 * w1, (1 - n[1]) / 2 * H
+    n = scene["n_agents"]
+    st = {a: project(h.station / np.linalg.norm(h.station) * (tb.c.station_radius + 0.3)) for a, h in tb.hands.items()}
+    colour = {a: tuple(int(255 * x) for x in colorsys.hsv_to_rgb(a / max(n, 1), 0.75, 0.95)) for a in range(n)}
+    _R.update(tb=tb, W=W, H=H, w1=w1, view=view, proj=proj, view2=view2, proj2=proj2, st=st, colour=colour,
+              edges=scene["edges"], sids=sorted(tb.body))
+
+
+def _render_frame(snap) -> bytes:
+    from PIL import Image, ImageDraw
+    R = _R
+    tb, cid = R["tb"], R["tb"].cid
+    for sid, row in zip(R["sids"], snap["poses"]):
+        pb.resetBasePositionAndOrientation(tb.body[sid], row[:3].tolist(), row[3:].tolist(), physicsClientId=cid)
+    for a, p in enumerate(snap["hands"]):
+        pb.resetBasePositionAndOrientation(tb.marker[a], p.tolist(), [0, 0, 0, 1], physicsClientId=cid)
+
+    def shot(w, view, proj):
+        img = pb.getCameraImage(w, R["H"], view, proj, renderer=pb.ER_TINY_RENDERER,
+                                lightDirection=[0.6, -0.8, 1.6], shadow=1, physicsClientId=cid)[2]
+        return np.reshape(np.asarray(img, np.uint8), (R["H"], w, 4))[:, :, :3]
+    im = Image.fromarray(np.concatenate([shot(R["w1"], R["view"], R["proj"]),
+                                         shot(R["W"] - R["w1"], R["view2"], R["proj2"])], axis=1))
+    d = ImageDraw.Draw(im)
+    d.line([(R["w1"], 0), (R["w1"], R["H"])], fill=(255, 255, 255), width=2)
+    st = R["st"]
+    for u, v in R["edges"]:
+        d.line([st[u], st[v]], fill=(225, 225, 225), width=2)
+    for u, v, f in snap["beads"]:
+        x = st[u][0] + f * (st[v][0] - st[u][0])
+        y = st[u][1] + f * (st[v][1] - st[u][1])
+        d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=R["colour"][u], outline=(30, 30, 30))
+    for a, (x, y) in st.items():
+        d.text((x - 4, y - 18), str(a), fill=(20, 20, 20))
+    lines = snap["lines"]
+    d.rectangle([8, 8, 560, 22 + 18 * len(lines)], fill=(255, 255, 255))
+    for i, s in enumerate(lines):
+        d.text((16, 14 + 18 * i), s, fill=(10, 10, 10))
+    return np.asarray(im).tobytes()

@@ -312,3 +312,30 @@ def test_textured_shards_use_original_uvs(pz30, vase):
     got = vase.texture[y, x, :3].astype(float)
     ref = s.face_colours[~cut].astype(float)
     assert np.median(np.abs(got - ref).sum(1)) < 60
+
+
+def test_recorder_speed_cap_and_parallel_render(pz30, tmp_path):
+    """Video: 10x speed (or faster, so a run never exceeds max_len_s), 60 fps, frames rendered
+    by worker processes after the run, in order."""
+    import subprocess
+    from swarm.asset import save_puzzle
+    from swarm.physrun import Recorder
+    pdir = tmp_path / "pz"
+    save_puzzle(pz30, pdir)
+    w, tb = table(pz30, nx.cycle_graph(3))
+    try:
+        assert Recorder(tb, tmp_path / "a.mp4", pdir, cap_s=600).speed == 10
+        assert Recorder(tb, tmp_path / "b.mp4", pdir, cap_s=1200).speed == 20      # 1200 s -> 60 s of video
+        rec = Recorder(tb, tmp_path / "v.mp4", pdir, cap_s=600, workers=2, size=(320, 180))
+        assert rec.every == 40                                                     # 240 Hz * 10 / 60
+        run_physical(w, {a: PoolAgent(sigma_hat=0.1, seed=a, batch=8) for a in range(3)}, tb, seconds=6, recorder=rec)
+        n = len(rec.snaps)
+        rec.close()
+    finally:
+        tb.close()
+    assert n == pytest.approx(6 * 6 + 1, abs=2)                                  # 6 frames per physical second
+    out = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=nb_read_frames,r_frame_rate",
+                          "-of", "csv=p=0", str(tmp_path / "v.mp4")], capture_output=True, text=True).stdout.strip()
+    rate, frames = out.split(",")
+    assert rate == "60/1" and int(frames) == n
+    assert rec.last.shape == (180, 320, 3)
