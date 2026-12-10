@@ -27,20 +27,7 @@ from swarm.runlog import RunLogger
 TOPOLOGIES = ["empty", "ring", "lattice4", "smallworld", "star", "complete"]
 
 
-def make_graph(name: str, n: int, seed: int) -> nx.Graph:
-    if name == "empty":
-        return nx.empty_graph(n)
-    if name == "ring":
-        return nx.cycle_graph(n)
-    if name == "lattice4":
-        return nx.watts_strogatz_graph(n, 4, 0.0)
-    if name == "smallworld":   # ring (degree 2) plus rewired shortcuts, same edge count as ring
-        return nx.connected_watts_strogatz_graph(n, 2, 0.3, seed=seed) if n > 3 else nx.cycle_graph(n)
-    if name == "star":
-        return nx.star_graph(n - 1)
-    if name == "complete":
-        return nx.complete_graph(n)
-    raise ValueError(name)
+from swarm.graphs import GRAPHS, make_graph  # noqa: E402,F401  (all models: swarm/graphs.py)
 
 
 def one(job):

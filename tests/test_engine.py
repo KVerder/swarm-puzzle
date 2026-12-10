@@ -176,8 +176,7 @@ def test_remove_rules(pz30, ring4):
     sid, fi, t, tf = found
     assert do(w, ag, ("snap", sid, fi, t, tf))["placed"]
     other = (ag + 1) % 4
-    r = do(w, other, ("remove", sid))
-    assert not r["ok"] and "placed by agent" in r["error"]
+    # any agent may remove any placed shard (2026-12-10): tested in test_rules_v2.py
     r = do(w, ag, ("remove", pz30.anchors[0]))
     assert not r["ok"] and "anchors" in r["error"]
     assert do(w, ag, ("remove", sid))["ok"]

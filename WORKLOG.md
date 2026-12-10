@@ -391,3 +391,62 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
 - `docs/figures/qwen_bench.md`: thinking off 11/12 valid [0.65, 0.99], 0.8 s per decision; thinking on 11/12, 6 s, ~790 thinking tokens per decision; context 8K = 16K; 4 concurrent agents give no throughput gain (service runs one request at a time: `OLLAMA_NUM_PARALLEL` unset).
 - `docs/figures/prompt_sensitivity.md`: four same-content rewordings of the system prompt on the same 20 observations. All rewordings chose `fit` every time (valid 19–20/20, Cochran's Q p = 0.39), but two rewordings chose the identical action only 13 % of the time [0.07, 0.21]. Chosen pairs score 0.00–0.02 true fit on average (random pair: 0.013; rule-based first choice: 0.066); Friedman p = 0.017 across rewordings, all near random. [INFERENCE] The model's first moves are no better than random; prompt wording changes *which* random pair it picks.
 - Tests: 146 pass.
+
+## 2026-12-10 (later): refined rules, rule changes in the engine, graph models, LLM harness
+
+### Decisions (user)
+- **Seam check:** placed × placed comparison with very little noise (`check`; `check_noise` 0.02, with its own noise key, so a check by the same agent is new information). A failed check removes the shard.
+- **Removal:** any agent may remove any placed shard (anchors excepted); it goes into the remover's hands, and the previous owner gets a `removed_by` note.
+- **Visibility:** agents see which shards their neighbours hold (`neighbour_holdings`).
+- **Bench groups:** pieces can be joined on an agent's own bench (`join` / `split`; same geometry and collision rules as snap) and snapped or given as one group. Joining uses the same evidence threshold as placing.
+- **Requests:** a piece request is a plain message; ping-pong is allowed.
+- **Rule 5:** offer your weakest piece; give it to the neighbour bidding the highest fit likelihood.
+- **Rule 6:** wait for a new placement, ask for help when stuck, back to 1.
+- **Numbers and priorities:** my choice, soft priorities.
+- **Graph models (user):** Barabási-Albert, Watts-Strogatz, Erdős-Rényi, scale-free, small world, random.
+
+### Engine
+- New actions: `check`, `join`, `split`. `remove` by anyone. `request_compare` may name the requester's own second piece (kind "own").
+- `snap` and `give` move whole bench groups. `open_requests(agent)`. The state digest includes groups (replay exact).
+- Fuzz test now also joins, splits and checks, and verifies group invariants.
+- Bug found by fuzzing: once anyone may remove anything, a shard can be placed and removed in the same tick, and the logger read a pose that was already gone. The engine now keeps each shard's placement pose for logging, and group snaps log one evaluation per member.
+
+### Physics
+- `check` = hand to the seam, 0.5 s look. `join` = bring one piece's face against the other's, 0.4 s glue; the joined piece then rides rigidly on its group root. `split` = 0.3 s.
+- Carrying any member carries the group root; a group snap lands every member exactly at its engine pose; giving a group moves it to the receiver's station.
+- Tests: joined pose equals the engine's relative pose (1e-4); a group lands exactly; give and split work.
+
+### Refined rule agent (`swarm/rules.py`, `RuleAgent`)
+- Rules help / vase + verify / bench / trade / offer / stuck, each switchable.
+- Numbers (my choice):
+  - evidence rule unchanged (z = 2, τ = 0.6);
+  - seam check fails below 0.5;
+  - help capped at 30 % of the last 60 s while I have a promising candidate;
+  - trade size penalty 0.3, trades only at likelihood ≥ 0.55, one open trade request at a time;
+  - a piece is weak after 6 readings all below 0.4;
+  - bids at likelihood ≥ 0.55, 2 s bidding window;
+  - "stuck" after 3 s of waiting.
+- Tests: all rules run, communicate and replay; each rule switches off; verification removes a wrong placement (check → remove); an offer goes to the best bidder.
+- Physical sanity sweep 1 (4 graphs × σ 0.2/0.3 × 5 seeds, `runs/rules_sweep`):
+  - Correct shards equal to the pool agent at σ 0.2 (27/27 on every connected graph), but slower to solve (median 164–178 s vs 104–139 s); no better at σ 0.3.
+  - Mechanism: about 78 seam checks per run at σ 0.2 (time spent on verification), and about 2,500 compare requests per run at σ 0.3 (the trade rule walking a long list of unlikely candidates; most requests expired).
+  - Fix: trade only on well-matching sizes, one open request at a time. Re-run: `runs/rules_sweep_v2`, figures in `docs/figures/rules_sweep_v2/`.
+
+### Graph models (`swarm/graphs.py`)
+- empty, ring, lattice4, smallworld, watts_strogatz (k 4, p 0.1), barabasi_albert (m 2), scale_free (Bollobás et al., undirected, no self-loops), erdos_renyi (p = 4/(n−1)), random (4-regular), star, complete.
+- All connected except empty (random models are resampled until connected); mean degree ≈ 4 for the random models. Tests: connectivity, determinism, mean degree.
+- Plots take up to 8 graphs (the validated palette size) and refuse more.
+
+### LLM harness (`swarm/llm_agent.py`, `scripts/llm_run.py`)
+- `LLMAgent`: one observation per idle turn (hand, neighbours' shards, open faces, open compare requests, recent results, new messages, note, strategy log), a neutral mechanics-only system prompt, 13 tools.
+- At most one action, one message and one note per turn; every call is logged as `cognition`. Tests with a scripted backend.
+- Live smoke (qwen3.5:4b, 4 agents, ring, 30 s physical):
+  - First run: 111 of 183 calls were failed `accept_compare` on requests that had already closed. The observation showed only new inbox items, never the current open requests.
+  - Fixed by showing open requests (state, not advice). Second run: 2 failed accepts, 88 calls, 60 fits, 4 snaps, 1 check, 6 messages; result 0 correct, 2 wrong in 30 s.
+  - 275k prompt tokens for 88 calls (~3.1k per call); Ollama prompt-cache hits 0.
+- Re-run with the trade fix (`runs/rules_sweep_v2`, 40 runs; figures `docs/figures/rules_sweep_v2/`), compared with the pool agent on the same seeds:
+  - σ 0.2: correct equal (26.8–27/27 on connected graphs) but slower: median 159–208 s vs 104–139 s;
+  - σ 0.3: complete 5.0 vs 2.6 correct; other graphs equal within noise; 0 wrong placements everywhere;
+  - per run at σ 0.3: 640 compare requests (down from ~2,500), 96 accepted, 4 checks, 1.2 gives.
+  - [INFERENCE] The extra rules cost time at low noise; which rule costs what needs the planned on/off comparisons.
+- Tests: 196 pass.

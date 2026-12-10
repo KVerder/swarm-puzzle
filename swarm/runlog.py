@@ -70,10 +70,12 @@ class RunLogger:
                 continue
             # analysis-only ground truth (never shown to agents): was a placement correct?
             if h["result"].get("ok") and h["action"][0] == "snap" and h["result"].get("placed"):
-                sid = int(h["action"][1])
-                self.write({"type": "eval", "tick": h["tick"], "event": "placed", "shard": sid,
-                            "agent": h["agent"],
-                            "correct": bool(pose_ok(w.shards[sid].pose, w.pz.shards[sid].true_pose))})
+                # one line per shard placed (a bench group places several); the pose it was
+                # placed at, since another agent may already have removed it this tick
+                for sid in h["result"].get("members", [int(h["action"][1])]):
+                    self.write({"type": "eval", "tick": h["tick"], "event": "placed", "shard": int(sid),
+                                "agent": h["agent"],
+                                "correct": bool(pose_ok(w.place_pose[sid], w.pz.shards[sid].true_pose))})
             elif h["result"].get("ok") and h["action"][0] == "remove":
                 self.write({"type": "eval", "tick": h["tick"], "event": "removed",
                             "shard": int(h["action"][1]), "agent": h["agent"]})

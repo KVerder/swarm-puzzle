@@ -45,6 +45,19 @@ def random_action(w: World, a: int, rng: np.random.Generator, part):
         theirs = w.held(to)
         return ("request_compare", int(rng.choice(held)) if held else any_shard, 0, to,
                 int(rng.choice(theirs)) if theirs else any_shard, 0)
+    if r < 0.99:   # bench groups and seam checks (2026-12-10 rules)
+        k = rng.random()
+        if k < 0.5 and len(held) >= 2:
+            x, y = (int(v) for v in rng.choice(held, 2, replace=False))
+            for fx in range(w.n_faces(x)):              # a true join if possible
+                if part.get((x, fx), (None,))[0] == y and rng.random() < 0.7:
+                    return ("join", x, fx, y, part[(x, fx)][1])
+            return ("join", x, int(rng.integers(w.n_faces(x))), y, int(rng.integers(w.n_faces(y))))
+        if k < 0.7:
+            return ("split", int(rng.choice(held)) if held else any_shard)
+        pl = placed or [any_shard]
+        u, v = int(rng.choice(pl)), int(rng.choice(pl))
+        return ("check", u, int(rng.integers(6)), v, int(rng.integers(6)))
     inbox = [m for m in w.astate[a].inbox if m["type"] == "compare_request"]
     if inbox:
         m = inbox[int(rng.integers(len(inbox)))]
@@ -69,6 +82,14 @@ def check_invariants(w: World, initial_total: int):
     assert set(w.placed()) == {s for s, st in w.shards.items() if st.placed}
     for a in w.agents:
         assert set(w.held(a)) == {s for s, st in w.shards.items() if st.owner == a and not st.placed}
+    # bench groups: members held by one agent, none placed, group_of consistent
+    for g, grp in w.groups.items():
+        mem = list(grp["rel"])
+        assert len(mem) >= 2 and grp["root"] in mem
+        assert len({w.shards[x].owner for x in mem}) == 1 and not any(w.shards[x].placed for x in mem)
+        assert all(w.group_of[x] == g for x in mem)
+        assert np.allclose(grp["rel"][grp["root"]], np.eye(4))
+    assert set(w.group_of) == {x for grp in w.groups.values() for x in grp["rel"]}
     # no two placed shards overlap beyond tolerance
     for sid in w.placed():
         assert w.collides(sid, w.shards[sid].pose) == []
@@ -107,6 +128,6 @@ def test_fuzz_invariants_and_replay(tmp_path, pz16, graph_fn, seed, noise):
     assert n_ok > 50 and n_err > 20  # both paths exercised
     kinds = {h["action"][0] for h in w.history if "action" in h and h["result"]["ok"]}
     assert any("message" in h and h["result"]["ok"] for h in w.history)
-    assert {"fit", "snap", "give", "request_compare"} <= kinds
+    assert {"fit", "snap", "give", "request_compare", "join", "check"} <= kinds
     w2, ok, problems = replay(path, pz16)
     assert ok, problems[:5]

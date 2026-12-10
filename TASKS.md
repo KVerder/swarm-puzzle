@@ -20,6 +20,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] Cap on shards held per agent (only if hoarding shows up).
 
 ## Next build steps
+- [ ] 10-try loop for LLM groups (between-try feedback, planning over the network, strategy logs per `docs/PROTOCOL.md`); harness first version is built
+- [ ] Rule ablations with `RuleAgent` (each rule off in turn) across graphs, ≥ 10 seeds
+- [ ] Ollama prompt cache gets 0 hits with interleaved agents: check whether `OLLAMA_NUM_PARALLEL` (one slot per agent) restores it
 - [ ] **Review `docs/PROTOCOL.md`** (10-try LLM protocol; six defaults to confirm), then build the harness
 - [ ] Set `OLLAMA_NUM_PARALLEL` (4) on the service and re-run `scripts/qwen_bench.py` (currently no gain from parallel agents)
 - [ ] Decide the time budget per puzzle size: 60 s on 30 shards lets 10 agents place ~5 of 27; graphs don't differ (time-bound). Options: 2–5 min, or fewer shards, or rules that save time (`docs/RULES_PLAN.md`)

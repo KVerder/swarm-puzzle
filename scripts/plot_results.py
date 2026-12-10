@@ -33,12 +33,17 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from swarm.runlog import read_log  # noqa: E402
 
-ORDER = ["empty", "ring", "smallworld", "lattice4", "star", "complete"]
-# validated categorical palette (dataviz reference, light mode), fixed order, never cycled
-COLOUR = dict(zip(ORDER, ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]))
-STYLE = dict(zip(ORDER, ["-", "--", "-.", ":", (0, (5, 1, 1, 1)), (0, (8, 2))]))
+ORDER = ["empty", "ring", "smallworld", "lattice4", "watts_strogatz", "barabasi_albert", "scale_free",
+         "erdos_renyi", "random", "star", "complete"]
+# validated categorical palette (dataviz reference, light mode): 8 slots, assigned in fixed order
+# to the graphs present in a sweep, never cycled; more than 8 graphs -> split the plot
+PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+DASHES = ["-", "--", "-.", ":", (0, (5, 1, 1, 1)), (0, (8, 2)), (0, (3, 1, 1, 1, 1, 1)), (0, (1, 1))]
+COLOUR, STYLE = {}, {}
 LABEL = {"empty": "no communication", "ring": "ring (2)", "smallworld": "small world (2)",
-         "lattice4": "lattice (4)", "star": "star", "complete": "complete (9)"}
+         "lattice4": "lattice (4)", "watts_strogatz": "Watts-Strogatz (4)", "barabasi_albert": "Barabási-Albert",
+         "scale_free": "scale-free", "erdos_renyi": "Erdős-Rényi", "random": "random regular (4)",
+         "star": "star", "complete": "complete"}
 ACTIONS = ["fit", "snap", "request_compare", "accept_compare", "give", "remove"]
 TEXT, GRID = "#1f1f1f", "#e6e6e6"
 
@@ -141,6 +146,11 @@ def main():
         data[(r["noise"], r["topo"])].append(s)
     noises = sorted({k[0] for k in data})
     topos = [t for t in ORDER if any(k[1] == t for k in data)]
+    if len(topos) > len(PALETTE):
+        raise SystemExit(f"{len(topos)} graphs in one plot; the palette has {len(PALETTE)} validated colours. "
+                         "Plot a subset (split the sweep) instead of inventing colours.")
+    COLOUR.update(zip(topos, PALETTE))
+    STYLE.update(zip(topos, DASHES))
     x = np.arange(int(np.ceil(cap)) + 1)
 
     def panels(nrows=1, h=3.2, sharex=True):

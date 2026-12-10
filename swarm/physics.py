@@ -38,8 +38,9 @@ from .engine import World
 # vase frame (y up) -> world (z up): rotate +90 deg about x
 R_WV = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
 
-G_TABLE, G_LOOSE, G_VASE, G_CARRIED = 1, 2, 4, 8
-MASK = {G_LOOSE: G_TABLE | G_LOOSE | G_VASE | G_CARRIED,
+G_TABLE, G_LOOSE, G_VASE, G_CARRIED, G_GHOST = 1, 2, 4, 8, 16
+MASK = {G_GHOST: 0,       # bench-group members follow their group's root and collide with nothing
+        G_LOOSE: G_TABLE | G_LOOSE | G_VASE | G_CARRIED,
         G_VASE: G_LOOSE,
         G_CARRIED: G_TABLE}   # carried shards pass through loose ones: pushing piles around blocked
                               # nearly every motion in the first test (WORKLOG 2026-12-10)
@@ -61,6 +62,8 @@ class PhysicsConfig:
     t_grasp: float = 0.3           # s to pick a shard up
     t_release: float = 0.2         # s to put it down
     t_check: float = 0.8           # s holding two faces together to judge the fit
+    t_inspect: float = 0.5         # s looking at a seam of attached pieces (check)
+    t_glue: float = 0.4            # s fixing two pieces together on the bench (join)
     lift: float = 0.08             # m, lift off the table before travelling
     approach: float = 0.03         # m, final approach along the target face normal
     hover: float = 0.002           # m, gap kept between faces during a check
@@ -162,6 +165,8 @@ class PhysicalTable:
         self.place_events: list[tuple[int, int]] = []   # (tick, sid) when a shard physically lands
         self.n_extend = 0
         self.max_track_err = 0.0
+        self.pgrp: dict[int, tuple] = {}      # plan time: sid -> (group root, pose in root frame)
+        self.follow: dict[int, tuple] = {}    # live: non-root bench member -> (root, pose in root frame)
         self.frame_hook = None          # called every `frame_every` substeps (video frames)
         self.frame_every = 0
         self._sub = 0
@@ -365,7 +370,24 @@ class PhysicalTable:
         p, q = pb.getBasePositionAndOrientation(self.body[sid], physicsClientId=self.cid)
         return np.array(p), np.array(q)
 
+    @staticmethod
+    def _T(pq) -> np.ndarray:
+        T = np.eye(4)
+        T[:3, :3] = Rot.from_quat(pq[1]).as_matrix()
+        T[:3, 3] = pq[0]
+        return T
+
+    @staticmethod
+    def _PQ(T) -> tuple:
+        return T[:3, 3].copy(), Rot.from_matrix(T[:3, :3]).as_quat()
+
+    def _root(self, sid):
+        return self.pgrp.get(sid, (sid, None))[0]
+
     def _pose(self, sid):
+        r, rel = self.pgrp.get(sid, (sid, None))
+        if r != sid:                                    # bench member: root pose o relative pose
+            return self._PQ(self._T(self._pose(r)) @ rel)
         return self.plan_pose.get(sid) or self.live_pose(sid)
 
     def face_world(self, sid, fi, pose):
@@ -403,6 +425,18 @@ class PhysicalTable:
         return t + dur
 
     def _carry(self, a, t, sid, waypoints, q1) -> float:
+        """Carry shard sid so that it ends at (waypoints[-1], q1); a bench member is moved by
+        carrying its group root (all waypoints shifted by the final root offset)."""
+        r, rel = self.pgrp.get(sid, (sid, None))
+        if r != sid:
+            Tr = self._T((np.asarray(waypoints[-1], float), np.asarray(q1))) @ np.linalg.inv(rel)
+            off = Tr[:3, 3] - np.asarray(waypoints[-1], float)
+            waypoints = [np.asarray(w, float) + off for w in waypoints]
+            q1 = Rot.from_matrix(Tr[:3, :3]).as_quat()
+            sid = r
+        return self._carry_body(a, t, sid, waypoints, q1)
+
+    def _carry_body(self, a, t, sid, waypoints, q1) -> float:
         p0, q0 = self._pose(sid)
         pts = np.array([p0] + [np.asarray(w, float) for w in waypoints])
         L = float(np.linalg.norm(np.diff(pts, axis=0), axis=1).sum())
@@ -431,6 +465,7 @@ class PhysicalTable:
 
     def _fetch(self, a, t, sid) -> float:
         h = self.hands[a]
+        sid = self._root(sid)                           # a bench group is picked up by its root
         if h.holding == sid:
             return t
         t = self._put_down(a, t)
@@ -466,17 +501,23 @@ class PhysicalTable:
         elif kind == "snap":
             _, a, fa, b, fb = action
             if res.get("placed"):
-                self.vase_T[a] = world.shards[a].pose.copy()
+                members = res.get("members", [a])
+                for x in members:
+                    self.vase_T[x] = world.shards[x].pose.copy()
                 t = max(self._fetch(agent, t, a), self.free_at.get(b, 0.0))
                 pos, quat = self.engine_pose_world(a)
                 _, nb = self.face_world(b, fb, self.engine_pose_world(b))
                 p0 = self._pose(a)[0]
                 app = pos + nb * self.c.approach
                 t = self._carry(agent, t, a, [p0 + [0, 0, self.c.lift], app + [0, 0, 0.02], app, pos], quat)
-                t = self._event(agent, t, self.c.t_release, "place", a, (pos, quat))
+                root = self._root(a)
+                for x in members:                       # the whole group lands
+                    t = self._event(agent, t, self.c.t_release if x == a else 0.0, "place", x,
+                                    self.engine_pose_world(x))
+                    self.free_at[x] = t
+                    self.plan_pose.pop(x, None)
                 h.holding, h.track = None, None
-                self.plan_pose.pop(a, None)
-                self.free_at[a] = t
+                self.plan_pose.pop(root, None)
             else:   # collided: tried it, it does not go in
                 t = self._bring_face(agent, t, a, fa, b, fb) + self.c.t_check / 2
         elif kind == "remove":
@@ -492,8 +533,24 @@ class PhysicalTable:
         elif kind == "give":
             _, sid, to = action
             t = self._fetch(agent, t, sid)
-            self.home[sid] = self._free_spot(to)
+            self.home[self._root(sid)] = self._free_spot(to)
             t = self._put_down(agent, t)
+        elif kind == "check":
+            _, a, fa, b, fb = action
+            tp = self.engine_pose_world(a) if world.is_placed(a) else self._pose(a)
+            seam, _ = self.face_world(a, fa, tp)
+            t = self._hand_to(agent, t, seam + np.array([0, 0, 0.05]))
+            t += self.c.t_inspect
+        elif kind == "join":
+            _, a, fa, b, fb = action
+            t = self._bring_face(agent, t, b, fb, a, fa) + self.c.t_check / 2
+            if res.get("joined"):
+                t += self.c.t_glue
+                h.holding, h.track = None, None         # b's group now hangs on a's group
+        elif kind == "split":
+            sid = action[1]
+            t = self._hand_to(agent, t, self._pose(sid)[0])
+            t += self.c.t_grasp
         elif kind == "accept_compare":
             req = res["with"]
             x, fx, y, fy = res["their_shard"], res["their_face"], res["shard"], res["face"]
@@ -510,10 +567,29 @@ class PhysicalTable:
             t = end
         else:                       # request/decline compare, wait: engine's fixed costs
             return None
+        t = self._sync_groups(agent, t)
         h.plan_end = t
         busy[agent] = t
         tick = self.c.tick_s
         return {a: max(world.tick + 1, int(math.ceil(v / tick - 1e-9))) for a, v in busy.items()}
+
+    def _sync_groups(self, agent, t) -> float:
+        """Bring the plan-time group map up to the engine's (post-action) groups and schedule a
+        regroup event at time t for every shard whose membership changed."""
+        new = {}
+        for grp in self.w.groups.values():
+            for x, rel in grp["rel"].items():
+                new[x] = (grp["root"], rel.copy())
+        changed = {x: new.get(x) for x in set(new) | set(self.pgrp)
+                   if (x in new) != (x in self.pgrp) or (x in new and (new[x][0] != self.pgrp[x][0]
+                                                                     or not np.allclose(new[x][1], self.pgrp[x][1])))}
+        if changed:
+            for x, v in changed.items():           # a new root takes over the plan pose of its group
+                if v is not None and v[0] == x and x not in self.plan_pose:
+                    self.plan_pose[x] = self._pose(x)
+            self.hands[agent].segs.append(Seg(t, t, "event", sid=next(iter(changed)), event="regroup", pose=changed))
+            self.pgrp = new
+        return t
 
     # ------------------------------------------------------------ execution
     def _grip(self, sid):
@@ -552,7 +628,24 @@ class PhysicalTable:
                 self._ungrip(s.sid)
                 self._set_group(s.sid, G_LOOSE)
                 self.status[s.sid] = "loose"
+            elif s.event == "regroup":
+                for x, v in s.pose.items():
+                    bx = self.body[x]
+                    if v is None or v[0] == x:          # free piece or group root
+                        self.follow.pop(x, None)
+                        if self.status.get(x) in ("bench", "loose", "carried"):
+                            pb.changeDynamics(bx, -1, mass=self.mass[x], physicsClientId=self.cid)
+                            if x not in self.grip:
+                                self._set_group(x, G_LOOSE)
+                                self.status[x] = "loose"
+                    else:                               # follows its group root rigidly
+                        self._ungrip(x)
+                        pb.changeDynamics(bx, -1, mass=0, physicsClientId=self.cid)
+                        self._set_group(x, G_GHOST)
+                        self.status[x] = "bench"
+                        self.follow[x] = v
             elif s.event == "place":
+                self.follow.pop(s.sid, None)
                 self._ungrip(s.sid)
                 pb.changeDynamics(b, -1, mass=0, physicsClientId=self.cid)
                 pos, quat = s.pose
@@ -592,6 +685,9 @@ class PhysicalTable:
                     if s.kind in ("carry", "hand"):
                         self._drive(a, s, self.t)
                     break
+            for x, (r, rel) in self.follow.items():     # bench members ride on their root
+                px, qx = self._PQ(self._T(self.live_pose(r)) @ rel)
+                pb.resetBasePositionAndOrientation(self.body[x], px.tolist(), qx.tolist(), physicsClientId=self.cid)
             pb.stepSimulation(physicsClientId=self.cid)
             self._sub += 1
             if self.frame_hook is not None and self.frame_every and self._sub % self.frame_every == 0:

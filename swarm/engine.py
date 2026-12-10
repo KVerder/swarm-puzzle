@@ -3,8 +3,13 @@
 Rules (decided 2026-12-09, see BUILD_PLAN.md):
 - Shards are split equally among agents at t=0; anchors (3) are pre-placed at their true
   pose and owned by nobody.
-- An agent acts only on shards it holds. A placed shard stays owned by the agent that
-  placed it; only that agent can remove it. Anchors can never be removed.
+- An agent acts only on shards it holds. Any agent may remove any placed shard (it goes into
+  the remover's hand; decided 2026-12-10). Anchors can never be removed.
+- check: inspect a seam between two placed shards (or two joined on a bench), with much less
+  noise than fit (check_noise).
+- join / split: shards held by one agent can be attached to each other on its bench (same
+  geometry as snap, rejected on collision); a group is snapped, given and carried as one.
+- Agents see which shards their neighbours hold (neighbour_holdings).
 - fit = physically holding two edges together: one comparison at a time per agent, costs
   ticks. Scope: shard A held by the caller x shard B held by the caller or placed.
 - Joint compare with a graph neighbour: request_compare -> neighbour accept_compare; the
@@ -44,6 +49,11 @@ class EngineConfig:
     noise_sigma: float = 0.0          # per-agent fit-score noise (std, score units)
     use_texture: bool = True          # texture term in fit score (ambiguity knob)
     size_noise: float = 0.15          # per-agent log-normal error on perceived face area/perimeter
+    check_noise: float = 0.02         # noise of checking a seam between two placed (or joined)
+                                      # pieces: much smaller than fit noise (user, 2026-12-10)
+    cost_check: int = 2
+    cost_join: int = 3
+    cost_split: int = 1
     cost_fit: int = 2
     cost_joint_fit: int = 2
     cost_snap: int = 3
@@ -101,6 +111,8 @@ class CompareRequest:
     to_face: int
     expires: int
     to_placed: bool = False           # second opinion against a placed shard
+    kind: str = "theirs"              # "theirs" (acceptor's held shard) | "placed" | "own"
+                                      # ("own": both shards held by the requester)
 
 
 def _noise(seed: int, agent: int, a: tuple[int, int], b: tuple[int, int]) -> float:
@@ -177,6 +189,11 @@ class World:
         # Optional timer (e.g. swarm.physics): on_action(world, agent, action, result) returns
         # {agent: busy_until_tick} to replace the fixed tick costs, or None to keep them.
         self.timer = None
+        # bench groups (joined, not yet placed): gid -> {"root": sid, "rel": {sid: pose in root frame}}
+        self.groups: dict[int, dict] = {}
+        self.group_of: dict[int, int] = {}
+        self._next_gid = 0
+        self.place_pose: dict[int, np.ndarray] = {}   # pose each shard was last placed at (logging only)
 
     # ------------------------------------------------------------ observations (free)
 
@@ -200,6 +217,21 @@ class World:
 
     def neighbours(self, agent: int) -> list[int]:
         return sorted(self.graph.neighbors(agent))
+
+    def neighbour_holdings(self, agent: int) -> dict[int, list[int]]:
+        """Which shards each neighbour holds (visible to agents; decided 2026-12-10)."""
+        return {b: self.held(b) for b in self.neighbours(agent)}
+
+    def open_requests(self, agent: int) -> list[dict]:
+        """Compare requests addressed to this agent that can still be accepted."""
+        return [{"request_id": q.rid, "from": q.frm, "their_shard": q.frm_shard, "their_face": q.frm_face,
+                 "your_shard": q.to_shard, "your_face": q.to_face, "kind": q.kind, "expires_tick": q.expires}
+                for q in sorted(self._requests.values(), key=lambda q: q.rid) if q.to == agent and q.expires > self.tick]
+
+    def group_members(self, sid: int) -> list[int]:
+        """Shards joined with sid on someone's bench (sid itself if not joined)."""
+        g = self.group_of.get(sid)
+        return sorted(self.groups[g]["rel"]) if g is not None else [sid]
 
     def n_faces(self, sid: int) -> int:
         return len(self.pz.shards[sid].faces)
@@ -300,6 +332,26 @@ class World:
         if self.cfg.noise_sigma > 0:
             s += self.cfg.noise_sigma * _noise(self.cfg.seed, agent, (a, fa), (b, fb))
         return float(np.clip(s, 0.0, 1.0))
+
+    def check_score(self, agent: int, a: int, fa: int, b: int, fb: int) -> float:
+        """Reading of a seam between two attached pieces (placed, or joined on a bench): the
+        same fit score, with the much smaller check noise (its own noise key, so it is new
+        information even for an agent that already fitted the pair)."""
+        s = self.true_score(a, fa, b, fb)
+        if self.cfg.check_noise > 0:
+            s += self.cfg.check_noise * _noise_key(self.cfg.seed, agent, "check", tuple(sorted([(a, fa), (b, fb)])))
+        return float(np.clip(s, 0.0, 1.0))
+
+    def _overlap(self, a: int, pa: np.ndarray, b: int, pb: np.ndarray) -> bool:
+        if np.linalg.norm(pa[:3, 3] - pb[:3, 3]) > self._radius[a] + self._radius[b]:
+            return False
+        inter = self._world_manifold(a, pa) ^ self._world_manifold(b, pb)
+        return (not inter.is_empty()) and inter.volume() > self.cfg.collision_frac * min(
+            self.pz.shards[a].volume, self.pz.shards[b].volume)
+
+    def _rel(self, sid: int) -> np.ndarray:
+        g = self.group_of.get(sid)
+        return self.groups[g]["rel"][sid] if g is not None else np.eye(4)
 
     def _manifold_of(self, sid: int) -> m3.Manifold:
         if sid not in self._manifold:
@@ -507,13 +559,14 @@ class World:
         to_placed = self.shards[their_shard].placed
         if their_shard == my_shard:
             raise ActionError("cannot compare a shard with itself")
+        kind = "placed" if to_placed else ("own" if self.holds(agent, their_shard) else "theirs")
         q = CompareRequest(rid, agent, to, my_shard, my_face, their_shard, their_face,
-                           self.tick + self.cfg.request_ttl, to_placed)
+                           self.tick + self.cfg.request_ttl, to_placed, kind)
         self._requests[rid] = q
         self.astate[to].inbox.append({"type": "compare_request", "rid": rid, "from": agent,
                                       "their_shard": my_shard, "their_face": my_face,
                                       "your_shard": their_shard, "your_face": their_face,
-                                      "placed": to_placed, "expires": q.expires, "tick": self.tick})
+                                      "placed": to_placed, "kind": kind, "expires": q.expires, "tick": self.tick})
         self._busy(agent, 1)
         return {"rid": rid}
 
@@ -523,10 +576,14 @@ class World:
             raise ActionError(f"no open compare request {rid} for agent {agent}")
         if not self.graph.has_edge(q.frm, q.to):
             raise ActionError("agents are not neighbours")
-        if q.to_placed:
+        if q.kind == "placed":
             if not self.shards[q.to_shard].placed:
                 self._requests.pop(rid)
                 raise ActionError(f"shard {q.to_shard} is no longer placed")
+        elif q.kind == "own":
+            if not self.holds(q.frm, q.to_shard):
+                self._requests.pop(rid)
+                raise ActionError(f"requester no longer holds shard {q.to_shard}")
         else:
             self._require_held(agent, q.to_shard)
         st = self.shards[q.frm_shard]
@@ -558,16 +615,87 @@ class World:
         self.astate[q.frm].inbox.append({"type": "compare_declined", "rid": rid, "by": agent, "tick": self.tick})
         return {}
 
+    def _act_check(self, agent: int, a: int, fa: int, b: int, fb: int) -> dict:
+        """Inspect a seam between two attached pieces: both placed, or joined on one bench."""
+        for x in (a, b):
+            if x not in self.shards:
+                raise ActionError(f"no shard {x}")
+        self._require_face(a, fa)
+        self._require_face(b, fb)
+        if a == b:
+            raise ActionError("cannot check a shard against itself")
+        both_placed = self.shards[a].placed and self.shards[b].placed
+        same_group = a in self.group_of and self.group_of.get(a) == self.group_of.get(b)
+        if not (both_placed or same_group):
+            raise ActionError("check needs two placed shards, or two shards joined on one bench")
+        self._busy(agent, self.cfg.cost_check)
+        return {"score": round(self.check_score(agent, a, fa, b, fb), 4)}
+
+    def _act_join(self, agent: int, a: int, fa: int, b: int, fb: int) -> dict:
+        """Attach held shard b (with its bench group) to held shard a (with its group), face fb
+        against face fa, on the agent's bench. Rejected (joined False) if the pieces collide."""
+        self._require_held(agent, a)
+        self._require_held(agent, b)
+        self._require_face(a, fa)
+        self._require_face(b, fb)
+        if a == b or (a in self.group_of and self.group_of.get(a) == self.group_of.get(b)):
+            raise ActionError("shards are already in the same group")
+        self._busy(agent, self.cfg.cost_join)
+        A, B = self.group_members(a), self.group_members(b)
+        m = self.match(a, fa, b, fb)                     # pose of b in a's frame
+        rel_b_new = self._rel(a) @ m.rel_pose            # b in A's group frame
+        new = {x: rel_b_new @ np.linalg.inv(self._rel(b)) @ self._rel(x) for x in B}
+        hits = sorted({y for x in B for y in A if self._overlap(x, new[x], y, self._rel(y))})
+        if hits:
+            return {"joined": False, "collides_with": hits}
+        ga = self.group_of.get(a)
+        if ga is None:
+            ga = self._next_gid
+            self._next_gid += 1
+            self.groups[ga] = {"root": a, "rel": {a: np.eye(4)}}
+            self.group_of[a] = ga
+        gb = self.group_of.get(b)
+        if gb is not None:
+            self.groups.pop(gb)
+        for x in B:
+            self.groups[ga]["rel"][x] = new[x]
+            self.group_of[x] = ga
+        return {"joined": True, "members": sorted(self.groups[ga]["rel"])}
+
+    def _act_split(self, agent: int, sid: int) -> dict:
+        """Detach one shard from its bench group."""
+        self._require_held(agent, sid)
+        g = self.group_of.get(sid)
+        if g is None:
+            raise ActionError(f"shard {sid} is not joined to anything")
+        self._busy(agent, self.cfg.cost_split)
+        grp = self.groups[g]
+        grp["rel"].pop(sid)
+        self.group_of.pop(sid)
+        if len(grp["rel"]) == 1:
+            (x,) = grp["rel"]
+            self.group_of.pop(x)
+            self.groups.pop(g)
+        elif grp["root"] == sid:                         # re-express in a new root frame
+            r = min(grp["rel"])
+            inv = np.linalg.inv(grp["rel"][r])
+            grp["rel"] = {x: inv @ T for x, T in grp["rel"].items()}
+            grp["root"] = r
+        return {}
+
     def _act_give(self, agent: int, sid: int, to: int) -> dict:
         self._require_held(agent, sid)
         if to not in self.astate or not self.graph.has_edge(agent, to):
             raise ActionError(f"agent {to} is not a neighbour of {agent}")
-        self.shards[sid].owner = to
-        self._held[agent].discard(sid)
-        self._held[to].add(sid)
-        self.astate[to].inbox.append({"type": "gift", "shard": sid, "from": agent, "tick": self.tick})
+        members = self.group_members(sid)           # a bench group moves as one
+        for x in members:
+            self.shards[x].owner = to
+            self._held[agent].discard(x)
+            self._held[to].add(x)
+        self.astate[to].inbox.append({"type": "gift", "shard": sid, "members": members, "from": agent,
+                                      "tick": self.tick})
         self._busy(agent, self.cfg.cost_give)
-        return {}
+        return {"members": members} if len(members) > 1 else {}
 
     def _act_snap(self, agent: int, sid: int, f: int, target: int, tf: int) -> dict:
         self._require_held(agent, sid)
@@ -579,15 +707,24 @@ class World:
         self._busy(agent, self.cfg.cost_snap)
         m = self.match(target, tf, sid, f)
         pose = stt.pose @ m.rel_pose
-        hits = self.collides(sid, pose)
+        members = self.group_members(sid)
+        base = pose @ np.linalg.inv(self._rel(sid))     # pose of the group frame
+        poses = {x: base @ self._rel(x) for x in members}
+        hits = sorted({h for x in members for h in self.collides(x, poses[x])})
         if hits:
             return {"placed": False, "collides_with": hits}
-        st = self.shards[sid]
-        st.placed, st.pose = True, pose
-        self._placed.add(sid)
-        self._held[agent].discard(sid)
+        for x in members:
+            st = self.shards[x]
+            st.placed, st.pose = True, poses[x]
+            self.place_pose[x] = poses[x]
+            self._placed.add(x)
+            self._held[agent].discard(x)
+        g = self.group_of.get(sid)
+        if g is not None:                               # a placed group is just placed shards
+            for x in self.groups.pop(g)["rel"]:
+                self.group_of.pop(x, None)
         self._fidx = None
-        return {"placed": True}
+        return {"placed": True, "members": members} if len(members) > 1 else {"placed": True}
 
     def _act_remove(self, agent: int, sid: int) -> dict:
         st = self.shards.get(sid)
@@ -595,8 +732,10 @@ class World:
             raise ActionError(f"shard {sid} is not placed")
         if st.anchor:
             raise ActionError("anchors cannot be removed")
-        if st.owner != agent:
-            raise ActionError(f"shard {sid} was placed by agent {st.owner}, not {agent}")
+        # any agent may remove any placed shard (decided 2026-12-10); it goes into the remover's hand
+        if st.owner is not None and st.owner != agent:
+            self.astate[st.owner].inbox.append({"type": "removed_by", "shard": sid, "by": agent, "tick": self.tick})
+        st.owner = agent
         st.placed, st.pose = False, None
         self._placed.discard(sid)
         self._held[agent].add(sid)
@@ -625,6 +764,10 @@ class World:
             h.update(f"{sid}|{s.owner}|{s.placed}|".encode())
             if s.pose is not None:
                 h.update(np.round(s.pose, 6).tobytes())
+        for g in sorted(self.groups):
+            for x in sorted(self.groups[g]["rel"]):
+                h.update(f"g{g}|{x}|".encode())
+                h.update(np.round(self.groups[g]["rel"][x], 6).tobytes())
         h.update(f"{self.tick}|{self.tokens_used}".encode())
         return h.hexdigest()
 

@@ -75,6 +75,12 @@ Compare with `GreedyAgent` [baselines.py:49](../swarm/baselines.py:49) (no commu
 - `Recorder` [physrun.py:95](../swarm/physrun.py:95): 60 fps video, frames taken between physics substeps; messages drawn as beads running along network edges.
 - `_skin_uv_normals` [physics.py:229](../swarm/physics.py:229): renders shards with the original model's 2K texture and smooth normals (break faces in plain clay). Comparison: `docs/render_flat_vs_textured.png`.
 
+## 6a. Refined rule agent, graphs, LLM harness
+
+- `swarm/rules.py` (`RuleAgent`): the agreed rules, each switchable (`rules={...}`); messages `ev`, `req`, `offer`, `bid`, `stuck`, `bad`.
+- `swarm/graphs.py`: all graph models (`make_graph(name, n, seed)`).
+- `swarm/llm_agent.py` (`LLMAgent`): observation builder, tool schemas, one action + one message + one note per turn; `scripts/llm_run.py` runs one physical try with a local model.
+
 ## 6b. Local LLM (planned agents)
 
 - [LIT_REVIEW.md](../LIT_REVIEW.md): related research, for the blog post.

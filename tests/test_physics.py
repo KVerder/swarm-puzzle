@@ -339,3 +339,79 @@ def test_recorder_speed_cap_and_parallel_render(pz30, tmp_path):
     rate, frames = out.split(",")
     assert rate == "60/1" and int(frames) == n
     assert rec.last.shape == (180, 320, 3)
+
+
+# ------------------------------------------------------------ bench groups and checks (2026-12-10)
+
+
+def _chain(pz):
+    P = pz.true_partner()
+    anchors = set(pz.anchors)
+    for (a, fa_t), (t, tf) in P.items():
+        if t in anchors and a not in anchors:
+            for (x, fa_b), (b, fb) in P.items():
+                if x == a and b not in anchors and b != a:
+                    return t, tf, a, fa_t, fa_b, b, fb
+
+
+def _run_actions(w, tb, agent, actions, settle=20):
+    for act in actions:
+        while not w.is_idle(agent):
+            tb.advance(w)
+            w.step()
+        w.submit(agent, act)
+        r = w.step()[agent]
+        assert r["ok"], (act, r)
+        tb.advance(w)
+    for _ in range(settle):
+        while not w.is_idle(agent):
+            tb.advance(w)
+            w.step()
+        tb.advance(w)
+        w.step()
+
+
+def test_physical_join_group_snap_and_check(pz30):
+    t, tf, a, fa_t, fa_b, b, fb = _chain(pz30)
+    free = [s.id for s in pz30.shards if s.id not in pz30.anchors]
+    own = {sid: (0 if sid in (a, b) else 1) for sid in free}
+    w = World(pz30, nx.path_graph(2), EngineConfig(seed=1), ownership=own)
+    tb = PhysicalTable(w, PhysicsConfig(seed=1))
+    w.timer = tb
+    try:
+        _run_actions(w, tb, 0, [("join", a, fa_b, b, fb)])
+        # b now rides on a: its live pose is a's pose composed with the engine's relative pose
+        Ta = tb._T(tb.live_pose(a))
+        Tb = tb._T(tb.live_pose(b))
+        assert np.allclose(np.linalg.inv(Ta) @ Tb, w.groups[w.group_of[b]]["rel"][b], atol=1e-4)
+        assert tb.status[b] == "bench" and b in tb.follow
+        _run_actions(w, tb, 0, [("snap", a, fa_t, t, tf), ("check", a, fa_b, b, fb)])
+        for x in (a, b):                                 # both landed exactly at their engine poses
+            assert tb.status[x] == "vase"
+            assert np.allclose(tb.live_pose(x)[0], tb.engine_pose_world(x)[0], atol=1e-6)
+        assert count_physical(w, tb) == (2, 0)
+        assert not tb.follow and not tb.pgrp
+        chk = [h for h in w.history if "action" in h and h["action"][0] == "check"][-1]
+        assert chk["result"]["score"] > 0.85
+    finally:
+        tb.close()
+
+
+def test_physical_split_and_group_give(pz30):
+    t, tf, a, fa_t, fa_b, b, fb = _chain(pz30)
+    free = [s.id for s in pz30.shards if s.id not in pz30.anchors]
+    own = {sid: (0 if sid in (a, b) else 1) for sid in free}
+    w = World(pz30, nx.path_graph(2), EngineConfig(seed=2), ownership=own)
+    tb = PhysicalTable(w, PhysicsConfig(seed=2))
+    w.timer = tb
+    try:
+        _run_actions(w, tb, 0, [("join", a, fa_b, b, fb), ("give", b, 1)])
+        assert w.holds(1, a) and w.holds(1, b)
+        st1 = tb.hands[1].station[:2]
+        for x in (a, b):                                 # the group travelled to agent 1's station
+            assert np.linalg.norm(tb.live_pose(x)[0][:2] - st1) < 0.35
+        _run_actions(w, tb, 1, [("split", a)])          # the root leaves: b becomes its own piece
+        assert not w.groups and not tb.follow
+        assert tb.status[b] == "loose" and tb.status[a] == "loose"
+    finally:
+        tb.close()

@@ -2,7 +2,7 @@
 
 Purpose: a family of rule-based agents for the topology study. Each rule can be switched on or off on its own, so that (1) we know which mechanism produces a topology effect, and (2) the LLM agents have a baseline for every behaviour they might discover.
 
-Status: rules marked **built** exist in `swarm/pooling.py`; the others are proposals. Measured numbers come from `WORKLOG.md` (2026-12-10). Everything marked [INFERENCE] is a prediction, not a result.
+Status (2026-12-10): the agreed rule set is built as `RuleAgent` in `swarm/rules.py` (help, vase + verify, bench, trade, offer, stuck; each switchable). This file is the original proposal and rationale; `WORKLOG.md` records the decisions and first results. Measured numbers come from `WORKLOG.md` (2026-12-10). Everything marked [INFERENCE] is a prediction, not a result.
 
 ## What limits convergence (measured)
 
