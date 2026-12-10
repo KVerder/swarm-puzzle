@@ -112,12 +112,13 @@ def procrustes2(src: np.ndarray, dst: np.ndarray) -> tuple[np.ndarray, np.ndarra
 def align_faces_2d(
     PA: np.ndarray, SA: tuple[np.ndarray, np.ndarray],
     PB: np.ndarray, SB: tuple[np.ndarray, np.ndarray],
-    n_angles: int = 72, icp_iters: int = 60,
-) -> tuple[np.ndarray, np.ndarray, float]:
+    n_angles: int = 72, icp_iters: int = 60, return_all: bool = False,
+):
     """Find rigid (R,t) mapping B's 2D boundary onto A's.
 
     PA/PB: boundary sample points (k,2); SA/SB: boundary segments (s0, s1) arrays.
-    Returns R, t, symmetric RMS point-to-polyline residual (m).
+    Returns R, t, symmetric RMS point-to-polyline residual (m); with return_all, every
+    refined candidate (R, t, rms) sorted by rms.
     """
     def sym_rms(R, t):
         PBt = PB @ R.T + t
@@ -166,7 +167,10 @@ def align_faces_2d(
             R, t, r = R2, t2, r2
         return R, t, r
 
-    R, t, r = min((refine(Rs[k], np.zeros(2)) for k in cands), key=lambda x: x[2])
+    refined = sorted((refine(Rs[k], np.zeros(2)) for k in cands), key=lambda x: x[2])
+    if return_all:
+        return refined
+    R, t, r = refined[0]
     return R, t, r
 
 

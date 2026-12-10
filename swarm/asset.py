@@ -222,6 +222,8 @@ class Face:
     samples: np.ndarray    # (BOUNDARY_SAMPLES,3) equally spaced along the boundary, local
     csamples: np.ndarray   # (COLOUR_SAMPLES,3) denser boundary points for colour, local
     colours: np.ndarray    # (COLOUR_SAMPLES,3) RGB at csamples, NaN where not on original surface
+    snormals: np.ndarray | None = None  # (COLOUR_SAMPLES,3) normal of the shard's own surface
+    # (glaze/inner wall) next to each csample, NaN where the neighbour is another fracture face
 
 
 def _connected_tri_groups(faces: np.ndarray, tri_ids: np.ndarray) -> list[np.ndarray]:
@@ -263,14 +265,15 @@ def _boundary_segments(faces: np.ndarray, tris: np.ndarray) -> np.ndarray:
     return np.array([v[0] for v in cnt.values() if len(v) == 1], dtype=np.int64).reshape(-1, 2)
 
 
-def _resample(seg0: np.ndarray, seg1: np.ndarray, k: int) -> np.ndarray:
-    """k points equally spaced (by arc length) over a set of segments."""
+def _resample(seg0: np.ndarray, seg1: np.ndarray, k: int, return_seg: bool = False):
+    """k points equally spaced (by arc length) over a set of segments (and their segment ids)."""
     L = np.linalg.norm(seg1 - seg0, axis=1)
     cum = np.concatenate([[0], np.cumsum(L)])
     s = (np.arange(k) + 0.5) / k * cum[-1]
     j = np.clip(np.searchsorted(cum, s, side="right") - 1, 0, len(L) - 1)
     t = (s - cum[j]) / np.maximum(L[j], 1e-30)
-    return seg0[j] + t[:, None] * (seg1[j] - seg0[j])
+    pts = seg0[j] + t[:, None] * (seg1[j] - seg0[j])
+    return (pts, j) if return_seg else pts
 
 
 def extract_faces(mesh: trimesh.Trimesh, planes: dict, vase: Vase | None) -> tuple[list[Face], np.ndarray]:
@@ -292,6 +295,11 @@ def extract_faces(mesh: trimesh.Trimesh, planes: dict, vase: Vase | None) -> tup
         best_res[ok] = res[ok]
         best_plane[ok] = k
     is_frac = best_plane >= 0
+    edge_tris: dict[tuple[int, int], list[int]] = {}
+    for ti, (a, b, c) in enumerate(F):
+        for e in ((a, b), (b, c), (c, a)):
+            edge_tris.setdefault((min(e), max(e)), []).append(ti)
+    fnorm = mesh.face_normals
     for k, key3 in enumerate(keys):
         key = (key3[0], key3[1])
         nrm, off = planes[key3]
@@ -306,9 +314,17 @@ def extract_faces(mesh: trimesh.Trimesh, planes: dict, vase: Vase | None) -> tup
             be = _boundary_segments(F, grp)
             s0, s1 = V[be[:, 0]], V[be[:, 1]]
             samples = _resample(s0, s1, BOUNDARY_SAMPLES)
-            cs = _resample(s0, s1, COLOUR_SAMPLES)
+            cs, seg_of = _resample(s0, s1, COLOUR_SAMPLES, return_seg=True)
             cols = vase.colour_at(cs) if vase is not None else np.full((COLOUR_SAMPLES, 3), np.nan)
-            faces.append(Face(key, grp, nrm.copy(), cen, area, s0, s1, samples, cs, cols))
+            # surface normal across each boundary edge (the glazed/inner wall it borders);
+            # NaN if the neighbouring triangle is itself a fracture face
+            in_grp = set(grp.tolist())
+            seg_n = np.full((len(be), 3), np.nan)
+            for q, (a, b) in enumerate(be):
+                nb_t = [t for t in edge_tris[(min(a, b), max(a, b))] if t not in in_grp]
+                if nb_t and not is_frac[nb_t[0]]:
+                    seg_n[q] = fnorm[nb_t[0]]
+            faces.append(Face(key, grp, nrm.copy(), cen, area, s0, s1, samples, cs, cols, seg_n[seg_of]))
     return faces, is_frac
 
 
@@ -484,7 +500,8 @@ def build_puzzle(vase: Vase, n_seeds: int, heterogeneity: float = 0.0, seed: int
         for f in faces:
             lf.append(Face(f.plane_key, np.sort(inv_pt[f.tris]), G.apply_dir(Tinv, f.normal),
                            G.apply(Tinv, f.centroid), f.area, G.apply(Tinv, f.seg0), G.apply(Tinv, f.seg1),
-                           G.apply(Tinv, f.samples), G.apply(Tinv, f.csamples), f.colours))
+                           G.apply(Tinv, f.samples), G.apply(Tinv, f.csamples), f.colours,
+                           G.apply_dir(Tinv, f.snormals)))
         pf = rng.permutation(len(lf))                   # new face i = old face pf[i]
         inv_pf = np.empty_like(pf)
         inv_pf[pf] = np.arange(len(pf))
@@ -526,6 +543,7 @@ def save_puzzle(pz: Puzzle, out_dir: str | Path) -> None:
             arrays[q + "samples"] = f.samples
             arrays[q + "csamples"] = f.csamples
             arrays[q + "colours"] = f.colours
+            arrays[q + "snormals"] = f.snormals
             fmeta.append(dict(plane_key=list(f.plane_key), normal=f.normal.tolist(),
                               centroid=f.centroid.tolist(), area=f.area))
         meta["shards"].append(dict(id=s.id, volume=s.volume, cells=s.cells, faces=fmeta))
@@ -545,7 +563,7 @@ def load_puzzle(out_dir: str | Path) -> Puzzle:
             q = f"{p}f{fi}_"
             faces.append(Face(tuple(fm["plane_key"]), A[q + "tris"], np.array(fm["normal"]),
                               np.array(fm["centroid"]), fm["area"], A[q + "seg0"], A[q + "seg1"],
-                              A[q + "samples"], A[q + "csamples"], A[q + "colours"]))
+                              A[q + "samples"], A[q + "csamples"], A[q + "colours"], A[q + "snormals"]))
         mesh = trimesh.Trimesh(A[p + "V"], A[p + "F"], process=False)
         shards.append(Shard(sm["id"], mesh, A[p + "pose"], faces, A[p + "fc"], sm["volume"], sm["cells"]))
     adjacency = [tuple(x) for x in meta["adjacency"]]

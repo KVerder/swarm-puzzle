@@ -21,7 +21,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 ## Later (not this session)
 - [x] [C] Comms layer: neighbour-only messages, broadcast, shared token budget, per-message cap, rate limit, logged + replayed
 - [ ] Swap the placeholder tokenizer (`approx4`) for the chosen model's tokenizer
-- [ ] Rule-based gossip agent using messages (P2 ABM) and a first topology sweep
+- [ ] Rule-based gossip agent (P2 ABM) and a first topology sweep. **Needs a design decision first**: what is worth sharing under these physics? Candidates: (a) evidence pooling: each agent's noise is independent, so a joint compare plus messages gives several estimates of one pair (wisdom-of-crowds averaging); (b) warnings about wrong placements (only the placer can remove); (c) shard routing with `give` ("who can use shard X?"). Each predicts a different topology effect
 - [ ] [D] LLM agent harness, prompts, tool schemas
 - [ ] [H] Viewer (replay a run log in 3D)
 - [ ] Rough (non-planar) fracture surfaces (v2): planar Voronoi cuts are cleaner than real breaks

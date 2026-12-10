@@ -18,6 +18,40 @@ from . import geometry as G
 from .asset import Face
 
 
+TIE_RMS = 1e-6  # m: orientations whose residuals differ by less than this are ties
+
+
+def surface_continuity(fa: Face, fb: Face, rel: np.ndarray) -> float:
+    """Mean agreement (dot product) of the surface normals on both sides of the seam when B is
+    at `rel` in A's frame; 1 = surfaces continue smoothly. -inf if not measurable."""
+    pb = G.apply(rel, fb.csamples)
+    nb = G.apply_dir(rel, fb.snormals)
+    okA = np.isfinite(fa.snormals).all(1)
+    okB = np.isfinite(nb).all(1)
+    if okA.sum() < 3 or okB.sum() < 3:
+        return -np.inf
+    A_pts, A_n = fa.csamples[okA], fa.snormals[okA]
+    d2 = ((pb[okB][:, None, :] - A_pts[None]) ** 2).sum(2)
+    nn = d2.argmin(1)
+    return float((nb[okB] * A_n[nn]).sum(1).mean())
+
+
+def seam_colour_diff(fa: Face, fb: Face, rel: np.ndarray) -> float | None:
+    """Mean |dRGB|/255 along the seam with B at `rel` in A's frame, or None if too few
+    samples have colour on both sides. Each B sample is compared with its 3 nearest A samples
+    and the best agreement is kept: samples sit ~0.5 mm apart, so at a sharp pattern edge the
+    single nearest one can fall on the other colour even for a perfect match."""
+    pb = G.apply(rel, fb.csamples)
+    d2 = ((pb[:, None, :] - fa.csamples[None]) ** 2).sum(2)
+    nn = np.argsort(d2, axis=1)[:, :3]
+    diff = np.abs(fa.colours[nn] - fb.colours[:, None, :]).mean(2)
+    diff = np.where(np.isfinite(diff), diff, np.inf).min(1)
+    ok = np.isfinite(diff) & np.isfinite(fb.colours).all(1)
+    if ok.sum() < 4:
+        return None
+    return float(diff[ok].mean() / 255.0)
+
+
 @dataclass(frozen=True)
 class Match:
     rel_pose: np.ndarray      # pose of shard B in shard A's local frame
@@ -39,23 +73,31 @@ def match_faces(fa: Face, fb: Face) -> Match:
     FB = G.face_frame(fb.normal, fb.centroid, flip=True)
     PA, SA = _face_2d(fa, FA)
     PB, SB = _face_2d(fb, FB)
-    R2, t2, rms = G.align_faces_2d(PA, SA, PB, SB)
+    cands = G.align_faces_2d(PA, SA, PB, SB, return_all=True)
+    R2, t2, rms = cands[0]
     rel = G.relative_pose_from_2d(FA, FB, R2, t2)
-    # texture continuity: bring B's seam samples into A's frame, pair with nearest A sample
-    tex = None
-    # each B sample is compared with its 3 nearest A samples and the best colour agreement is
-    # kept: samples sit ~0.5 mm apart, so at a sharp pattern edge the single nearest sample can
-    # fall on the other colour even for a perfect match
-    pb = G.apply(rel, fb.csamples)
-    d2 = ((pb[:, None, :] - fa.csamples[None]) ** 2).sum(2)
-    nn = np.argsort(d2, axis=1)[:, :3]                       # (k,3)
-    ca = fa.colours[nn]                                      # (k,3,rgb)
-    cb = fb.colours
-    diff = np.abs(ca - cb[:, None, :]).mean(2)               # (k,3), NaN where no colour
-    diff = np.where(np.isfinite(diff), diff, np.inf).min(1)
-    ok = np.isfinite(diff) & np.isfinite(cb).all(1)
-    if ok.sum() >= 4:
-        tex = float(diff[ok].mean() / 255.0)
+    # Tie-break between geometrically equivalent orientations (centrally symmetric faces,
+    # e.g. an exact parallelogram strip, fit 180 deg apart with the same residual): prefer the
+    # one where the shard surfaces continue smoothly across the crack (glaze against glaze),
+    # a cue you would feel by hand. Texture-independent. Found at 1000 shards (WORKLOG).
+    # If the surface normals tie as well (a strip cut straight through a wall with parallel
+    # inner/outer facets: the flip is the shard turned inside-out, locally identical), use the
+    # seam colour: glaze vs inner wall is what you would see. Only the snap pose depends on
+    # this; the score's texture knob is applied separately in score_from_match.
+    ties = [c for c in cands[1:] if c[2] <= rms + TIE_RMS]
+    if ties:
+        def key(r):
+            cont = surface_continuity(fa, fb, r) if fa.snormals is not None and fb.snormals is not None else -np.inf
+            col = seam_colour_diff(fa, fb, r)
+            return (round(cont, 2) if np.isfinite(cont) else -9.0, -(col if col is not None else 9.0))
+        best = (key(rel), rel, rms)
+        for R2c, t2c, rc in ties:
+            relc = G.relative_pose_from_2d(FA, FB, R2c, t2c)
+            k = key(relc)
+            if k > best[0]:
+                best = (k, relc, rc)
+        _, rel, rms = best
+    tex = seam_colour_diff(fa, fb, rel)
     return Match(rel, rms, tex, area_ratio(fa, fb))
 
 

@@ -57,7 +57,7 @@ def test_texture_off_is_geometry_only(pz30):
 def _transform_face(f: Face, T: np.ndarray) -> Face:
     return Face(f.plane_key, f.tris, G.apply_dir(T, f.normal), G.apply(T, f.centroid), f.area,
                 G.apply(T, f.seg0), G.apply(T, f.seg1), G.apply(T, f.samples), G.apply(T, f.csamples),
-                f.colours)
+                f.colours, G.apply_dir(T, f.snormals))
 
 
 def test_fit_invariant_to_local_frame(pz30):
@@ -122,3 +122,38 @@ def test_alignment_near_symmetric_rectangle(phi_deg):
     ang = np.degrees(np.arctan2(R[1, 0], R[0, 0])) % 360
     assert min(abs(ang - phi_deg % 360), 360 - abs(ang - phi_deg % 360)) < 0.5
     assert r < 1e-6
+
+
+def _strip_face(M=np.eye(4), outward=1.0):
+    """10 x 0.8 mm rectangle in z=0 (normal +z): an exactly centrally symmetric face. Short
+    edges border the outer glaze (x=+5 mm: blue, normal +x) and the inner wall (x=-5 mm: white,
+    normal -x). Optionally expressed in another frame via M."""
+    from swarm.asset import COLOUR_SAMPLES, Face, _resample
+    P = np.array([[-5, -0.4, 0], [5, -0.4, 0], [5, 0.4, 0], [-5, 0.4, 0]]) * 1e-3
+    s0, s1 = P, np.roll(P, -1, axis=0)
+    cs, seg = _resample(s0, s1, COLOUR_SAMPLES, return_seg=True)
+    col = np.full((COLOUR_SAMPLES, 3), np.nan)
+    nrm = np.full((COLOUR_SAMPLES, 3), np.nan)
+    col[seg == 1], nrm[seg == 1] = [20, 40, 200], [1, 0, 0]
+    col[seg == 3], nrm[seg == 3] = [240, 240, 235], [-1, 0, 0]
+    smp = _resample(s0, s1, 64)
+    return Face((0, 1), np.array([0]), G.apply_dir(M, np.array([0, 0, outward])), G.apply(M, np.zeros(3)),
+                8e-6, G.apply(M, s0), G.apply(M, s1), G.apply(M, smp), G.apply(M, cs), col,
+                G.apply_dir(M, nrm))
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_symmetric_strip_resolved_by_seam_colour(seed):
+    """Regression (1000 shards, h=0.9): a parallelogram strip through a wall with parallel
+    facets fits 180 deg apart with identical residual AND identical surface normals; only the
+    glaze-vs-inner-wall colour tells which way round it goes."""
+    rng = np.random.default_rng(seed)
+    fa = _strip_face()
+    # partner face: the same physical points and surface normals, opposite outward normal (it
+    # belongs to the shard on the other side of the crack), expressed in a random local frame
+    M = G.make_pose(G.random_rotation(rng), rng.normal(size=3) * 0.01)
+    fb = _strip_face(M, outward=-1.0)
+    true_rel = G.inv_pose(M)                                           # B's frame expressed in A's
+    m = match_faces(fa, fb)
+    dt, dr = G.pose_distance(m.rel_pose, true_rel, 0)
+    assert dt < 1e-6 and dr < 1e-4, (dt, np.degrees(dr))
