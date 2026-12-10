@@ -137,8 +137,11 @@ class HandState:
 
 
 class PhysicalTable:
-    def __init__(self, world: World, cfg: PhysicsConfig | None = None, gui: bool = False):
+    def __init__(self, world: World, cfg: PhysicsConfig | None = None, gui: bool = False, vase=None):
+        """`vase` (asset.load_vase of the original model): render shards with the model's own
+        texture and smooth normals. Without it, flat per-triangle colours (palette)."""
         self.w = world
+        self.vase = vase
         self.c = cfg or PhysicsConfig()
         self.pz = world.pz
         self.rng = np.random.default_rng(self.c.seed)
@@ -203,18 +206,82 @@ class PhysicalTable:
         Image.fromarray(tex).resize((n * 4, n * 4), Image.NEAREST).save(path)
         return pb.loadTexture(path, physicsClientId=self.cid), {int(u): k for k, u in enumerate(keys)}, n
 
+    def _textured(self):
+        """The original model's texture plus a clay strip (for break faces) below it."""
+        import tempfile
+
+        from PIL import Image
+
+        from .asset import CLAY_RGB
+        tex = self.vase.texture[:, :, :3]
+        H, W = tex.shape[:2]
+        strip = 16
+        img = np.concatenate([tex, np.tile(np.array(CLAY_RGB, np.uint8), (strip, W, 1))], axis=0)
+        self._tmp = tempfile.TemporaryDirectory()
+        path = f"{self._tmp.name}/vase_texture.png"
+        Image.fromarray(img).save(path)
+        Ht = H + strip
+        # original v (0 bottom .. 1 top of the HxW image) -> v in the taller image
+        remap_v = lambda v: 1.0 - (1.0 - v) * H / Ht                     # noqa: E731
+        clay_v = 1.0 - (H + strip / 2) / Ht
+        return pb.loadTexture(path, physicsClientId=self.cid), remap_v, clay_v
+
+    def _skin_uv_normals(self, s, remap_v, clay_v):
+        """Per-corner UVs and normals (shard local frame) for unshared triangles. Skin
+        triangles are pieces of original triangles: UVs and normals are interpolated from the
+        original triangle that contains them. Break-face triangles: clay, flat normal."""
+        import trimesh
+        tm = self.vase.tex_mesh
+        V = s.mesh.vertices[s.mesh.faces]                          # (n,3,3) local
+        R, t = s.true_pose[:3, :3], s.true_pose[:3, 3]
+        Vv = V @ R.T + t                                           # vase frame
+        n = len(V)
+        cut = np.zeros(n, bool)
+        for f in s.faces:
+            cut[f.tris] = True
+        uv = np.zeros((n, 3, 2))
+        nrm = np.zeros((n, 3, 3))
+        fn = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])
+        fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+        nrm[:] = fn[:, None, :]
+        uv[:, :, 0] = 0.5
+        uv[:, :, 1] = clay_v
+        skin = np.where(~cut)[0]
+        if len(skin):
+            cp, dist, tri = trimesh.proximity.closest_point(tm, Vv[skin].mean(1))
+            ok = dist < 1e-4
+            skin, tri = skin[ok], tri[ok]
+            F = tm.faces[tri]                                      # (k,3) original corners
+            P = tm.vertices[F]                                     # (k,3,3)
+            vn = np.asarray(tm.vertex_normals)[F]                  # (k,3,3)
+            UV = self.vase.uv[F]                                   # (k,3,2)
+            for c in range(3):
+                bary = trimesh.triangles.points_to_barycentric(P, Vv[skin, c])
+                u = (UV * bary[:, :, None]).sum(1)
+                uv[skin, c, 0] = u[:, 0] % 1.0
+                uv[skin, c, 1] = remap_v(u[:, 1] % 1.0)
+                nv = (vn * bary[:, :, None]).sum(1) @ R             # vase -> local frame
+                nrm[skin, c] = nv / (np.linalg.norm(nv, axis=1, keepdims=True) + 1e-12)
+        return V.reshape(-1, 3), uv.reshape(-1, 2), nrm.reshape(-1, 3)
+
     def _build_shards(self):
-        tex, lut, n = self._palette()
+        if self.vase is not None:
+            tex, remap_v, clay_v = self._textured()
+        else:
+            tex, lut, n = self._palette()
         for s in self.pz.shards:
-            V = s.mesh.vertices[s.mesh.faces].reshape(-1, 3)
-            q = s.face_colours.astype(int) // 8
-            k = np.array([lut[int(a * 1024 + b * 32 + c)] for a, b, c in q])
-            uv = np.repeat(np.stack([(k % n + 0.5) / n, 1 - (k // n + 0.5) / n], 1), 3, axis=0)
-            fn = np.cross(V[1::3] - V[0::3], V[2::3] - V[0::3])
-            fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+            if self.vase is not None:
+                V, uv, nrm = self._skin_uv_normals(s, remap_v, clay_v)
+            else:
+                V = s.mesh.vertices[s.mesh.faces].reshape(-1, 3)
+                q = s.face_colours.astype(int) // 8
+                k = np.array([lut[int(a * 1024 + b * 32 + c)] for a, b, c in q])
+                uv = np.repeat(np.stack([(k % n + 0.5) / n, 1 - (k // n + 0.5) / n], 1), 3, axis=0)
+                fn = np.cross(V[1::3] - V[0::3], V[2::3] - V[0::3])
+                fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+                nrm = np.repeat(fn, 3, axis=0)
             vis = pb.createVisualShape(pb.GEOM_MESH, vertices=V.tolist(), indices=list(range(len(V))),
-                                       uvs=uv.tolist(), normals=np.repeat(fn, 3, axis=0).tolist(),
-                                       physicsClientId=self.cid)
+                                       uvs=uv.tolist(), normals=nrm.tolist(), physicsClientId=self.cid)
             col = pb.createCollisionShape(pb.GEOM_MESH, vertices=s.mesh.vertices.tolist(), physicsClientId=self.cid)
             m = float(s.volume * self.c.density)
             b = pb.createMultiBody(m, col, vis, basePosition=[0, 0, -5 - s.id], physicsClientId=self.cid)

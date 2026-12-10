@@ -282,3 +282,33 @@ def test_viewer_export_replays_physical_log(pz30, tmp_path):
     assert m is not None and n_snaps > 0
     events = json.loads(m.group(1))
     assert sum(e["pose"] is not None for e in events) == n_snaps
+
+
+def test_textured_shards_use_original_uvs(pz30, vase):
+    """High-res rendering: skin corners get the original model's UVs (inside the texture),
+    break faces map to the clay strip; normals are unit length."""
+    w, tb = table(pz30, nx.empty_graph(1))
+    tb.close()
+    tb.vase = vase
+    tex_h = vase.texture.shape[0]
+    clay_v = 1.0 - (tex_h + 8) / (tex_h + 16)
+    remap = lambda v: 1.0 - (1.0 - v) * tex_h / (tex_h + 16)   # noqa: E731
+    s = pz30.shards[4]
+    V, uv, nrm = tb._skin_uv_normals(s, remap, clay_v)
+    assert V.shape == (3 * len(s.mesh.faces), 3) and uv.shape == (len(V), 2)
+    assert np.allclose(np.linalg.norm(nrm, axis=1), 1, atol=1e-6)
+    cut = np.zeros(len(s.mesh.faces), bool)
+    for f in s.faces:
+        cut[f.tris] = True
+    uv3 = uv.reshape(-1, 3, 2)
+    assert np.allclose(uv3[cut, :, 1], clay_v)                        # break faces: clay strip
+    skin_v = uv3[~cut, :, 1]
+    assert (skin_v >= remap(0) - 1e-9).all() and (skin_v <= 1 + 1e-9).all()
+    # skin colours sampled through the UVs match the puzzle's own per-triangle colours
+    H, W = vase.texture.shape[:2]
+    c_uv = uv3[~cut].mean(1)
+    x = np.clip((c_uv[:, 0] * (W - 1)).round().astype(int), 0, W - 1)
+    y = np.clip(((1 - c_uv[:, 1]) * (H + 16) - 0.5).round().astype(int), 0, H - 1)
+    got = vase.texture[y, x, :3].astype(float)
+    ref = s.face_colours[~cut].astype(float)
+    assert np.median(np.abs(got - ref).sum(1)) < 60

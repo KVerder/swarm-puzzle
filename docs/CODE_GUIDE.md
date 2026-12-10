@@ -1,6 +1,6 @@
 # The code base in 40 minutes
 
-A reading order, from what the system does down to how. Each block has a time budget, files to open, and what you should be able to answer afterwards. Line numbers refer to commit `27e8b64`.
+A reading order, from what the system does down to how. Each block has a time budget, files to open, and what you should be able to answer afterwards. Line numbers are kept current with the code (last updated 2026-12-10, after textured rendering).
 
 ## 0. The one-paragraph model (2 min)
 
@@ -68,10 +68,12 @@ Compare with `GreedyAgent` [baselines.py:49](../swarm/baselines.py:49) (no commu
 ## 6. Physical time: `swarm/physics.py` + `swarm/physrun.py` (5 min)
 
 - `physics.py` docstring: the timing model.
-- `PhysicalTable.on_action` [physics.py:389](../swarm/physics.py:389): each action becomes a motion plan (fetch, carry, hold); returns how long the agent is busy.
+- `PhysicalTable.on_action` [physics.py:456](../swarm/physics.py:456): each action becomes a motion plan (fetch, carry, hold); returns how long the agent is busy.
 - `minjerk_duration` [physics.py:74](../swarm/physics.py:74): duration from distance and speed limits (2× human by default).
-- `advance` [physics.py:509](../swarm/physics.py:509): runs PyBullet for one tick (0.1 s) and drives the carried shards.
-- `run_physical` [physrun.py:41](../swarm/physrun.py:41): results reach an agent only after the motion. Only shards physically on the vase count at the time limit.
+- `advance` [physics.py:576](../swarm/physics.py:576): runs PyBullet for one tick (0.1 s) and drives the carried shards.
+- `run_physical` [physrun.py:41](../swarm/physrun.py:41): results reach an agent only after the motion. Only shards physically on the vase count at the time limit (cap up to 10 min; runs end when solved).
+- `Recorder` [physrun.py:95](../swarm/physrun.py:95): 60 fps video, frames taken between physics substeps; messages drawn as beads running along network edges.
+- `_skin_uv_normals` [physics.py:229](../swarm/physics.py:229): renders shards with the original model's 2K texture and smooth normals (break faces in plain clay). Comparison: `docs/render_flat_vs_textured.png`.
 
 ## 7. Evidence trail: logs, replay, scores (1 min skim)
 

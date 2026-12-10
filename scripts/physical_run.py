@@ -10,7 +10,7 @@ import json
 import time
 from pathlib import Path
 
-from swarm.asset import load_puzzle
+from swarm.asset import load_puzzle, load_vase
 from swarm.engine import EngineConfig, World
 from swarm.fitcache import FitCache
 from swarm.physics import PhysicalTable, PhysicsConfig
@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-video", action="store_true")
     ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--vase", default="polyhaven-antique-ceramic-vase-01.glb",
+                    help="original model, for textured rendering ('' = flat colours)")
     ap.add_argument("--out", default="runs/physical/run")
     a = ap.parse_args()
     out = Path(a.out)
@@ -42,7 +44,7 @@ def main():
     pz = load_puzzle(a.puzzle)
     g = make_graph(a.graph, a.agents, a.seed)
     w = World(pz, g, EngineConfig(seed=a.seed, noise_sigma=a.noise), fit_cache=FitCache.for_puzzle_dir(a.puzzle))
-    tb = PhysicalTable(w, PhysicsConfig(seed=a.seed))
+    tb = PhysicalTable(w, PhysicsConfig(seed=a.seed), vase=load_vase(a.vase) if a.vase and not a.no_video else None)
     agents = {i: PoolAgent(sigma_hat=a.noise, z=a.z, seed=a.seed * 1000 + i, talk=a.graph != "empty", batch=8)
               for i in range(a.agents)}
     lg = RunLogger(out.with_suffix(".jsonl"), w, {"agent": "pool", "graph": a.graph, "z": a.z,

@@ -336,3 +336,15 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
 - A single seed (seed 0, rendered) showed empty 8 > ring 6 > complete 3. Over 6 seeds there is **no difference between graphs**; the single-seed ordering was noise.
 - [INFERENCE] With 60 s, agents finish ~20 fits each, mostly on their own shards' first candidates. Few decisions reach the uncertain range where second opinions pay off, and each second opinion costs two agents 5–8 s. Time, not noise, binds here. Topology effects need either more time, fewer shards per agent, or rules that save time (see `docs/RULES_PLAN.md`).
 - Video: `docs/physical_p30_a10_complete.mp4` (seed 0, complete graph).
+
+## 2026-12-10 (later): 2x hand speed, 60 fps, beads, textured rendering
+- **Hands 2× human** (user): `PhysicsConfig.speed_factor = 2.0`. Peak speed and rotation scale by 2 and acceleration by 4, so every motion takes half the human time. Test: durations are exactly half of `speed_factor = 1`.
+- **Runs up to 10 minutes**: `physical_run.py --seconds` defaults to 600 (a cap; a run ends when every shard is on the vase).
+- **60 fps rendering**: frames are taken inside the physics loop every 4 substeps (240 Hz / 60). Cost: a 12 s run took 300 s wall time with two 1600×720 views (~0.4 s per frame). A 10-minute run would take ~4 h to render, so render only the runs that matter, or reduce the size.
+- **Messages as beads**: each message is a bead in the sender's colour running from sender to receiver along the network edge. A bead takes 0.6 s on screen; that is visual only, since messages arrive the next tick (0.1 s).
+- **High-res vase** (user: "the original detailed model, not polygon stuff"):
+  - The original GLB has 9,408 triangles plus 2048² colour and normal textures; the shards keep all of that geometry (15,200 triangles at 30 shards).
+  - The faceted look came from rendering one quantised colour per triangle with flat shading.
+  - Now: each skin triangle gets per-corner UVs and smooth normals interpolated from the original triangle that contains it, using the original 2K texture plus a clay strip for break faces. PyBullet's CPU renderer cannot use the normal map.
+  - Render cost unchanged (0.19 s per 720² view); scene build 1.6 s instead of 0.4 s. Comparison image: `docs/render_flat_vs_textured.png`. Test: UVs inside the texture, break faces on the clay strip, colours sampled through the UVs match the puzzle's own triangle colours.
+- **Files policy** (user): every deliverable lives in the project folder (`docs/` for videos, images and guides; `runs/` for raw logs and videos) and is kept current with the code.
