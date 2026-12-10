@@ -37,4 +37,4 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] [H] Replay viewer (one-file HTML)
 - [x] Persistent per-puzzle fit cache (warm run 31 s → 0.1 s, bit-identical)
 - [x] Baselines: oracle, random, greedy, sharing agent; calibration sweeps at 30 and 100 shards
-- [x] Tests: 123 (unit, fuzz, cross-process determinism, regression for every bug found); stress and oracle sweeps up to 1000 shards
+- [x] Tests: 123 (unit, fuzz, cross-process determinism, regression for every bug found); stress sweeps up to 1000 shards (v5: 27/27 clean, all ~27,700 true pairs at n=1000 aligned) and oracle sweeps (27/27 perfect)

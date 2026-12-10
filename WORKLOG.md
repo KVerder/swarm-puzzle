@@ -202,3 +202,14 @@ Joint compare can establish that two **unplaced** shards fit, but `snap` needs a
   - Logic: `tests/viewer/harness.mjs` runs the page script under Node with the real three.js + jsdom (renderer stubbed) and checks, at **every one of 1,501 ticks**, that the correct/wrong counts and visible shards match `timeline()` from the log, and that every visible shard's matrix equals its logged pose.
   - Found on the way: the exporter stamped events one tick later than the log's convention, which could show a placement one tick late. Fixed; the all-tick check passes.
 - End-to-end on the build that exposed bug 11 (1000 shards, h = 0.9, seed 1; 100 agents, small-world): oracle 997/997 correct in 41 ticks.
+
+### Stress sweep v5 (after bug 11 fix; checks every true pair's alignment)
+27 builds: n ∈ {100, 300, 1000} × h ∈ {0, 0.5, 0.9} × 3 seeds → **27/27 clean**. The 9 builds at 1000 shards hold 27,700+ true pairs, all aligned correctly (with the volume, partner, watertightness, connectivity and anchor checks).
+
+## Session summary (2026-12-09 → 12-10)
+- Built: asset pipeline [A], world engine [B], comms layer [C], scoring [F], logs + replay + process metrics [G], replay viewer [H], fit cache, baselines, calibration, stress/oracle sweeps.
+- 123 tests. Every bug found has a regression test.
+- **11 bugs found by testing and fixed**: greedy never snapping in time, dust merge dropping a real face, ICP under-converging, order-dependent score, self-collision, near-coplanar sliver mismatch, flipped near-symmetric faces, float/bool/empty actions, plus the exactly symmetric strip.
+- **Also fixed**: a joint-compare protocol flaw (76 % of accepts failing), two leaks (face index order; plane keys kept out of observations), and heterogeneity changing the shard count.
+- Not verified: the viewer's WebGL rendering in a real browser (its logic is verified tick by tick).
+- Open decisions are listed at the top of `TASKS.md`.
