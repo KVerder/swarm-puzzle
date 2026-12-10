@@ -25,9 +25,13 @@ def test_minjerk_limits():
         s = np.array([minjerk_s(x) for x in tt]) * L
         v = np.gradient(s, tt * T)
         acc = np.gradient(v, tt * T)
-        assert v.max() <= c.hand_speed * 1.01 and np.abs(acc).max() <= c.hand_accel * 1.02
+        f = c.speed_factor
+        assert v.max() <= c.hand_speed * f * 1.01 and np.abs(acc).max() <= c.hand_accel * f * f * 1.02
     assert minjerk_duration(0.5, 0, c) > minjerk_duration(0.1, 0, c)
-    assert minjerk_duration(0.0, np.pi, c) == pytest.approx(1.875 * np.pi / c.rot_speed)
+    assert minjerk_duration(0.0, np.pi, c) == pytest.approx(1.875 * np.pi / (c.rot_speed * c.speed_factor))
+    human = PhysicsConfig(speed_factor=1.0)       # 2x speed halves every motion
+    for L in (0.02, 0.3, 0.9):
+        assert minjerk_duration(L, 1.0, c) == pytest.approx(minjerk_duration(L, 1.0, human) / 2)
 
 
 def test_initial_scene(pz30):

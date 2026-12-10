@@ -4,8 +4,11 @@
   (`World.timer = PhysicalTable`), and an agent receives an action's result only when the
   motion is finished (no reading a fit score before the faces have been held together).
   The final score counts only shards that are physically on the vase when time runs out.
-- `Recorder`: renders each tick with PyBullet's CPU renderer, overlays the clock, counts and the
-  communication graph (edges light up when a message crosses them), and pipes frames to ffmpeg.
+- `Recorder`: renders at a fixed frame rate (default 60 fps, frames taken between physics
+  substeps) with PyBullet's CPU renderer; overlays the clock, counts and the communication
+  graph, where every message is drawn as a bead running from sender to receiver; pipes frames
+  to ffmpeg. Beads take `bead_s` seconds on screen; that is visual only (messages are delivered
+  the next tick, 0.1 s).
 """
 from __future__ import annotations
 
@@ -44,6 +47,7 @@ def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60
     idle = 0
     n_free = len(world.pz.shards) - len(world.pz.anchors)
     if recorder:
+        recorder.attach(world)
         recorder.frame(world)
     while world.tick < max_ticks:
         for a in list(pending):                 # results arrive when the motion is over
@@ -72,8 +76,6 @@ def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60
             for tk, sid in table.place_events[n_ev:]:   # analysis-only: physically landed
                 logger.write({"type": "eval", "tick": tk, "event": "landed", "shard": sid,
                               "correct": bool(pose_ok(table.vase_T[sid], world.pz.shards[sid].true_pose))})
-        if recorder:
-            recorder.frame(world)
         moving = any(h.segs for h in table.hands.values())
         if len(table.physically_placed()) == n_free and not moving:
             break
@@ -94,20 +96,27 @@ class Recorder:
     """Two views side by side: the whole table (left, with the communication graph) and a
     close-up of the vase (right)."""
 
-    def __init__(self, table: PhysicalTable, path, size=(1600, 720), fps=None, title="",
+    def __init__(self, table: PhysicalTable, path, size=(1600, 720), fps=60, title="", bead_s=0.6,
                  eye=(1.55, -1.55, 1.75), target=(0.0, 0.0, 0.05), fov=40,
                  eye2=(0.62, -0.62, 0.52), target2=(0.0, 0.0, 0.2), fov2=42):
         self.tb, self.W, self.H, self.title = table, size[0], size[1], title
         self.w1 = self.W * 9 // 16
         self.w2 = self.W - self.w1
-        self.fps = fps or round(1 / table.c.tick_s)
+        self.fps = fps
+        if table.c.sim_hz % fps:
+            raise ValueError(f"fps must divide the simulation rate {table.c.sim_hz} Hz")
+        self.bead_s = bead_s
+        self.beads: list = []            # (sender, receiver, start time)
         self.view = pb.computeViewMatrix(list(eye), list(target), [0, 0, 1])
         self.proj = pb.computeProjectionMatrixFOV(fov, self.w1 / self.H, 0.05, 6)
         self.view2 = pb.computeViewMatrix(list(eye2), list(target2), [0, 0, 1])
         self.proj2 = pb.computeProjectionMatrixFOV(fov2, self.w2 / self.H, 0.05, 6)
         self.n_hist = 0
         self.counts = {"fit": 0, "accept_compare": 0, "give": 0, "msg": 0, "msg_tokens": 0}
-        self.lit: dict = {}
+        import colorsys
+        n = len(table.hands)
+        self.colour = {a: tuple(int(255 * x) for x in colorsys.hsv_to_rgb(a / max(n, 1), 0.75, 0.95))
+                       for a in table.hands}
         import shutil
         if shutil.which("ffmpeg") is None:
             raise RuntimeError("Recorder needs ffmpeg on PATH (or run with --no-video)")
@@ -116,6 +125,11 @@ class Recorder:
              "-s", f"{self.W}x{self.H}", "-r", str(self.fps), "-i", "-", "-c:v", "libx264",
              "-pix_fmt", "yuv420p", "-crf", "23", str(path)], stdin=subprocess.PIPE)
         self.last = None
+
+    def attach(self, world: World):
+        """Take frames from inside the physics loop at self.fps."""
+        self.tb.frame_every = self.tb.c.sim_hz // self.fps
+        self.tb.frame_hook = lambda: self.frame(world)
 
     def _project(self, p):
         V = np.array(self.view).reshape(4, 4).T
@@ -131,7 +145,7 @@ class Recorder:
                 self.counts["msg"] += 1
                 self.counts["msg_tokens"] += h["result"]["cost"]
                 for r in h["result"]["recipients"]:
-                    self.lit[tuple(sorted((h["agent"], r)))] = 3     # glow for 3 frames
+                    self.beads.append((h["agent"], r, self.tb.t))
             elif "action" in h and h["result"].get("ok") and h["action"][0] in self.counts:
                 self.counts[h["action"][0]] += 1
         self.n_hist = len(world.history)
@@ -146,15 +160,22 @@ class Recorder:
         st = {a: self._project(h.station / np.linalg.norm(h.station) * (self.tb.c.station_radius + 0.3))
               for a, h in self.tb.hands.items()}
         for u, v in world.graph.edges:
-            k = tuple(sorted((u, v)))
-            on = self.lit.get(k, 0) > 0
-            d.line([st[u], st[v]], fill=(255, 140, 0) if on else (230, 230, 230), width=4 if on else 1)
-        self.lit = {k: v - 1 for k, v in self.lit.items() if v > 1}
+            d.line([st[u], st[v]], fill=(225, 225, 225), width=2)
+        live = []
+        for u, v, t0 in self.beads:              # messages as beads running down the edges
+            f = (self.tb.t - t0) / self.bead_s
+            if f > 1:
+                continue
+            live.append((u, v, t0))
+            x = st[u][0] + f * (st[v][0] - st[u][0])
+            y = st[u][1] + f * (st[v][1] - st[u][1])
+            d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=self.colour[u], outline=(30, 30, 30))
+        self.beads = live
         for a, (x, y) in st.items():
             d.text((x - 4, y - 18), str(a), fill=(20, 20, 20))
         ok, bad = count_physical(world, self.tb)
         n_free = len(world.pz.shards) - len(world.pz.anchors)
-        t = world.tick * self.tb.c.tick_s
+        t = self.tb.t
         lines = [self.title,
                  f"t = {t:5.1f} s",
                  f"on the vase: {ok} correct, {bad} wrong  (of {n_free})",

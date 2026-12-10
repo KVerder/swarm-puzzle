@@ -52,9 +52,12 @@ class PhysicsConfig:
     table_radius: float = 0.95
     station_radius: float = 0.58
     spot_spacing: float = 0.10
-    hand_speed: float = 0.6        # m/s peak  [INFERENCE: unhurried human reaching]
-    hand_accel: float = 2.5        # m/s^2 peak
-    rot_speed: float = 6.0         # rad/s peak (wrist)
+    hand_speed: float = 0.6        # m/s peak, human baseline [INFERENCE: unhurried reaching]
+    hand_accel: float = 2.5        # m/s^2 peak, human baseline
+    rot_speed: float = 6.0         # rad/s peak (wrist), human baseline
+    speed_factor: float = 2.0      # hands move this many times faster than the human baseline
+                                   # (user, 2026-12-10: 2x). Speeds scale by f, accelerations by
+                                   # f^2, so every motion takes 1/f of the human time.
     t_grasp: float = 0.3           # s to pick a shard up
     t_release: float = 0.2         # s to put it down
     t_check: float = 0.8           # s holding two faces together to judge the fit
@@ -73,8 +76,9 @@ def minjerk_duration(dist: float, angle: float, c: PhysicsConfig) -> float:
     acceleration <= hand_accel (peak = 5.774 L/T^2) and peak rotation speed <= rot_speed."""
     if dist <= 1e-9 and angle <= 1e-9:
         return 0.0
-    return max(1.875 * dist / c.hand_speed, math.sqrt(5.774 * dist / c.hand_accel),
-               1.875 * angle / c.rot_speed, 0.05)
+    f = c.speed_factor
+    return max(1.875 * dist / (c.hand_speed * f), math.sqrt(5.774 * dist / (c.hand_accel * f * f)),
+               1.875 * angle / (c.rot_speed * f), 0.05)
 
 
 def minjerk_s(tau: float) -> float:
@@ -155,6 +159,9 @@ class PhysicalTable:
         self.place_events: list[tuple[int, int]] = []   # (tick, sid) when a shard physically lands
         self.n_extend = 0
         self.max_track_err = 0.0
+        self.frame_hook = None          # called every `frame_every` substeps (video frames)
+        self.frame_every = 0
+        self._sub = 0
         self._build_table()
         self._build_shards()
         n = world.n_agents
@@ -519,10 +526,12 @@ class PhysicalTable:
                         self._drive(a, s, self.t)
                     break
             pb.stepSimulation(physicsClientId=self.cid)
+            self._sub += 1
+            if self.frame_hook is not None and self.frame_every and self._sub % self.frame_every == 0:
+                self._update_markers()
+                self.frame_hook()
+        self._update_markers()
         for a, h in self.hands.items():
-            if hasattr(h, "hand_now"):
-                pb.resetBasePositionAndOrientation(self.marker[a], h.hand_now.tolist(), [0, 0, 0, 1],
-                                                   physicsClientId=self.cid)
             if h.track is None or h.segs or world.astate[a].busy_until != world.tick:
                 continue
             sid, pos, _ = h.track
@@ -535,6 +544,12 @@ class PhysicalTable:
                 h.plan_end = max(h.plan_end, self.t + self.c.tick_s)
                 self.n_extend += 1
                 world.extend_busy(a, world.tick + 1, f"shard {sid} {err * 1000:.0f} mm from target")
+
+    def _update_markers(self):
+        for a, h in self.hands.items():
+            if hasattr(h, "hand_now"):
+                pb.resetBasePositionAndOrientation(self.marker[a], h.hand_now.tolist(), [0, 0, 0, 1],
+                                                   physicsClientId=self.cid)
 
     def physically_placed(self) -> list[int]:
         return [sid for sid, st in self.status.items() if st == "vase" and not self.w.shards[sid].anchor]

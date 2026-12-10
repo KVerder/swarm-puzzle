@@ -31,9 +31,10 @@ def main():
     ap.add_argument("--graph", default="complete")
     ap.add_argument("--noise", type=float, default=0.2)
     ap.add_argument("--z", type=float, default=2.0)
-    ap.add_argument("--seconds", type=float, default=60.0)
+    ap.add_argument("--seconds", type=float, default=600.0)  # cap; runs end when solved
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--fps", type=int, default=60)
     ap.add_argument("--out", default="runs/physical/run")
     a = ap.parse_args()
     out = Path(a.out)
@@ -48,7 +49,7 @@ def main():
                                                   "physics": tb.c.__dict__, "seconds": a.seconds})
     title = (f"{Path(a.puzzle).name}: {a.agents} agents, {a.graph} graph, noise {a.noise}, "
              f"{a.seconds:.0f} s limit")
-    rec = None if a.no_video else Recorder(tb, out.with_suffix(".mp4"), title=title)
+    rec = None if a.no_video else Recorder(tb, out.with_suffix(".mp4"), title=title, fps=a.fps)
     t0 = time.time()
     final = run_physical(w, agents, tb, a.seconds, lg, rec)
     lg.close()
