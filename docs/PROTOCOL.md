@@ -80,7 +80,7 @@ All are produced by `scripts/plot_results.py` from the logs, with 95 % CIs and r
 - **Rule-based agents** on the same puzzles: the target to beat (`docs/figures/physical_sweep/`).
 - **No-memory control:** the strategy log is wiped between tries. This measures learning.
 - **No-planning control:** logs kept, no planning conversation. This measures what network planning adds beyond private reflection.
-- **Prompt robustness:** 3 paraphrases of the system prompt on a subset. The only LLM replication of the Mason–Watts network study found that a one-sentence prompt change outweighed network shape (`docs/LIT_REVIEW.md`).
+- **Prompt robustness:** 3 paraphrases of the system prompt on a subset. The only LLM replication of the Mason–Watts network study found that a one-sentence prompt change outweighed network shape (`LIT_REVIEW.md`).
 
 ## 9. Decisions needed
 

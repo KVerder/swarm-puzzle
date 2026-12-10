@@ -367,7 +367,7 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
 
 ## 2026-12-10 (later): qwen3.5:4b check; literature review
 - User installed `qwen3.5:4b`. `scripts/ollama_check.py`: 10/10 valid actions alone, 0.76 s per decision; 8/8 with 4 concurrent agents, 1.48 decisions/s overall; 3.4 GB fully on the GPU (server still at the default of one request at a time).
-- `docs/LIT_REVIEW.md` for the blog post: network structure in collective problem solving, wisdom of crowds, LLM multi-agent topology, 2025–2026 studies of LLM agent networks, learning across rounds with written memory, fragment reassembly. Every claim links to the page it was checked against; papers whose findings were not checked are listed as "related" only.
+- `LIT_REVIEW.md` for the blog post: network structure in collective problem solving, wisdom of crowds, LLM multi-agent topology, 2025–2026 studies of LLM agent networks, learning across rounds with written memory, fragment reassembly. Every claim links to the page it was checked against; papers whose findings were not checked are listed as "related" only.
 
 ## 2026-12-10 (later): 10x video, rule-based target sweep, plots and statistics, protocol, Qwen checks
 
