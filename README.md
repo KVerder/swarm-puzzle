@@ -73,8 +73,8 @@ print(run(w, GreedyAgent(), max_ticks=2000, logger=log))
 
 Agent rules: each agent holds shards and acts only on its own. Comparing two edges is a physical act: one comparison at a time, and it costs ticks. An agent can compare a held shard against another held shard or a placed one, or, through a joint compare with a graph neighbour, against the neighbour's held shard or (as a second opinion) a placed shard. Face sizes are perceived with per-agent noise, like fit scores. Shards can be given to graph neighbours. `snap` solves the exact pose from geometry and rejects collisions.
 
-![Physical run: 30 shards, 10 agents, complete graph, 60 s](docs/physical_p30_a10_complete.png)
-*Physical run (PyBullet), 60 s: table with the communication graph (left), vase close-up (right). Video: `docs/physical_p30_a10_complete.mp4`. Rules plan: `docs/RULES_PLAN.md`.*
+![Physical run, textured, 60 fps](docs/physical_textured_60fps.png)
+*Physical run (PyBullet), 60 s: table with the communication graph (left), vase close-up (right). Videos: `docs/physical_textured_60fps.mp4` (textured, 60 fps, message beads), `docs/physical_p30_a10_complete.mp4` (60 s run, earlier flat rendering). Code guide: `docs/CODE_GUIDE.md`. Rules plan: `docs/RULES_PLAN.md`.*
 
 ![30 shards, 10 silent greedy agents, noise 0.3](docs/example_run_noise0.3.png)
 *30 shards, 10 greedy agents with no communication, noise σ = 0.3: 14 correct, 12 wrong (red), anchors green.*

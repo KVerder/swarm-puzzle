@@ -348,3 +348,4 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
   - Now: each skin triangle gets per-corner UVs and smooth normals interpolated from the original triangle that contains it, using the original 2K texture plus a clay strip for break faces. PyBullet's CPU renderer cannot use the normal map.
   - Render cost unchanged (0.19 s per 720² view); scene build 1.6 s instead of 0.4 s. Comparison image: `docs/render_flat_vs_textured.png`. Test: UVs inside the texture, break faces on the clay strip, colours sampled through the UVs match the puzzle's own triangle colours.
 - **Files policy** (user): every deliverable lives in the project folder (`docs/` for videos, images and guides; `runs/` for raw logs and videos) and is kept current with the code.
+- Demo `docs/physical_textured_60fps.mp4`: 15 s, 10 agents, complete graph, 901 frames at 60 fps, 375 s wall time (25× slower than real time).
