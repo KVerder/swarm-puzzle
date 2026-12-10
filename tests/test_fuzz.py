@@ -82,7 +82,8 @@ def check_invariants(w: World, initial_total: int):
 ])
 def test_fuzz_invariants_and_replay(tmp_path, pz16, graph_fn, seed, noise):
     g = graph_fn()
-    w = World(pz16, g, EngineConfig(seed=seed, noise_sigma=noise, cost_fit=1, cost_snap=1, request_ttl=3))
+    w = World(pz16, g, EngineConfig(seed=seed, noise_sigma=noise, cost_fit=1, cost_snap=1, request_ttl=3,
+                                    token_budget=3000))
     rng = np.random.default_rng(seed)
     part = pz16.true_partner()
     path = tmp_path / "fuzz.jsonl"
@@ -92,15 +93,20 @@ def test_fuzz_invariants_and_replay(tmp_path, pz16, graph_fn, seed, noise):
         for a in w.agents:
             if rng.random() < 0.85:
                 w.submit(a, random_action(w, a, rng, part))
+            if rng.random() < 0.3:  # mixed message traffic, some invalid
+                to = ["all", int(rng.integers(w.n_agents)), "x", None][int(rng.integers(4))]
+                w.submit_message(a, to, "m" * int(rng.integers(0, 700)))
         res = w.step()
         n_ok += sum(r["ok"] for r in res.values())
+        assert w.tokens_used <= 3000
         n_err += sum(not r["ok"] for r in res.values())
         lg.after_step()
         check_invariants(w, len(pz16.shards))
     lg.final({})
     lg.close()
     assert n_ok > 50 and n_err > 20  # both paths exercised
-    kinds = {h["action"][0] for h in w.history if h["result"]["ok"]}
+    kinds = {h["action"][0] for h in w.history if "action" in h and h["result"]["ok"]}
+    assert any("message" in h and h["result"]["ok"] for h in w.history)
     assert {"fit", "snap", "give", "request_compare"} <= kinds
     w2, ok, problems = replay(path, pz16)
     assert ok, problems[:5]

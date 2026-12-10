@@ -19,7 +19,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 - [x] Persistent fit cache per puzzle, shared across runs/processes (warm run 31 s → 0.1 s, bit-identical)
 
 ## Later (not this session)
-- [ ] [C] Comms layer: inbox, token budget, per-message cap
+- [x] [C] Comms layer: neighbour-only messages, broadcast, shared token budget, per-message cap, rate limit, logged + replayed
+- [ ] Swap the placeholder tokenizer (`approx4`) for the chosen model's tokenizer
+- [ ] Rule-based gossip agent using messages (P2 ABM) and a first topology sweep
 - [ ] [D] LLM agent harness, prompts, tool schemas
 - [ ] [H] Viewer (replay a run log in 3D)
 - [ ] Rough (non-planar) fracture surfaces (v2): planar Voronoi cuts are cleaner than real breaks
@@ -31,5 +33,5 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 - [ ] Should held (unplaced) shards of other agents be visible to everyone? `World.held(a)` is public to code; decide what the LLM observation shows
 - [ ] Shard counts per difficulty (proposal: 30 / 100 / 1000)
 - [ ] Synchronous vs async rounds (built synchronous)
-- [ ] Token budget size and per-message cap
+- [ ] Token budget size, per-message cap, messages per tick, broadcast charged once or per recipient (all configurable now)
 - [ ] Cap on shards held per agent (only if hoarding shows up)

@@ -40,7 +40,8 @@ def timeline(path) -> dict:
         idx = np.where(frac >= th)[0]
         return int(idx[0]) if len(idx) else None
 
-    acts = [r for r in recs if r["type"] == "action"]
+    msgs = [r for r in recs if r["type"] == "action" and "message" in r]
+    acts = [r for r in recs if r["type"] == "action" and "action" in r]
     kinds = Counter((r["action"][0], r["result"]["ok"]) for r in acts)
     per_agent = Counter(r["agent"] for r in acts)
     removed_wrong = sum(1 for e in events if e["event"] == "removed")
@@ -54,4 +55,9 @@ def timeline(path) -> dict:
         "gives": kinds[("give", True)], "joint_compares": kinds[("accept_compare", True)],
         "fits": kinds[("fit", True)], "failed_actions": sum(v for (k_, ok), v in kinds.items() if not ok),
         "actions_per_agent": dict(per_agent),
+        "messages_sent": sum(1 for m in msgs if m["result"]["ok"]),
+        "messages_failed": sum(1 for m in msgs if not m["result"]["ok"]),
+        "message_tokens": sum(m["result"].get("cost", 0) for m in msgs if m["result"]["ok"]),
+        "messages_per_edge": dict(Counter((m["agent"], r) for m in msgs if m["result"]["ok"]
+                                          for r in m["result"]["recipients"])),
     }

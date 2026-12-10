@@ -2,7 +2,8 @@
 
 Line types
 - {"type":"header", ...}       puzzle id/params, engine config, graph edges, ownership, agents
-- {"type":"action", ...}       every resolved action with its result (tick, agent, action, result)
+- {"type":"action", ...}       every resolved action or message with its result
+                               (tick, agent, action | message, result)
 - {"type":"eval", ...}         analysis-only truth: each successful placement/removal and
                                whether the placement was correct (agents never see this)
 - {"type":"tick", ...}         end-of-tick state digest (and score snapshot every k ticks)
@@ -59,6 +60,8 @@ class RunLogger:
         w = self.world
         for h in w.history[self._n_hist:]:
             self.write({"type": "action", **h})
+            if "message" in h:
+                continue
             # analysis-only ground truth (never shown to agents): was a placement correct?
             if h["result"].get("ok") and h["action"][0] == "snap" and h["result"].get("placed"):
                 sid = int(h["action"][1])
@@ -113,11 +116,14 @@ def replay(path: str | Path, puzzle) -> tuple[World, bool, list[str]]:
             t = r["tick"] - 1
             logged = pending.pop(t, [])
             for a in logged:
-                w.submit(a["agent"], tuple(a["action"]))
+                if "message" in a:
+                    w.submit_message(a["agent"], a["message"]["to"], a["message"]["text"])
+                else:
+                    w.submit(a["agent"], tuple(a["action"]))
             n0 = len(w.history)
             w.step()
             got = [json.loads(json.dumps(_jsonable(h))) for h in w.history[n0:]]
-            want = [{k: a[k] for k in ("tick", "agent", "action", "result")} for a in logged]
+            want = [{k: a[k] for k in ("tick", "agent", "action", "message", "result") if k in a} for a in logged]
             if got != want:
                 problems.append(f"action results differ at tick {t}")
             if w.state_digest() != r["digest"]:

@@ -49,10 +49,27 @@ class EngineConfig:
     collision_frac: float = 0.01      # overlap volume / smaller volume that counts as collision
     mate_dist: float = 5e-4           # m, face centroids this close + opposed normals = mated
     max_ticks: int = 10_000
+    # ---- communication layer [C]; values are placeholders until decided (TASKS.md)
+    token_budget: int | None = None     # shared by all agents; None = unlimited
+    msg_cap_tokens: int = 150           # max tokens per message
+    max_msgs_per_tick: int = 1          # per agent
+    broadcast_charges_per_recipient: bool = False  # False: a broadcast costs its tokens once
+    tokenizer: str = "approx4"          # see count_tokens(); swap for the model's tokenizer
 
 
 class ActionError(Exception):
     pass
+
+
+def count_tokens(text: str, tokenizer: str = "approx4") -> int:
+    """Token count of a message. "approx4" = ceil(UTF-8 bytes / 4), a placeholder
+    [INFERENCE: roughly right for English with BPE tokenizers]; "words" = whitespace words.
+    Replace with the chosen model's tokenizer before real runs."""
+    if tokenizer == "approx4":
+        return max(1, -(-len(text.encode("utf-8")) // 4)) if text else 0
+    if tokenizer == "words":
+        return len(text.split())
+    raise ValueError(f"unknown tokenizer {tokenizer!r}")
 
 
 @dataclass
@@ -126,6 +143,10 @@ class World:
         self._requests: dict[int, CompareRequest] = {}
         self._next_rid = 0
         self._pending: dict[int, tuple] = {}
+        self._pending_msgs: dict[int, list[tuple]] = {}
+        self.tokens_used = 0
+        self.tokens_by_agent = {a: 0 for a in self.agents}
+        self.msgs_by_edge: dict[tuple[int, int], int] = {}
         self.history: list[dict] = []  # every resolved action (for logs / replay)
         # incremental indices (kept in sync by give/snap/remove; checked by tests)
         self._placed: set[int] = {sid for sid, st in self.shards.items() if st.placed}
@@ -287,10 +308,61 @@ class World:
             raise ValueError(f"unknown agent {agent!r}")
         self._pending[agent] = action
 
+    def submit_message(self, agent: int, to: int | str, text: str) -> None:
+        """Queue a message for this tick: `to` is a neighbour id or "all" (every neighbour).
+        Validated at resolution; delivered into the recipients' inboxes, readable next tick.
+        Messages don't occupy the agent: it can also submit one physical action."""
+        if agent not in self.astate:
+            raise ValueError(f"unknown agent {agent!r}")
+        self._pending_msgs.setdefault(agent, []).append((to, text))
+
+    def _send(self, agent: int, to, text) -> dict:
+        if not isinstance(text, str):
+            raise ActionError("message text must be a string")
+        nb = self.neighbours(agent)
+        if to == "all":
+            recips = nb
+        elif isinstance(to, (int, np.integer)) and not isinstance(to, (bool, np.bool_)) and int(to) in nb:
+            recips = [int(to)]
+        else:
+            raise ActionError(f"agent {to!r} is not a neighbour of {agent}")
+        if not recips:
+            raise ActionError("no neighbours to send to")
+        n_tok = count_tokens(text, self.cfg.tokenizer)
+        if n_tok > self.cfg.msg_cap_tokens:
+            raise ActionError(f"message is {n_tok} tokens, cap is {self.cfg.msg_cap_tokens}")
+        cost = n_tok * (len(recips) if self.cfg.broadcast_charges_per_recipient else 1)
+        if self.cfg.token_budget is not None and self.tokens_used + cost > self.cfg.token_budget:
+            raise ActionError(f"shared token budget exhausted ({self.tokens_used}/{self.cfg.token_budget})")
+        self.tokens_used += cost
+        self.tokens_by_agent[agent] += cost
+        for r in recips:
+            self.astate[r].inbox.append({"type": "message", "from": agent, "text": text, "tick": self.tick})
+            e = (agent, r)
+            self.msgs_by_edge[e] = self.msgs_by_edge.get(e, 0) + 1
+        return {"tokens": n_tok, "cost": cost, "recipients": recips}
+
+    def budget_left(self) -> int | None:
+        return None if self.cfg.token_budget is None else self.cfg.token_budget - self.tokens_used
+
     def step(self) -> dict[int, dict]:
-        """Resolve all submitted actions in a seeded random order, then advance one tick."""
+        """Resolve submitted messages, then actions, each in a seeded random order, then
+        advance one tick. Returns action results (message results are in `history`)."""
         results: dict[int, dict] = {}
         rng = np.random.default_rng([self.cfg.seed, self.tick])
+        m_order = sorted(self._pending_msgs)
+        for agent in [m_order[i] for i in rng.permutation(len(m_order))]:
+            for k, (to, text) in enumerate(self._pending_msgs[agent]):
+                try:
+                    if k >= self.cfg.max_msgs_per_tick:
+                        raise ActionError(f"at most {self.cfg.max_msgs_per_tick} message(s) per tick")
+                    res = self._send(agent, to, text)
+                    res["ok"] = True
+                except ActionError as e:
+                    res = {"ok": False, "error": str(e)}
+                self.history.append({"tick": self.tick, "agent": agent, "message": {"to": to, "text": text},
+                                     "result": _jsonable(res)})
+        self._pending_msgs.clear()
         order = sorted(self._pending)
         order = [order[i] for i in rng.permutation(len(order))]
         for agent in order:
@@ -482,7 +554,7 @@ class World:
             h.update(f"{sid}|{s.owner}|{s.placed}|".encode())
             if s.pose is not None:
                 h.update(np.round(s.pose, 6).tobytes())
-        h.update(str(self.tick).encode())
+        h.update(f"{self.tick}|{self.tokens_used}".encode())
         return h.hexdigest()
 
     def config_dict(self) -> dict:
