@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swarm puzzle replay</title>
+<style>
+  :root { --bg:#f6f5f2; --fg:#1d1d1f; --muted:#6b6b70; --panel:#ffffffcc; --accent:#2b59c3; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --fg:#ececf0; --muted:#9a9aa2; --panel:#1f1f23cc; --accent:#7ea2ff; } }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
+  #c { position:fixed; inset:0; }
+  #ui { position:fixed; left:16px; right:16px; bottom:16px; background:var(--panel); backdrop-filter:blur(8px);
+        border-radius:10px; padding:10px 14px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  #ui input[type=range] { flex:1 1 240px; accent-color:var(--accent); }
+  #stats { color:var(--muted); font-variant-numeric:tabular-nums; }
+  button, select { font:inherit; color:var(--fg); background:transparent; border:1px solid var(--muted); border-radius:6px; padding:3px 8px; }
+  #legend { position:fixed; top:16px; left:16px; background:var(--panel); border-radius:10px; padding:8px 12px; max-width:calc(100% - 64px); }
+  #legend b { font-weight:600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="legend"><b>Swarm puzzle replay</b> <span id="meta"></span></div>
+<div id="ui">
+  <button id="play">Play</button>
+  <input id="tick" type="range" min="0" value="0">
+  <span id="stats"></span>
+  <select id="mode">
+    <option value="glaze">Glaze colours</option>
+    <option value="truth">Correct / wrong</option>
+    <option value="owner">Placed by agent</option>
+  </select>
+</div>
+<script>
+  // surface any script error on the page instead of failing silently
+  addEventListener("error", e => { document.getElementById("meta").textContent = " · error: " + (e.message || e.target?.src || "load failure"); }, true);
+  addEventListener("unhandledrejection", e => { document.getElementById("meta").textContent = " · error: " + e.reason; });
+</script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+const DATA = /*__DATA__*/null;
+
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(devicePixelRatio);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 10);
+camera.position.set(0.75, 0.45, 0.75);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0.22, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x777788, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1, 2, 1.5); scene.add(sun);
+
+function b64(s, T) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+const meshes = new Map(), glaze = new Map();
+for (const s of DATA.shards) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(b64(s.v, Float32Array), 3));
+  const c8 = b64(s.c, Uint8Array), cf = new Float32Array(c8.length);
+  for (let i = 0; i < c8.length; i++) cf[i] = c8[i] / 255;
+  glaze.set(s.id, cf);
+  g.setAttribute("color", new THREE.BufferAttribute(cf.slice(), 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, flatShading: true }));
+  m.matrixAutoUpdate = false; m.visible = false; m.userData = s;
+  if (s.anchor) { m.matrix.fromArray(s.anchor_pose); m.visible = true; }
+  scene.add(m); meshes.set(s.id, m);
+}
+const evByTick = [...DATA.events].sort((a, b) => a.t - b.t);
+const slider = document.getElementById("tick"); slider.max = DATA.meta.ticks;
+document.getElementById("meta").textContent =
+  ` · ${DATA.shards.length} shards · ${DATA.meta.n_agents} agents · ${DATA.meta.ticks} ticks · noise σ ${DATA.meta.engine.noise_sigma}`;
+const palette = n => new THREE.Color().setHSL((n * 0.618034) % 1, 0.55, 0.55);
+
+function colour(m, info, mode) {
+  const attr = m.geometry.getAttribute("color"), base = glaze.get(m.userData.id);
+  let tint = null;
+  if (mode === "truth") tint = m.userData.anchor ? new THREE.Color(0.3, 0.75, 0.35) : (info && info.ok ? null : new THREE.Color(0.9, 0.2, 0.2));
+  if (mode === "owner" && info) tint = palette(info.owner);
+  for (let i = 0; i < base.length; i += 3) {
+    if (!tint) { attr.array[i] = base[i]; attr.array[i+1] = base[i+1]; attr.array[i+2] = base[i+2]; }
+    else { attr.array[i] = 0.35*base[i] + 0.65*tint.r; attr.array[i+1] = 0.35*base[i+1] + 0.65*tint.g; attr.array[i+2] = 0.35*base[i+2] + 0.65*tint.b; }
+  }
+  attr.needsUpdate = true;
+}
+
+function show(t) {
+  const state = new Map();
+  for (const e of evByTick) { if (e.t > t) break; if (e.pose) state.set(e.s, e); else state.delete(e.s); }
+  const mode = document.getElementById("mode").value;
+  let ok = 0, bad = 0;
+  for (const [id, m] of meshes) {
+    if (m.userData.anchor) { colour(m, null, mode); continue; }
+    const e = state.get(id);
+    m.visible = !!e;
+    if (e) { m.matrix.fromArray(e.pose); colour(m, e, mode); e.ok ? ok++ : bad++; }
+  }
+  const free = DATA.shards.filter(s => !s.anchor).length;
+  document.getElementById("stats").textContent = `tick ${t} · correct ${ok}/${free} · wrong ${bad}`;
+}
+
+slider.oninput = () => show(+slider.value);
+document.getElementById("mode").onchange = () => show(+slider.value);
+let playing = false;
+document.getElementById("play").onclick = e => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; };
+let last = 0;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+renderer.setAnimationLoop(time => {
+  if (playing && time - last > 60) { last = time; slider.value = Math.min(+slider.value + Math.max(1, Math.round(DATA.meta.ticks / 300)), DATA.meta.ticks); show(+slider.value); if (+slider.value >= DATA.meta.ticks) { playing = false; document.getElementById("play").textContent = "Play"; } }
+  controls.update(); renderer.render(scene, camera);
+});
+show(0);
+</script>
+</body>
+</html>

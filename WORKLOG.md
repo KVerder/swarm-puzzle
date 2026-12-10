@@ -193,3 +193,11 @@ Joint compare can establish that two **unplaced** shards fit, but `snap` needs a
 - New per-sample data in faces: `snormals` (surface normal across each boundary sample). Builds were rebuilt; fit caches are invalidated automatically (fit code fingerprint).
 - After: all 3,070 + 3,056 true pairs in two 1000-shard builds align correctly. Synthetic regression test (symmetric strip in 6 random frames); negative control: with colours removed, 2 of 6 come out flipped, so the test catches the bug.
 - [INFERENCE] Residual risk: a symmetric strip whose two ends also have the same colour remains ambiguous, as it would be for a person. Collisions with already-placed neighbours often catch the wrong orientation; the stress sweep keeps checking every true pair.
+
+### Built: replay viewer [H] (`scripts/export_viewer.py`, `scripts/viewer_template.html`)
+- Replays a run log, records every placement/removal with its pose, and writes **one self-contained HTML file** (shard meshes and events embedded; three.js 0.160.0 from jsDelivr). Tick slider, play button, colour modes: glaze / correct–wrong (red wrong, green anchors) / placed-by-agent. Script errors are shown on the page. Example: `docs/viewer_example.html` (30 shards, 10 agents, σ = 0.3).
+- Verification:
+  - Headless Firefox: page and CDN imports load; no WebGL there, and the error is displayed as designed.
+  - The Chrome extension couldn't reach this machine's localhost, and there is no X display, so **actual WebGL pixels are not verified**. Open the file in a normal browser to check.
+  - Logic: `tests/viewer/harness.mjs` runs the page script under Node with the real three.js + jsdom (renderer stubbed) and checks, at **every one of 1,501 ticks**, that the correct/wrong counts and visible shards match `timeline()` from the log, and that every visible shard's matrix equals its logged pose.
+  - Found on the way: the exporter stamped events one tick later than the log's convention, which could show a placement one tick late. Fixed; the all-tick check passes.

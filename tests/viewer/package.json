@@ -1,0 +1,7 @@
+{
+  "name": "swarm-viewer-test",
+  "private": true,
+  "type": "module",
+  "description": "Runs the exported viewer's script under Node (real three.js, jsdom, stubbed WebGL) and checks its per-tick state against the run log.",
+  "dependencies": { "three": "0.160.0", "jsdom": "24.1.3" }
+}

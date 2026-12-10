@@ -23,7 +23,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 - [ ] Swap the placeholder tokenizer (`approx4`) for the chosen model's tokenizer
 - [ ] Rule-based gossip agent (P2 ABM) and a first topology sweep. **Needs a design decision first**: what is worth sharing under these physics? Candidates: (a) evidence pooling: each agent's noise is independent, so a joint compare plus messages gives several estimates of one pair (wisdom-of-crowds averaging); (b) warnings about wrong placements (only the placer can remove); (c) shard routing with `give` ("who can use shard X?"). Each predicts a different topology effect
 - [ ] [D] LLM agent harness, prompts, tool schemas
-- [ ] [H] Viewer (replay a run log in 3D)
+- [x] [H] Viewer: self-contained HTML replay (logic verified per tick; WebGL pixels not yet checked in a real browser)
+- [ ] Open `docs/viewer_example.html` in a browser and confirm it renders (couldn't be done headless)
+- [ ] Viewer: network panel (agents as nodes, message flow on edges)
 - [ ] Rough (non-planar) fracture surfaces (v2): planar Voronoi cuts are cleaner than real breaks
 - [ ] Per-pixel textured rendering (current renderer uses per-triangle colour)
 - [ ] Gravity / support: removing a shard leaves attached shards floating
