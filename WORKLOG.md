@@ -280,3 +280,59 @@ Findings:
 - **No sparse-beats-dense flip.** [INFERENCE] Pooling independent readings has no premature-convergence channel (nobody copies a solution), so more neighbours can only help, up to the `n_max` cap. A Lazer & Friedman-style flip would need a copying or conformity mechanism, or a real cost of being interrupted to help. Here helping costs 2 ticks and was cheap relative to the gain.
 - **Remaining errors are cue ambiguity plus cascades.** Traced: small world, σ = 0.2, seed 1. Agent 4 pooled three readings (0.71, 1.00, 0.83; bound 0.617 ≥ 0.6) of a **false pair whose noise-free score is 0.64**, above τ, so pooling converged confidently on the wrong answer. That one wrong shard was followed by 38 more (55 correct / 39 wrong). Pooling cannot fix a pair whose true score is ambiguous; removing wrong shards could limit the cascade.
 - Caveats: one puzzle, 10 agents, 3–6 seeds, one policy. The topology effect here is largely set by the policy parameters (z, τ, n_max), so it is a property of this rule as much as of the graphs.
+
+## 2026-12-10 (later): physical time with a physics engine, 60 s limit
+
+**Request (user):** render puzzles being solved with a physics engine (use one, don't build one); constrain total solve time to 1 minute; fit-check delays set by the physical movement of the pieces.
+
+### Built
+- **Engine: PyBullet 3.2.7** (`pybullet` on PyPI; headless `DIRECT` mode, CPU `TinyRenderer`, so no GPU or display needed).
+- `swarm/physics.py` (`PhysicalTable`):
+  - Round table; the vase at the centre (anchors fixed at their true pose; vase y-up → world z-up). Each agent has a station on a 0.58 m circle; its shards are dropped there and settle under gravity before t = 0. One hand per agent.
+  - Each engine action is planned as a motion from the current physical positions:
+    - fit = put down what is in the hand, fetch the shard, carry it to the other face, hold the faces together 0.8 s;
+    - snap = carry to the solved pose and let go (the shard becomes static);
+    - give = carry to the neighbour's station;
+    - joint compare = the helper puts down what it holds and brings its hand over; both hold until the check is done.
+  - Durations follow a minimum-jerk profile (Flash & Hogan 1985 [SOURCE](https://doi.org/10.1523/JNEUROSCI.05-07-01688.1985)): the shortest duration that keeps peak speed ≤ 0.6 m/s, acceleration ≤ 2.5 m/s² and rotation ≤ 6 rad/s. These limits are assumptions [INFERENCE], configurable in `PhysicsConfig`.
+  - Carried shards are dragged by a force-limited constraint (60 N) and collide with the table. If a shard has not arrived when its time is up, the agent stays busy one more tick at a time, up to 2 s. These extensions are logged and replayed.
+- Engine hooks: `World.timer` (durations come from the timer instead of fixed tick costs), `World.extend_busy`. A joint-compare result reaches the requester's inbox only when the physical check is over (`deliver_at`).
+- Replay: logs record each action's busy period and extensions; `replay()` reuses them (`LoggedTimer`), so physical runs replay exactly. The viewer export now uses the same replay.
+- `swarm/physrun.py`:
+  - `run_physical`: 1 tick = 0.1 s; an agent gets an action's result only when the motion is over; the final score counts only shards physically on the vase at the time limit. Logs also get `eval` "landed" lines (physical placement time).
+  - `Recorder`: two views (table with the communication graph, whose edges light up per message; vase close-up), text overlay, MP4 via ffmpeg.
+- `scripts/physical_run.py`; `PoolAgent(batch=8)` option: test a shard's 8 best candidates before switching shards.
+
+### Problems found while building
+- First run: **pieces got stuck** (175 busy extensions, up to 69 mm off target). A carried shard pushed loose shards around, and in held × held checks the target face often pointed down, which put the test pose under the table. Fix: carried shards collide only with the table, and test poses are raised above the table top. After: 0 extensions; held shards are within 5 µm of target.
+- **Fits took 5.9 s median**: the size ordering alternated between shards, so nearly every fit was put down → fetch → carry. Fix: `batch` ordering. After: 2.1 s median.
+
+### Code review (high effort, 10 findings, all fixed, with regression tests)
+- remove crashed the physics (the engine clears the pose at resolution);
+- counting and scoring crashed in the window between an engine remove and the physical pickup;
+- the viewer export replayed physical logs with fixed tick costs;
+- the joint-compare reading reached the requester's inbox seconds before the physical check;
+- after a put-down, plans used the shard's stale in-hand pose;
+- a joint compare planned the requester before the helper had put its shard down;
+- O(n²) batch ordering;
+- engine-time vs physical placement counts;
+- table spots never freed;
+- unclear ffmpeg failures.
+
+Tests: 142 pass (11 in `tests/test_physics.py`: min-jerk limits, scene setup, distance-dependent durations, results only after the motion, exact placement, give, determinism, exact replay, plus the review regressions).
+
+### Results, 30 shards (27 free), 10 PoolAgents (z = 2, σ = 0.2, batch 8), 60 s physical time
+Measured action durations (median): fit 2.1 s (p90 6.1 s, when switching shards), snap 1.0 s, second opinion 5–8 s.
+
+Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
+
+| graph | correct (mean ± SD) | per seed |
+|---|---|---|
+| empty | 4.5 ± 2.3 | 5 6 3 3 8 2 |
+| ring | 4.8 ± 1.3 | 5 7 3 5 4 5 |
+| lattice4 | 4.5 ± 1.6 | 6 3 6 5 5 2 |
+| complete | 5.2 ± 1.0 | 5 4 6 6 6 4 |
+
+- A single seed (seed 0, rendered) showed empty 8 > ring 6 > complete 3. Over 6 seeds there is **no difference between graphs**; the single-seed ordering was noise.
+- [INFERENCE] With 60 s, agents finish ~20 fits each, mostly on their own shards' first candidates. Few decisions reach the uncertain range where second opinions pay off, and each second opinion costs two agents 5–8 s. Time, not noise, binds here. Topology effects need either more time, fewer shards per agent, or rules that save time (see `docs/RULES_PLAN.md`).
+- Video: `docs/physical_p30_a10_complete.mp4` (seed 0, complete graph).

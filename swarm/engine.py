@@ -174,6 +174,9 @@ class World:
                 self._held[st.owner].add(sid)
         self._radius = np.array([np.linalg.norm(s.mesh.vertices, axis=1).max() for s in puzzle.shards])
         self._fidx = None  # face index cache, invalidated on place/remove
+        # Optional timer (e.g. swarm.physics): on_action(world, agent, action, result) returns
+        # {agent: busy_until_tick} to replace the fixed tick costs, or None to keep them.
+        self.timer = None
 
     # ------------------------------------------------------------ observations (free)
 
@@ -405,7 +408,19 @@ class World:
             except ActionError as e:
                 res = {"ok": False, "error": str(e)}
             results[agent] = res
-            self.history.append({"tick": self.tick, "agent": agent, "action": list(action), "result": _jsonable(res)})
+            rec = {"tick": self.tick, "agent": agent, "action": list(action), "result": _jsonable(res)}
+            if res["ok"] and self.timer is not None:
+                busy = self.timer.on_action(self, agent, tuple(action), res)
+                if busy:
+                    for a, until in busy.items():
+                        self.astate[int(a)].busy_until = int(until)
+                    rec["busy"] = {str(a): int(u) for a, u in busy.items()}
+                    if action[0] == "accept_compare":   # requester learns its reading after the check
+                        req = res["with"]
+                        for m in self.astate[req].inbox:
+                            if m["type"] == "compare_result" and m["rid"] == action[1]:
+                                m["deliver_at"] = self.astate[req].busy_until
+            self.history.append(rec)
         self._pending.clear()
         # expire requests
         for rid in [r for r, q in self._requests.items() if q.expires <= self.tick]:
@@ -413,6 +428,12 @@ class World:
             self.astate[q.frm].inbox.append({"type": "compare_expired", "rid": rid, "tick": self.tick})
         self.tick += 1
         return results
+
+    def extend_busy(self, agent: int, until: int, reason: str = "") -> None:
+        """Keep an agent busy longer (e.g. a physically blocked motion). Logged and replayed."""
+        if until > self.astate[agent].busy_until:
+            self.astate[agent].busy_until = int(until)
+            self.history.append({"tick": self.tick, "agent": agent, "busy_extend": int(until), "reason": reason})
 
     def _busy(self, agent: int, cost: int) -> None:
         self.astate[agent].busy_until = self.tick + cost
@@ -579,8 +600,12 @@ class World:
     # ------------------------------------------------------------ inbox / state
 
     def read_inbox(self, agent: int) -> list[dict]:
-        msgs, self.astate[agent].inbox = self.astate[agent].inbox, []
-        return msgs
+        """Messages that have arrived by now (a physical timer can hold a compare result until
+        the joint check is over: `deliver_at`)."""
+        box = self.astate[agent].inbox
+        now = [m for m in box if m.get("deliver_at", 0) <= self.tick]
+        self.astate[agent].inbox = [m for m in box if m.get("deliver_at", 0) > self.tick]
+        return now
 
     def poses(self) -> dict[int, np.ndarray]:
         return {sid: s.pose for sid, s in self.shards.items() if s.placed}

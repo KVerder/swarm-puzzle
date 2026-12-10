@@ -69,6 +69,8 @@ class PoolAgent:
     hops: int = 1                   # relay received readings until they travelled this far
     max_candidates: int = 400
     order: str = "size"             # "size": try pairs whose perceived face sizes match first; "random"
+    batch: int = 0                  # >0: test up to this many best candidates of one shard before
+                                    # moving to the next (fewer pick-ups when movement costs time)
     outbox_ttl: int = 50            # drop unsent items older than this (ticks)
     seed: int = 0
     talk: bool = True               # False: no messages and no second opinions (silent control)
@@ -265,6 +267,15 @@ class PoolAgent:
             if self.order == "size":
                 d = [self._size_dist(w, me, c) for c in cands]
                 cands = [cands[i] for i in np.argsort(d, kind="stable")]
+                if self.batch > 0:      # best shard first, its `batch` best candidates together
+                    first, rest, per = [], [], {}
+                    for c in cands:
+                        per.setdefault(c[0], []).append(c)
+                    for sid in per:     # dict keeps the order of each shard's best candidate
+                        first += per[sid][: self.batch]
+                        rest += per[sid][self.batch:]
+                    rank = {c: i for i, c in enumerate(cands)}
+                    cands = first + sorted(rest, key=rank.__getitem__)
             self.queue = cands[: self.max_candidates][::-1]     # pop() takes the best first
         while self.queue:
             c = self.queue.pop()

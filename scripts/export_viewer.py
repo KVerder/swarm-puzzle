@@ -24,27 +24,14 @@ def export(log_path, puzzle_dir, out_html):
     pz = load_puzzle(puzzle_dir)
     recs = read_log(log_path)
     hdr = recs[0]
-    # replay tick by tick, diffing placements to get events with poses
-    from swarm.engine import EngineConfig, World
-    import networkx as nx
-    g = nx.Graph()
-    g.add_nodes_from(range(hdr["n_agents"]))
-    g.add_edges_from(tuple(e) for e in hdr["edges"])
-    w = World(pz, g, EngineConfig(**hdr["engine"]), ownership={int(k): v for k, v in hdr["ownership"].items()})
-    pending = {}
-    for r in recs[1:]:
-        if r["type"] == "action":
-            pending.setdefault(r["tick"], []).append(r)
+    # replay tick by tick (runlog.replay: same timing as the run, incl. physical durations),
+    # diffing placements to get events with poses
+    from swarm.runlog import replay
     end = max(r["tick"] for r in recs if r["type"] in ("tick", "final"))
     events = []
-    placed = {sid: None for sid in w.placed()}
-    for t in range(end):
-        for a in pending.get(t, []):
-            if "message" in a:
-                w.submit_message(a["agent"], a["message"]["to"], a["message"]["text"])
-            else:
-                w.submit(a["agent"], tuple(a["action"]))
-        w.step()
+    placed = {sid: True for sid in pz.anchors}
+
+    def on_tick(w, t):
         now = set(w.placed())
         for sid in sorted(now - set(placed)):
             P = w.shards[sid].pose
@@ -55,6 +42,10 @@ def export(log_path, puzzle_dir, out_html):
         for sid in sorted(set(placed) - now):
             events.append({"t": t, "s": sid, "pose": None})
             placed.pop(sid)
+
+    _, ok, problems = replay(log_path, pz, on_tick)
+    if not ok:
+        print("WARNING replay mismatch:", problems[:3])
     shards = []
     for s in pz.shards:
         V = s.mesh.vertices[s.mesh.faces].reshape(-1, 3).astype(np.float32)

@@ -59,6 +59,9 @@ class RunLogger:
     def after_step(self, scores: dict | None = None) -> None:
         w = self.world
         for h in w.history[self._n_hist:]:
+            if "busy_extend" in h:
+                self.write({"type": "busy", **h})
+                continue
             self.write({"type": "action", **h})
             if "message" in h:
                 continue
@@ -90,8 +93,20 @@ def read_log(path: str | Path) -> list[dict]:
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
 
 
-def replay(path: str | Path, puzzle) -> tuple[World, bool, list[str]]:
-    """Re-run the logged actions. Returns (world, all digests matched, mismatch notes)."""
+class LoggedTimer:
+    """Replays the busy periods a timer (e.g. physics) assigned in the original run."""
+
+    def __init__(self, recs):
+        self.busy = {(r["tick"], r["agent"]): r["busy"] for r in recs if r["type"] == "action" and "busy" in r}
+
+    def on_action(self, world, agent, action, result):
+        return {int(a): u for a, u in self.busy.get((world.tick, agent), {}).items()} or None
+
+
+def replay(path: str | Path, puzzle, on_tick=None) -> tuple[World, bool, list[str]]:
+    """Re-run the logged actions. Returns (world, all digests matched, mismatch notes).
+    `on_tick(world, t)` is called after each replayed tick t (used by the viewer export).
+    Physical runs replay with the logged busy periods and extensions."""
     recs = read_log(path)
     hdr = recs[0]
     assert hdr["type"] == "header"
@@ -109,11 +124,18 @@ def replay(path: str | Path, puzzle) -> tuple[World, bool, list[str]]:
                         f"{' (dirty)' if then.get('swarm_dirty') else ''}, replaying with "
                         f"{now['commit'][:8]}{' (dirty)' if now['swarm_dirty'] else ''}")
     pending: dict[int, list] = {}
+    extend: dict[int, list] = {}
+    if any(r["type"] == "action" and "busy" in r for r in recs):
+        w.timer = LoggedTimer(recs)        # durations came from a timer (physics): reuse them
     for r in recs[1:]:
         if r["type"] == "action":
             pending.setdefault(r["tick"], []).append(r)
+        elif r["type"] == "busy":
+            extend.setdefault(r["tick"], []).append(r)
         elif r["type"] == "tick":
             t = r["tick"] - 1
+            for e in extend.pop(t, []):      # extensions made before this tick's actions
+                w.extend_busy(e["agent"], e["busy_extend"], e.get("reason", ""))
             logged = pending.pop(t, [])
             for a in logged:
                 if "message" in a:
@@ -122,7 +144,10 @@ def replay(path: str | Path, puzzle) -> tuple[World, bool, list[str]]:
                     w.submit(a["agent"], tuple(a["action"]))
             n0 = len(w.history)
             w.step()
-            got = [json.loads(json.dumps(_jsonable(h))) for h in w.history[n0:]]
+            if on_tick is not None:
+                on_tick(w, t)
+            got = [json.loads(json.dumps(_jsonable({k: v for k, v in h.items() if k != "busy"})))
+                   for h in w.history[n0:] if "busy_extend" not in h]
             want = [{k: a[k] for k in ("tick", "agent", "action", "message", "result") if k in a} for a in logged]
             if got != want:
                 problems.append(f"action results differ at tick {t}")

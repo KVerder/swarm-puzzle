@@ -14,6 +14,9 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] Cap on shards held per agent (only if hoarding shows up).
 
 ## Next build steps
+- [ ] Decide the time budget per puzzle size: 60 s on 30 shards lets 10 agents place ~5 of 27; graphs don't differ (time-bound). Options: 2–5 min, or fewer shards, or rules that save time (`docs/RULES_PLAN.md`)
+- [ ] Confirm the physical speed assumptions (hand 0.6 m/s, 2.5 m/s², wrist 6 rad/s, 0.8 s per check) or measure them
+- [ ] Implement the rule ablations in `docs/RULES_PLAN.md` (A4 self-correction + C4 warnings first: cascades are the main error mode)
 - [ ] [D] LLM agent harness: observation builder, tool schemas over the engine actions, prompt, bounded memory
 - [ ] [E] Inference backend (hosted dev model, then vLLM)
 - [ ] Swap the placeholder tokenizer (`approx4`) for the chosen model's tokenizer
@@ -29,6 +32,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [ ] Surface continuity (normals across the seam) as an extra fit-score cue; now used only to break ties in `snap`
 
 ## Done
+- [x] Physical time with PyBullet: motion-based durations, results after the motion, 60 s limit, MP4 renders, exact replay; code-reviewed (10 findings fixed)
+- [x] Rules plan for rule-based agents (`docs/RULES_PLAN.md`)
 - [x] Evidence-pooling agent (`swarm/pooling.py`) and first topology sweep (108 runs; results in WORKLOG 2026-12-10). Decision: agents share evidence (user, 2026-12-10)
 - [x] Leak fixed: exact face sizes identified every true partner; sizes are now perceived with per-agent noise
 - [x] [A] Asset pipeline: Voronoi fracture, true poses, faces, adjacency, anchors, leak-free ids/frames/face order

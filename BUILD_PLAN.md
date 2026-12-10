@@ -41,6 +41,7 @@ Dependent variables: accuracy, time to solve, tokens spent, efficiency frontier.
 ### [B] World engine
 - State: per shard pose, owner, placed or held. (Built.)
 - **Physics/time** (built, simplified): synchronous ticks; every action has a fixed tick cost (fit 2, joint fit 2, snap 3, remove 2, give 1). **Deviation:** no movement time or table positions; snap includes moving. No gravity: removing a shard leaves shards attached to it in place.
+- **Physical time (built 2026-12-10, optional):** `swarm/physics.py` replaces the fixed costs with motion durations on a PyBullet table (stations, one hand per agent, min-jerk carries, settling under gravity); 1 tick = 0.1 s; timed runs (60 s) and MP4 renders via `swarm/physrun.py`. Placed shards are static (no gravity on the vase yet).
 - **fit_score(shard_a, face_i, shard_b, face_j)**: (1 call at a time per agent, costs ticks; shard_a held by caller, shard_b held by caller, placed, or held by a graph neighbour → joint compare, both agents busy) geometric fit of two fracture faces (align boundary curves, ICP residual + texture continuity along the seam). Computed from geometry only, never from the truth labels, otherwise the experiment leaks.
 - **snap(shard, face, target_shard, target_face)**: engine solves the exact 6-DoF pose; the LLM never writes coordinates. Rejects collisions.
 - Fit scores are computed lazily and cached per run (~4 ms per rejected pair, ~12–26 ms per true pair). Faces whose areas differ by more than 2× score 0 without alignment.
