@@ -429,6 +429,13 @@ class World:
         self.tick += 1
         return results
 
+    def record_cognition(self, agent: int, phase: str = "round", **usage) -> None:
+        """Log one model call of an agent (thinking time and token spend; see swarm/llm.py).
+        Accounting only: it never changes the game state, and replay ignores it."""
+        if agent not in self.astate:
+            raise ValueError(f"unknown agent {agent!r}")
+        self.history.append({"tick": self.tick, "agent": agent, "cognition": {"phase": phase, **usage}})
+
     def extend_busy(self, agent: int, until: int, reason: str = "") -> None:
         """Keep an agent busy longer (e.g. a physically blocked motion). Logged and replayed."""
         if until > self.astate[agent].busy_until:

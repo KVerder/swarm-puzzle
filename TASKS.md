@@ -4,8 +4,8 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 
 ## Decisions needed (block the next phase)
 - [ ] **Iterated rounds with LLM agents (user, 2026-12-10)**: 10 tries per agent group, only the 10th scored; between tries each agent writes a personal strategy log, and agents plan together over the network. No hand-tuned agent behaviour. Blocked on:
-  - which LLM (no LLM is used yet: all agents so far are rule-based Python), and the budget;
-  - whether the LLM's thinking time counts against the 10-minute physical clock;
+  - ~~which LLM~~ **decided: open-weights Qwen via Ollama on the home PC for trials** (`docs/OLLAMA_GUIDE.md`); the harness itself is still to build;
+  - ~~whether thinking time counts against the 10-minute clock~~ **decided (user, 2026-12-10): it doesn't; thinking time and thinking tokens are measured separately** (`swarm/llm.py`, `cognition` log lines, `timeline()["cognition"]`);
   - same broken vase every try, or a fresh fracture per try (a fresh one stops agents memorising the answer);
   - what agents see after a practice try (e.g. which of their placements were wrong);
   - planning phase limits: exchanges per phase, tokens per message, log length.

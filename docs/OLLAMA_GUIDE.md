@@ -94,11 +94,26 @@ How to read the output:
 
 **Measured here with gemma4:12b** (already installed; a stand-in until a Qwen is pulled): 8/8 valid actions; 1.2 s per decision alone; 4 agents at once → 3.3 s each, **~1 decision/s for the whole swarm** (default of one request at a time); prompt ~1,800 tokens; ~150 tokens/s generation. Measure qwen3.5 the same way.
 
-## 5. What this means for the 10-round experiment [INFERENCE]
+## 5. Time: game clock vs thinking (decided 2026-12-10)
+
+**Thinking does not use game time; it is measured separately.** The simulation waits while an agent waits for its model, so the 10-minute limit is physical time only. Every model call is logged as a `cognition` line in the run log (`World.record_cognition`; `swarm/llm.py`):
+
+| field | meaning |
+|---|---|
+| `wall_s` | seconds the agent waited, including queueing behind other agents |
+| `server_s`, `load_s` | Ollama's own processing and model-load time |
+| `prompt_tokens`, `prompt_cached_tokens` | input tokens, and how many came from Ollama's cache |
+| `output_tokens` | all generated tokens. **Includes thinking**: measured, the same prompt gave 29 tokens without thinking and 394 with |
+| `thinking_tokens_est` | estimate: Ollama reports no separate thinking count (and has no tokenize endpoint here), so output tokens are split by the character share of thinking text vs answer |
+| `phase` | `round` (in-game actions) or the reflection/planning phase between rounds |
+
+`analysis.timeline(log)["cognition"]` sums these per agent and per phase. The check script prints the same totals. Measured with gemma4:12b, one decision: **1.2 s and ~30 generated tokens without thinking; 14 s and ~2,900 tokens (~95 % thinking) with thinking.**
+
+## 5b. What this means for the 10-round experiment [INFERENCE]
 
 - An agent makes roughly 300–500 decisions in a 10-minute round at 2× hand speed. With 10 agents and 10 rounds, that is ~50,000 model calls per agent group.
 - At ~1 decision/s for the whole swarm, that is ~14 hours per group. So:
-  1. **Pause the physics clock while agents think** (thinking time doesn't count). Otherwise agents on a home GPU act far slower than their hands. This is one of the open decisions in `TASKS.md`.
+  1. The physics clock already waits for the agents (section 5), so a slow GPU makes runs take longer in wall time, not worse in game time. Thinking spend shows up as a separate cost per agent.
   2. Trial with **fewer shards (30), fewer agents (4–6) and shorter rounds** before full runs.
   3. Raise `OLLAMA_NUM_PARALLEL` and use the 4b model to get more decisions per second. Measure it with `--parallel`.
 - Determinism: pass `options.seed` and a fixed temperature. Results should then repeat on the same machine and Ollama version, but don't rely on it across GPUs or versions; the run logs record every action anyway.

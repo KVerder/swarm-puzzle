@@ -40,6 +40,20 @@ def timeline(path) -> dict:
         idx = np.where(frac >= th)[0]
         return int(idx[0]) if len(idx) else None
 
+    # thinking, accounted separately from physical time (swarm/llm.py)
+    cog_keys = ("wall_s", "server_s", "prompt_tokens", "prompt_cached_tokens", "output_tokens",
+                "thinking_tokens_est")
+    cognition: dict = {}
+    for r in recs:
+        if r["type"] != "cognition":
+            continue
+        cg = r["cognition"]
+        for who in ("total", r["agent"]):
+            d = cognition.setdefault(who, {}).setdefault(cg.get("phase", "round"),
+                                                         {"calls": 0, **{k: 0 for k in cog_keys}})
+            d["calls"] += 1
+            for k in cog_keys:
+                d[k] += cg.get(k, 0) or 0
     msgs = [r for r in recs if r["type"] == "action" and "message" in r]
     acts = [r for r in recs if r["type"] == "action" and "action" in r]
     kinds = Counter((r["action"][0], r["result"]["ok"]) for r in acts)
@@ -60,4 +74,5 @@ def timeline(path) -> dict:
         "message_tokens": sum(m["result"].get("cost", 0) for m in msgs if m["result"]["ok"]),
         "messages_per_edge": dict(Counter((m["agent"], r) for m in msgs if m["result"]["ok"]
                                           for r in m["result"]["recipients"])),
+        "cognition": cognition,   # {"total"|agent: {phase: {calls, wall_s, ..., thinking_tokens_est}}}
     }

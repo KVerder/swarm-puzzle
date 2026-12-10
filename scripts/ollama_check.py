@@ -20,6 +20,7 @@ import networkx as nx
 
 from swarm.asset import load_puzzle
 from swarm.engine import EngineConfig, World
+from swarm.llm import usage_from_ollama
 
 HOST = "http://localhost:11434"
 
@@ -97,9 +98,10 @@ def trial(model, think, num_ctx, seed, puzzle):
         return {"ok": False, "stage": "http", "error": e.read().decode()[:200]}
     dt = time.time() - t
     msg = r.get("message", {})
-    out = {"latency_s": round(dt, 2), "prompt_tokens": r.get("prompt_eval_count"), "gen_tokens": r.get("eval_count"),
-           "gen_tok_per_s": round(r["eval_count"] / (r["eval_duration"] / 1e9), 1) if r.get("eval_duration") else None,
-           "thinking_chars": len(msg.get("thinking") or "")}
+    u = usage_from_ollama(r, dt)
+    out = {"latency_s": u["wall_s"], "prompt_tokens": u["prompt_tokens"], "output_tokens": u["output_tokens"],
+           "thinking_tokens_est": u["thinking_tokens_est"],
+           "gen_tok_per_s": round(r["eval_count"] / (r["eval_duration"] / 1e9), 1) if r.get("eval_duration") else None}
     calls = msg.get("tool_calls") or []
     if not calls:
         return {**out, "ok": False, "stage": "no tool call", "text": (msg.get("content") or "")[:160]}
@@ -149,6 +151,10 @@ def main():
         print(i, json.dumps(r))
     ok = sum(r["ok"] for r in results)
     lat = sorted(r["latency_s"] for r in results if "latency_s" in r)
+    tot = {k: sum(r.get(k) or 0 for r in results) for k in ("prompt_tokens", "output_tokens", "thinking_tokens_est")}
+    print(f"thinking spend (separate from game time): {sum(lat):.1f} s waiting in total; tokens: "
+          f"prompt {tot['prompt_tokens']}, generated {tot['output_tokens']} "
+          f"(of which thinking ~{tot['thinking_tokens_est']}, estimated)")
     print(f"\nvalid actions accepted by the engine: {ok}/{len(results)}")
     if lat:
         print(f"latency per decision: median {lat[len(lat) // 2]} s, max {lat[-1]} s; "

@@ -62,6 +62,9 @@ class RunLogger:
             if "busy_extend" in h:
                 self.write({"type": "busy", **h})
                 continue
+            if "cognition" in h:
+                self.write({"type": "cognition", **h})
+                continue
             self.write({"type": "action", **h})
             if "message" in h:
                 continue
@@ -147,7 +150,7 @@ def replay(path: str | Path, puzzle, on_tick=None) -> tuple[World, bool, list[st
             if on_tick is not None:
                 on_tick(w, t)
             got = [json.loads(json.dumps(_jsonable({k: v for k, v in h.items() if k != "busy"})))
-                   for h in w.history[n0:] if "busy_extend" not in h]
+                   for h in w.history[n0:] if "busy_extend" not in h and "cognition" not in h]
             want = [{k: a[k] for k in ("tick", "agent", "action", "message", "result") if k in a} for a in logged]
             if got != want:
                 problems.append(f"action results differ at tick {t}")

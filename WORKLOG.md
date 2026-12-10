@@ -356,3 +356,11 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
 - Built `scripts/ollama_check.py` (stdlib HTTP only): real observation → one tool call → engine. Tested with gemma4:12b (already installed): 8/8 valid actions; 1.2 s per decision alone, 3.3 s each with 4 concurrent agents (~1 decision/s total); prompt ~1,800 tokens; ~150 tokens/s.
 - [INFERENCE] ~50,000 calls per agent group (10 agents × 10 rounds) → ~14 h at 1 decision/s, so the physics clock should pause while agents think, and trials should be small.
 - Guide: `docs/OLLAMA_GUIDE.md`.
+
+## 2026-12-10 (later): thinking accounted separately from game time
+- **Decision (user):** thinking time and thinking-token spend are measured separately; the game clock is physical time only. The runners already wait for `act()`, so the simulation pauses while a model thinks.
+- `swarm/llm.py`: `OllamaBackend.chat()` → (message, usage); `usage_from_ollama()` gives wall time, server/load time, prompt tokens (cached share), generated tokens and an estimated thinking share.
+- Measured (Ollama 0.40.14, gemma4:12b, same prompt): 29 generated tokens without thinking, 394 with; the generated-token count includes thinking. No separate thinking count and no `/api/tokenize` (404), hence the character-share estimate, labelled `_est`.
+- `World.record_cognition(agent, phase, **usage)` → `cognition` lines in the log; replay ignores them; `timeline()["cognition"]` sums per agent and phase. Test: identical game state with and without accounting, sums correct, replay exact.
+- Check script with thinking on (gemma4:12b): 3/3 valid; 14 s median per decision; ~2,900 generated tokens per decision, ~95 % thinking (estimated). Without thinking: 1.2 s, ~30 tokens.
+- Tests: 145 pass.
