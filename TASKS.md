@@ -89,3 +89,5 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] Compare an observable solo positive control with an isolated Mistral on the same fracture, down to raw model responses.
 - [ ] Validate a model-facing search interface on held-out solo fractures. Log distinct pair coverage, repeated action streaks, evidence-conditioned placements and agreement between reflections and actual events. Preserve all agent choices.
 - [x] Give the solo agent a readable task manual and log its exact delivery and checksum separately from the changing strategy notebook.
+- [ ] In a separately labelled solo study, give the reflection the agent's actual distinct-pair count, repeated comparisons, prior exact failures, and event operands. Verify that the resulting plan names a concrete change and that subsequent decisions carry it out.
+- [ ] Test an agent-operated search worksheet over its own visible face dimensions and previous readings. Keep every legal direct pair selection and exact placement available. Compare on the same fracture seeds and decision windows before resuming topology trials.

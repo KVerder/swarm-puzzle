@@ -15,6 +15,7 @@ from swarm.experiment import Experiment
 
 REPO = Path(__file__).resolve().parents[1]
 FILMS = {
+    "solo-five": ("One Mistral · game five with the repair manual", "solo-five-readme/final-trial.mp4"),
     "strategy": (
         "Ten agents · strategy memory",
         "communicated-ring/strategy-trial-10.mp4",

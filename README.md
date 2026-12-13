@@ -119,4 +119,4 @@ Agent rules: each agent holds shards and acts only on its own. Comparing two edg
 ![30 shards, 10 silent greedy agents, noise 0.3](docs/example_run_noise0.3.png)
 *30 shards, 10 greedy agents with no communication, noise σ = 0.3: 14 correct, 12 wrong (red), anchors green.*
 
-The [solo player manual](agents/solo/README.md) is also the exact system message for the five-game solo study. The diagnostic archives include the raw model responses and separate physics-event evidence.
+The [solo player manual](agents/solo/README.md) is also the exact system message for the five-game solo study. The [five-game report, notebook and final replay](results/v2/solo-five-readme/README.md) include the raw model responses and independently verified action outcomes.
