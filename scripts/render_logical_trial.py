@@ -8,6 +8,7 @@ import numpy as np
 
 from swarm.full_actions import pose_matrix, pose_list
 from swarm.engine import count_tokens
+from swarm.events import completed_actions
 from swarm.physics import PhysicsConfig, _path_point, _slerp, minjerk_s
 from swarm.physrun import encode_snapshots
 
@@ -20,7 +21,7 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
     controller = (header.get("manifest") or {}).get("policy", "Mistral 7B")
     poses = {int(shard): np.array(pose) for shard, pose in header["poses"].items()}
     hands = {int(agent): np.array(point) for agent, point in header["hands"].items()}
-    actions = sorted((row for row in records if row["type"] == "completed"), key=lambda row: row["start"])
+    actions = sorted(completed_actions(header, records), key=lambda row: row["start"])
     motions = [row for row in actions if "motion" in row]
     messages = [row for row in actions if row["kind"] == "message"]
     fits = [row for row in actions if row["kind"] == "fit"]
@@ -88,12 +89,14 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
                 f"Puzzle clock {now:.2f} s   |   trial compute {final['compute_seconds']:.1f} s"
                 f"   |   10 trials compute {wall_total:.1f} s"
             )
+        exact_tokens = "assembly_revision" in (header.get("manifest") or {}) and all("message_tokens" in row for row in delivered)
+        token_sum = sum(row["message_tokens"] if exact_tokens else count_tokens(row["text"]) for row in delivered)
         lines = [
             f"{controller} | logical trial {header['trial']} ({speed:.2g}x playback)",
             clock_line,
             f"on the vase: {correct} of {final['total']}   |   snap checks {len(checked)}   wrong snaps {missed}",
             f"fits {sum(row['end'] <= now for row in fits)}   help requests {requested}   accepted {helped}   gives {gifts}",
-            f"messages {len(delivered)}  (about {sum(count_tokens(row['text']) for row in delivered)} message tokens)",
+            f"messages {len(delivered)}  ({'' if exact_tokens else 'about '}{token_sum} message tokens)",
         ]
         if "total_tokens" in final:
             lines.append(

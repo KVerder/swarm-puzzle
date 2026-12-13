@@ -220,3 +220,14 @@ def test_open_request_schema_excludes_shown_piece_and_unrelated_neighbours(assem
     )
     assert accept["properties"]["request"]["enum"] == [q["request"]]
     assert set(accept["properties"]["target"]["enum"]) == {"0.0", "2.0", "2.1", "3.0", "3.1"}
+
+
+def test_helper_can_select_exposed_vase_face_and_return_reading(assembly):
+    q, *_ = exercise(assembly, 0, {"action": "request_compare", "source": "1.1", "neighbour": 1})
+    event, reading, inbox, verifier_requests = exercise(
+        assembly, 1, {"action": "accept_compare", "request": q["request"], "target": "0.0"})
+    assert event["pair"] == ["1.1", "0.0"]
+    assert set(event["locks"]) == {1, "0.0"}
+    assert event["mover"] == 0 and event["participants"] == [0, 1]
+    assert inbox[0][0] == {"comparison_by": 1, "pair": event["pair"], "reading": reading}
+    assert verifier_requests == []

@@ -123,6 +123,8 @@ def publish(root, dest):
             "fractures.jsonl",
             "observations-*.json",
             "wall-seconds.txt",
+            "strategy/skills/*/*.md",
+            "no-memory/skills/*/*.md",
             "strategy/*.json",
             "strategy/*.jsonl",
             "no-memory/*.json",

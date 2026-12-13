@@ -1,0 +1,24 @@
+{
+  "controller": "Scripted observable control. No Mistral calls.",
+  "iteration": 10,
+  "solve_seconds": 22.383439440580688,
+  "wrong_snaps": [],
+  "counts": {
+    "fit": 236,
+    "snap": 27,
+    "communicate": 1018
+  },
+  "terminal_digest": "6dfa407165164a43b586a98d88e1f7dfe581bf0140e191f22d38af175e89648a",
+  "changed_readings": 236,
+  "crossed_0_8": 0,
+  "non_sibling": {
+    "tests": 209,
+    "min_reading": 0.0,
+    "max_reading": 0.6118
+  },
+  "sibling": {
+    "tests": 27,
+    "min_reading": 0.9081,
+    "max_reading": 1.0
+  }
+}

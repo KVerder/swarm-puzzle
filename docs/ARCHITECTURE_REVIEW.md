@@ -1,12 +1,14 @@
 # Code review of the vase experiment
 
+[Current component boundaries and status](#architecture-for-the-next-scored-study)
+
 ## Scientific contract
 
 The primary question is whether the connections available to a group, including their density, affect its ability to assemble a fractured vase and the time it takes. A model chooses an action and names the pieces. The table measures the pair it actually compares. A private verifier adjudicates the pair it physically attempts. A neighbour can contribute a candidate edge, evidence, a piece or a plan. The experiment needs task difficulty at which groups sometimes solve and different ways of collaborating can affect the outcome.
 
 The ten-iteration pilot tests the machinery for that experiment. Only a completed tenth vase can win. Its score is the time on the common simulated clock when the last loose shard first becomes correctly attached. A deadline produces a censored observation. A secondary scorecard retains all ten progress histories, wall-clock compute, and input and output tokens. The two groups receive the same ten distinct fractures. Only the strategy group carries its individual summaries across resets. Each trial's model calls have no conversation history outside its explicit observation and strategy.
 
-## Current architecture
+## Architecture at the time of the scored cohort
 
 | Component | Responsibility today | Consequence for the study |
 | --- | --- | --- |
@@ -52,3 +54,43 @@ The protocol fixes which actions can be executed and who may select the pair. Th
 The current changes implement real comparison trajectories, open and pair-specific requests with consent, voluntary exclusive collaboration, a separate inference filesystem, measured concurrency, and per-phase token accounting. The remaining migration steps are deliberately ordered so that recorded results remain interpretable throughout the restructuring.
 
 **Post-run verification.** All 400 scored planning and reflection responses hit the original 65-token generation cap. This is a measurement flaw for the learning condition. The subsequent natural-ending mode finished all ten unscored test reflections (83–143 tokens). In ten separate model calls using the corrected incoming targets and outgoing ledger, nine replies still requested help and one sent a message. None accepted. Protocol correctness is testable independently of a model's willingness to help. The full matched miniature study and these follow-ups have separate records. [Results and evidence](../results/v2/moving-fit/README.md)
+
+## Architecture for the next scored study
+
+The experiment asks how the communication network changes the probability and shared simulated time of assembly. It also asks whether sparse networks can sustain different search strategies. A change in solve time alone cannot establish why. The design needs three distinct kinds of state: the physical table, what each agent can know, and the experimenter's record.
+
+```mermaid
+flowchart LR
+  E[Experiment controller] -->|fracture, graph, memory condition, budgets| W[Environment and event scheduler]
+  W -->|one agent's observation| H[Agent harness]
+  H -->|agent's own action and operands| W
+  H <--> M[Stateless model call]
+  W -->|one attempted pair| V[Private placement verifier]
+  V -->|yes or no| W
+  W -->|motion plan, outcomes and world changes| O[Observer and replay log]
+  H -->|model packets and usage| O
+  O --> R[3D replay]
+  O --> A[Scoring and independent audit]
+```
+
+| Boundary | Responsibility and test |
+| --- | --- |
+| Experiment controller | Select and record the graph instance, density, fracture seed, allocation, model build, memory condition and compute allowance. A compute cutoff closes admission and lets admitted actions finish. The first game decision is eligible at puzzle time zero. Practice and scored decisions follow the same rules. |
+| Agent harness | Translate an agent's entitled view into a stateless model request and its answer into a proposed action. Expose group size, direct neighbours, own loose faces, exposed vase faces, direct neighbours' face IDs, and received requests. Shape cues cover the agent's own faces, the vase and faces explicitly shown to it. Name every eligible operand without ranking pairs. The model can propose, decline, compare, recompare, snap, exchange or relay. The schema cannot perform a search on its behalf. |
+| Environment | Own poses, ownership, accessible faces, attached assemblies, exposed seams, hands, reservations, in-flight actions, messages and the shared clock. The physical planner supplies distances, angles, trajectories and durations. Only the chosen placement is submitted to the private verifier. Wrong snaps restore the piece. Correct snaps persist. A usable observation depends on which events have completed and who was entitled to their results. |
+| Observer | Record the reset, exact observations, model responses and failures, decisions, scheduled and completed actions, recipients, poses and usage. The model has no access to this log. Record only what can be observed: a delivered request, the next prompt containing it, an acceptance and a returned reading are different evidence. A model's written explanation is self-report. |
+| Replay and scoring | Consume the event stream offline. Playback samples logged trajectories. Score the first shared time at which every loose shard is correctly attached. Also report incomplete runs, progress, decision opportunities, compute time and cumulative tokens. A final scoreboard cannot reconstruct intermediate motion. |
+
+### Worked example
+
+A asks B to look for a complement to its held fracture face. B can nominate an exposed face on the vase. B can also send C a description of A's edge and ask C to search. C receives it only if B chooses to send and B–C is a graph edge. A later reply needs its own path back. A textual relay carries information. It grants no authority to move a distant piece or accept another agent's physical comparison request. An optional parent message ID records an explicit forwarding hop. Free-text relays remain possible, so the count of tagged forwards is a lower bound. The digital transmission time is 0.05 simulated seconds per hop. Long broadcasts do not incur a speech penalty.
+
+If B accepts A's comparison, the environment reserves the participating hands and the selected pieces or exposed face. The planner returns the path for lifting, turning and returning A's shard. Completion exposes the noisy reading to the participants. A subsequent snap requires another agent decision. Visual comparison aligns local boundary traces with outward normals opposed. Exact verification is confined to the placement attempt. A flat or symmetric boundary can be ambiguous even with a competent observer.
+
+### Implementation status and remaining decisions
+
+- The active scheduler assigns each admitted action an event ID and its originating decision ID. The audit and renderer check that the same actor, participants, reservations, timing, operands and motion survive to completion. The old tick engine advances the world in small fixed steps and the old contact-fit planner has different action semantics. They remain historical reference implementations. Porting them to the scored environment requires a common command/state transition layer and cross-backend trajectory tests. Matching field names alone cannot establish equivalence.
+- A single writer grants the next trial access to each strategy agent's own cumulative Markdown notebook. Both conditions archive plans and reflections. The control's next prompt gets empty history. Future natural-mode reflections have no fixed game-level length cap. The model context and real-time compute window still apply. The 65-token per-message limit uses the pinned Mistral SentencePiece vocabulary. Independent model calls still meter chat framing, input and generated tokens. Before long histories or 100-iteration studies, implement explicit notebook retrieval and log the exact portions delivered when the full file exceeds context.
+- Exposing group size does not imply equal information. Round-robin allocation can differ by one shard, face counts vary, and transfers change holdings. Decide explicitly whether neighbour inventory IDs should be visible without a request. Holding that visibility rule constant matters when density varies.
+- A common wall-clock allowance can give high-degree agents fewer decisions because their prompts grow. Compare matched compute windows with an equal-decision-opportunity sensitivity analysis. Measure cross-agent overlap of pairs searched, repeated work within agents, first useful evidence reaching another agent, placements and completions. These can distinguish preserved diversity from stalled communication. Replicate complete group histories on independent fracture and graph seeds, including a disconnected condition and equal-density graph comparisons.
+- Validate pose replay and private verifier boundaries on real fractures, and test whether noisy readings actually change decisions near agent-chosen thresholds. Preserve the original clips and scores as historical results. An altered score function or information interface requires a newly labelled cohort.

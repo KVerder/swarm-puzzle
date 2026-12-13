@@ -17,6 +17,7 @@ import numpy as np
 
 from swarm.full_actions import RULES
 from swarm import assembly_protocol
+from swarm.skill_notes import record_skill
 from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
 from scripts.audit_logical_trials import audit
@@ -50,6 +51,7 @@ def reflect(
     }
     if full:
         feedback["mechanics"] = assembly_protocol.RULES if moving else RULES
+        feedback.pop("previous_strategy")
         feedback["your_prior_summary"] = previous
         feedback["phase"] = phase
         feedback["your_observed_outcomes"] = [
@@ -71,16 +73,24 @@ def reflect(
             request["options"].update(num_ctx=8192, num_predict=-1 if natural_summary else 65)
             if natural_summary:
                 request["messages"][0]["content"] = (
-                    system + " Use one compact, complete sentence. Omit shard and face IDs."
+                    system + " Write your own vase repair skill notes. Include useful numeric thresholds,"
+                    " unsuccessful ideas and lessons for collaboration. Omit fracture-specific IDs."
                 )
+    if moving and natural_summary:
+        feedback["mechanics"] += assembly_protocol.CURRENT_RULES
+        if phase == "after":
+            feedback["last_private_note"] = next(
+                (e["reply"]["note"] for e in reversed(events) if e["type"] == "decision"
+                 and e["agent"] == agent and isinstance(e["reply"].get("note"), str)), "")
+        request["messages"][1]["content"] = json.dumps(feedback)
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
         timeout=60,
     ) as response:
         packet = json.load(response)
-    note = re.sub(r"\b\d+\.\d+\b", "[number]", packet["message"]["content"])
+    note = packet["message"]["content"]
     if not natural_summary:
-        note = note[:600]
+        note = re.sub(r"\b\d+\.\d+\b", "[number]", note)[:600]
     return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note}
 
 
@@ -184,6 +194,9 @@ def run(
             "graph": "prescribed",
             "graph_edges": sorted(sorted(e) for e in prescribed_graph(agents, specification["edges"]).edges),
         }
+    graph_instance = pilot.trial_graph(agents, network)
+    group_info = [{"group_size": agents, "neighbours": sorted(set(graph_instance[a]) - {a})}
+                  for a in range(agents)]
     check_private_directory(private)
     record_model(host, root)
     start = time.monotonic()
@@ -200,7 +213,7 @@ def run(
                     raise ValueError("fracture digest mismatch")
                 public = json.loads(public_file.read_text())
                 with np.load(asset / "puzzle.npz") as geometry_file:
-                    geom = {k: geometry_file[k] for k in geometry_file.files if k.endswith(("_pose", "_V"))}
+                    geom = {k: geometry_file[k] for k in geometry_file.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))}
                 trial_start = time.monotonic()
                 window = final_seconds if i == 9 else trial_seconds
                 goal = {"iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
@@ -209,7 +222,7 @@ def run(
                     pre = list(
                         pool.map(
                             lambda a: reflect(
-                                host, a, notes[a], goal, [], "before", True, True, summary_mode == "natural"
+                                host, a, notes[a], {**goal, **group_info[a]}, [], "before", True, True, summary_mode == "natural"
                             ),
                             range(agents),
                         )
@@ -245,6 +258,7 @@ def run(
                                     "decision_window_s": window,
                                     "full_actions": full,
                                     "motion_revision": 3,
+                                    "assembly_revision": 2 if full else 1,
                                     "summary_mode": summary_mode,
                                     "request_revision": request_revision,
                                     **network,
@@ -259,7 +273,7 @@ def run(
                             host,
                             a,
                             current[a],
-                            {**score, **goal},
+                            {**score, **goal, **group_info[a]},
                             events,
                             "after",
                             full,
@@ -270,8 +284,14 @@ def run(
                     )
                 )
                 (out / f"strategy-{i + 1:02}.json").write_text(json.dumps(reflections, indent=1))
-                if condition == "strategy":
-                    notes = [r["strategy"] for r in reflections]
+                for a, reflection in enumerate(reflections):
+                    if not full:
+                        if condition == "strategy":
+                            notes[a] = reflection["strategy"]
+                        continue
+                    notebook = record_skill(out, a, i + 1, current[a], reflection["strategy"])
+                    if condition == "strategy":
+                        notes[a] = notebook
                 packets = [(r["response"], "planning") for r in (pre if full else [])]
                 packets += [
                     (r["reply"]["_audit"]["response"], "decision") for r in events if r["type"] == "decision"
@@ -309,7 +329,7 @@ if __name__ == "__main__":
         "--trial-seconds",
         type=float,
         default=32,
-        help="wall time to start new decisions in each matched trial",
+        help="admit decisions immediately for this many real seconds per practice, then finish admitted actions",
     )
     parser.add_argument("--agents", type=int, default=10)
     graphs = parser.add_mutually_exclusive_group()

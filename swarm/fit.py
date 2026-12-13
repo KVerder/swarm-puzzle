@@ -60,19 +60,52 @@ class Match:
     area_ratio: float         # min/max area
 
 
-def _face_2d(face: Face, frame: np.ndarray):
+def boundary_2d(samples, seg0, seg1, frame):
     inv = G.inv_pose(frame)
-    p = G.apply(inv, face.samples)[:, :2]
-    s0 = G.apply(inv, face.seg0)[:, :2]
-    s1 = G.apply(inv, face.seg1)[:, :2]
+    p = G.apply(inv, samples)[:, :2]
+    s0 = G.apply(inv, seg0)[:, :2]
+    s1 = G.apply(inv, seg1)[:, :2]
     return p, (s0, s1)
+
+
+def boundary_score(faces, geometry, a, b):
+    """Compare only the selected local outlines with their outward normals opposed."""
+    areas = (faces[a]["area_cm2"], faces[b]["area_cm2"])
+    ratio = min(areas) / max(areas) if max(areas) > 0 else 0.0
+    if ratio < AREA_GATE:
+        return 0.0
+    projected = []
+    for face, flip in ((a, False), (b, True)):
+        shard, index = face.split(".")
+        prefix = f"s{shard}_f{index}_"
+        local = faces[face]
+        centre = np.asarray(local["centroid_m"])
+        frame = G.face_frame(np.asarray(local["normal"]), centre, flip=flip)
+        projected.extend(boundary_2d(np.asarray(local["trace_cm"]) / 100 + centre,
+                                     geometry[prefix + "seg0"], geometry[prefix + "seg1"], frame))
+    _, _, rms = G.align_faces_2d(*projected)
+    return geometry_score(rms, ratio)
+
+
+def outline_handedness(face):
+    """Signed asymmetry of a planar outline. Near-zero values are uninformative."""
+    samples = np.asarray(face["trace_cm"])
+    samples = samples - samples.mean(axis=0)
+    _, _, axes = np.linalg.svd(samples, full_matrices=False)
+    x = samples @ axes[0]
+    y = samples @ np.cross(face["normal"], axes[0])
+    # Reversing the arbitrary principal axis reverses both skewnesses.
+    def skew(v):
+        return np.mean(v**3) / max(np.mean(v**2)**1.5, 1e-12)
+    asymmetry = skew(x) * skew(y)
+    return int(np.sign(asymmetry)) if abs(asymmetry) >= 0.01 else 0
 
 
 def match_faces(fa: Face, fb: Face) -> Match:
     FA = G.face_frame(fa.normal, fa.centroid, flip=False)
     FB = G.face_frame(fb.normal, fb.centroid, flip=True)
-    PA, SA = _face_2d(fa, FA)
-    PB, SB = _face_2d(fb, FB)
+    PA, SA = boundary_2d(fa.samples, fa.seg0, fa.seg1, FA)
+    PB, SB = boundary_2d(fb.samples, fb.seg0, fb.seg1, FB)
     cands = G.align_faces_2d(PA, SA, PB, SB, return_all=True)
     R2, t2, rms = cands[0]
     rel = G.relative_pose_from_2d(FA, FB, R2, t2)
@@ -116,13 +149,15 @@ def quick_reject(fa: Face, fb: Face) -> bool:
     return area_ratio(fa, fb) < AREA_GATE
 
 
+def geometry_score(rms, ratio):
+    return float(np.exp(-rms / SIGMA_GEO) * ratio) if ratio >= AREA_GATE else 0.0
+
+
 def score_from_match(m: Match, use_texture: bool = True) -> float:
     """exp(-rms/sigma_geo) * area_ratio [* exp(-tex/sigma_tex)], 0 if area ratio < gate.
     The area factor stops tiny faces from scoring high against any other small face (the
     residual is absolute, so two 1 mm^2 slivers always "fit" within 1 mm)."""
-    if m.area_ratio < AREA_GATE:
-        return 0.0
-    s = np.exp(-m.geo_rms / SIGMA_GEO) * m.area_ratio
+    s = geometry_score(m.geo_rms, m.area_ratio)
     if use_texture and m.tex_diff is not None:
         s *= np.exp(-m.tex_diff / SIGMA_TEX)
     return float(s)

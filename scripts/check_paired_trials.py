@@ -55,9 +55,14 @@ def audit_opportunities(header, records, asset, public):
 
 def audit_full_events(header, records):
     """Reconstruct ownership, poses, requests and resource locks independently of the scheduler."""
+    from swarm.events import completed_actions
+    from swarm.assembly_protocol import message_tokens, MESSAGE_LIMIT
     from swarm.full_actions import pose_list, pose_matrix
     from swarm.motion import duration
 
+    completed_actions(header, records)
+    current = (header.get("manifest") or {}).get("assembly_revision", 1) >= 2
+    deliveries = {}
     owner = {int(s): a for s, a in header["ownership"].items()}
     poses = {int(s): p for s, p in header["poses"].items()}
     hands = dict(header["hands"])
@@ -73,6 +78,14 @@ def audit_full_events(header, records):
         if kind == "message":
             if any(tuple(sorted((agent, n))) not in edges for n in e["recipients"]):
                 raise ValueError("message delivered outside graph")
+            if current:
+                length = message_tokens(e["text"])
+                if e["message_tokens"] != length or length > MESSAGE_LIMIT:
+                    raise ValueError("message token limit or accounting mismatch")
+                if "relay_of" in e and agent not in deliveries.get(e["relay_of"], []):
+                    raise ValueError("forwarder did not receive the parent message")
+                if e["type"] == "completed":
+                    deliveries[e["event_id"]] = e["recipients"]
             continue
         if e["type"] == "scheduled":
             if locks.intersection(e["locks"]) or busy.intersection(e["participants"]):
@@ -173,6 +186,7 @@ def replay(log, asset, public, notes, previous_header):
             if meta.get("motion_revision",1) >= 3:
                 expected_fields.update(("collaboration","iteration","memory_condition"))
                 if meta.get("request_revision",1)>=2: expected_fields.add("outgoing_requests")
+                if meta.get("assembly_revision",1)>=2: expected_fields.update(("group_size","outline_handedness"))
                 packet=row["reply"]["_audit"]["request"]
                 if json.loads(packet["messages"][-1]["content"]) != observation or "tools" in packet:
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
@@ -270,7 +284,7 @@ def replay(log, asset, public, notes, previous_header):
         attempts.update(audit_opportunities(header, original, asset, public))
     output = io.StringIO()
     with np.load(asset / "puzzle.npz") as z:
-        geo = {k: z[k] for k in z.files if k.endswith(("_pose", "_V"))}
+        geo = {k: z[k] for k in z.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))}
     with subprocess.Popen(
         [sys.executable, pilot.__file__, "verify", str(asset / "siblings.json")],
         stdin=subprocess.PIPE,
@@ -319,6 +333,7 @@ def main(root, private):
     for arm in ("strategy", "no-memory"):
         with (root / arm / "trial-01.jsonl").open() as first_log:
             notes = [""] * json.loads(next(first_log))["agents"]
+        notebooks = [f"# Vase repair skill · agent {a}\n" for a in range(len(notes))]
         trials = []
         for index in range(1, 11):
             log = root / arm / f"trial-{index:02}.jsonl"
@@ -349,7 +364,15 @@ def main(root, private):
             if hashlib.sha256(public_file.read_bytes()).hexdigest() != h["manifest"]["digest"]:
                 raise ValueError("asset mismatch")
             headers[index] = h
-            if arm == "strategy":
+            if h["manifest"].get("assembly_revision", 1) >= 2:
+                from swarm.skill_notes import skill_entry, skill_path
+                for a, r in enumerate(post):
+                    notebooks[a] += skill_entry(index, current[a], r["strategy"])
+                    if index == 10 and notebooks[a] != skill_path(log.parent, a).read_text():
+                        raise ValueError("agent skill file differs from recorded strategy packets")
+                if arm == "strategy":
+                    notes = notebooks.copy()
+            elif arm == "strategy":
                 notes = [
                     r["strategy"] for r in json.loads((log.parent / f"strategy-{index:02}.json").read_text())
                 ]

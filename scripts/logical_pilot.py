@@ -16,7 +16,8 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from swarm import assembly_protocol
+from swarm import assembly_protocol, events as action_events
+from swarm.fit import boundary_score, outline_handedness
 from swarm.graphs import make_graph, prescribed_graph
 from swarm.engine import EngineConfig, perceived_dimensions, touching_faces
 from swarm.full_actions import RULES, SCHEMA, TableActions
@@ -132,6 +133,8 @@ def ask(host, observation, timeout):
     if "iteration" in observation:
         body["messages"][0]["content"] = assembly_protocol.rules_for(observation)
         body["format"] = assembly_protocol.reply_schema(observation)
+    if "group_size" in observation:
+        body["options"]["num_predict"] = -1
     return request_action(host, body, timeout)
 
 
@@ -165,13 +168,20 @@ def difference(left, right):
     return score
 
 
-def fit_reading(descriptors, seed, agent, a, b):
+def fit_reading(descriptors, seed, agent, a, b, *, clean=None):
     """Compare only the requested pair. Exact placement truth plays no role here."""
-    clean = math.exp(-difference(descriptors[a], descriptors[b]))
+    if clean is None:  # Reproduce the historical size-only protocol.
+        clean = math.exp(-difference(descriptors[a], descriptors[b]))
     noise_key = repr((seed, agent, sorted((a, b)))).encode()
     noise = 0.2 * int.from_bytes(hashlib.sha256(noise_key).digest()[:8], "big") / (2**64 - 1) - 0.1
     reported = round(max(0.0, min(1.0, clean + noise)), 4)
     return clean, reported
+
+
+def trial_graph(count, manifest):
+    if "graph_edges" in manifest:
+        return prescribed_graph(count, manifest["graph_edges"])
+    return make_graph(manifest.get("graph", "ring"), count, seed=manifest.get("graph_seed", 0))
 
 
 def trial(
@@ -201,11 +211,12 @@ def trial(
     neighbours = {i: sorted({(i - 1) % count, (i + 1) % count} - {i}) for i in range(count)}
     full = bool(manifest and manifest.get("full_actions"))
     moving = full and manifest.get("motion_revision", 1) >= 3
+    current = moving and manifest.get("assembly_revision", 1) >= 2
+    if current:
+        cues = {f: outline_handedness(d) for f, d in descriptors.items()}
+    clean_scores = {}
     if moving:
-        if "graph_edges" in manifest:
-            graph = prescribed_graph(count, manifest["graph_edges"])
-        else:
-            graph = make_graph(manifest.get("graph", "ring"), count, seed=manifest.get("graph_seed", 0))
+        graph = trial_graph(count, manifest)
         neighbours = {a: sorted(set(graph.neighbors(a)) - {a}) for a in range(count)}
     table_type = assembly_protocol.AssemblyTable if moving else TableActions
     table = (
@@ -241,6 +252,9 @@ def trial(
         print(json.dumps({"type": record_type, **fields}), file=log, flush=True)
 
     def schedule(at, record):
+        if current:
+            actor = record["agent"]
+            record = action_events.admit(record, len(actions), f"{seed}.{actor}.{turns[actor]}")
         heapq.heappush(events, (at, len(actions), record))
         actions.append(record)
         write("scheduled", **record)
@@ -369,6 +383,10 @@ def trial(
                 )
                 observation["recent_events"] = inbox[agent][-20:]
                 if moving:
+                    if current:
+                        shown = [q["pair"][0] for q in observation["requests"] if q["kind"] == "request_compare"]
+                        visible = held + exposed + shown
+                        observation.update(group_size=count, outline_handedness={f: cues[f] for f in visible})
                     observation["iteration"] = seed + 1
                     observation["scoring"] = assembly_protocol.GOAL
                     observation["memory_condition"] = (
@@ -385,7 +403,9 @@ def trial(
             try:
                 reply = job.result()
             except (OSError, ValueError) as error:
-                write("model_error", agent=agent, time=clock, error=str(error))
+                write("model_error", agent=agent, time=clock, error=str(error),
+                      **({"decision_id": f"{seed}.{agent}.{turns[agent]}", "observation": observation}
+                         if current else {}))
                 continue
             write(
                 "decision",
@@ -400,6 +420,21 @@ def trial(
             audience = table.audience(agent) if moving else neighbours[agent]
             recipients = [n for n in audience if to == "all" or str(to) == str(n)]
             sent = isinstance(message, str) and bool(message.strip()) and bool(recipients)
+            relay = reply.get("relay_of")
+            if current and sent and relay is not None:
+                known = {e["message_id"] for e in observation["recent_events"] if "message_id" in e}
+                if type(relay) is not int or relay not in known:
+                    reason_text = "Choose a delivered message ID from your recent events to mark a relay."
+                    write("message_rejected", agent=agent, time=clock, reason=reason_text)
+                    inbox[agent].append({"error": reason_text})
+                    sent = False
+            if current and sent:
+                length = assembly_protocol.message_tokens(message)
+                if length > assembly_protocol.MESSAGE_LIMIT:
+                    reason_text = f"Message uses {length} tokens; limit is {assembly_protocol.MESSAGE_LIMIT}."
+                    write("message_rejected", agent=agent, time=clock, tokens=length, reason=reason_text)
+                    inbox[agent].append({"error": reason_text})
+                    sent = False
             if sent:
                 schedule(
                     clock + MESSAGE_S,
@@ -408,13 +443,15 @@ def trial(
                         "agent": agent,
                         "text": message if moving else message[: 600 if full else 240],
                         "recipients": recipients,
+                        **({"message_tokens": length} if current else {}),
+                        **({"relay_of": relay} if current and relay is not None else {}),
                         "start": clock,
                         "end": clock + MESSAGE_S,
                     },
                 )
             if full:
                 if isinstance(reply.get("note"), str):
-                    table.notes[agent] = reply["note"][:600]
+                    table.notes[agent] = reply["note"] if current else reply["note"][:600]
                 try:
                     if agent in busy:
                         raise ValueError("agent participating in a simultaneous transfer")
@@ -502,13 +539,22 @@ def trial(
             agent = event["agent"]
             if event["kind"] == "message":
                 for recipient in event["recipients"]:
-                    inbox[recipient].append({"from": agent, "text": event["text"]})
+                    delivered = {"from": agent, "text": event["text"]}
+                    if current:
+                        delivered["message_id"] = event["event_id"]
+                    inbox[recipient].append(delivered)
                 write("completed", **event)
                 continue
             if full:
 
                 def measure(viewer, a, b):
-                    clean, reported = fit_reading(descriptors, seed, viewer, a, b)
+                    clean = None
+                    if current:
+                        pair = tuple(sorted((a, b)))
+                        if pair not in clean_scores:
+                            clean_scores[pair] = boundary_score(descriptors, geometry, *pair)
+                        clean = clean_scores[pair]
+                    clean, reported = fit_reading(descriptors, seed, viewer, a, b, clean=clean)
                     write(
                         "measurement",
                         agent=viewer,

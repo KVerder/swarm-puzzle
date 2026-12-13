@@ -300,3 +300,115 @@ def test_natural_reflection_preserves_the_response_and_archived_profile(monkeypa
     )
     assert current["request"]["options"]["num_predict"] == -1 and current["strategy"] == body
     assert archived["request"]["options"]["num_predict"] == 65 and archived["strategy"] == body[:600]
+
+
+def test_complementary_outline_needs_opposed_normals_and_handles_local_frames():
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    from swarm.fit import boundary_score, outline_handedness
+
+    corner = np.array([[0., 0., 0.], [.06, 0., 0.], [.013, .035, 0.]])
+    corner -= corner.mean(axis=0)
+    sample = np.concatenate([p + (q-p)*np.linspace(0,1,16,endpoint=False)[:,None]
+                             for p,q in zip(corner, np.roll(corner,-1,axis=0))])
+    geometry, faces = {}, {}
+    for i, sign in enumerate((1, -1, 1)):
+        rot = Rotation.from_rotvec([.7*i, -.5*i, .2*i])
+        centre = np.array([i, 2*i, -i]) * .03
+        edges = rot.apply(corner) + centre
+        geometry[f"s{i}_f0_seg0"] = edges
+        geometry[f"s{i}_f0_seg1"] = np.roll(edges, -1, axis=0)
+        faces[f"{i}.0"] = dict(normal=rot.apply([0., 0., sign]), trace_cm=100*rot.apply(sample),
+                                centroid_m=centre, area_cm2=10.5)
+    genuine = boundary_score(faces, geometry, "0.0", "1.0")
+    copy = boundary_score(faces, geometry, "0.0", "2.0")
+    assert genuine - .1 > .8 and copy + .1 < .8
+    assert outline_handedness(faces["0.0"]) == -outline_handedness(faces["1.0"])
+    assert outline_handedness(faces["0.0"]) == outline_handedness(faces["2.0"])
+
+
+def test_message_token_cap_and_event_identity():
+    from swarm.assembly_protocol import message_tokens, MESSAGE_LIMIT
+    from swarm.events import admit, completed_actions
+    assert message_tokens(" ".join(["glass"]*65)) == MESSAGE_LIMIT
+    assert message_tokens(" ".join(["glass"]*66)) == MESSAGE_LIMIT+1
+    h = {"manifest": {"assembly_revision": 2}}
+    e = admit(dict(kind="message", agent=0, start=0., end=.05, recipients=[1]), 0, "a")
+    rows = [dict(type="decision", decision_id="a", agent=0), dict(type="scheduled", **e),
+            dict(type="completed", **e)]
+    assert completed_actions(h, rows) == [rows[-1]]
+    rows[-1]["recipients"] = [2]
+    with pytest.raises(ValueError, match="differs"):
+        completed_actions(h, rows)
+
+
+def test_digital_relay_requires_a_choice_per_hop_and_oversize_text_preserves_fit(monkeypatch):
+    from collections import Counter
+    from concurrent.futures import ThreadPoolExecutor
+    import io
+    import time
+    import numpy as np
+    from scripts import logical_pilot as pilot
+    from swarm.events import completed_actions
+
+    geo, faces = {}, {}
+    corners = np.array([[0, 0, 0], [.01, 0, 0], [0, .02, 0]])
+    for i in range(4):
+        geo[f"s{i}_pose"] = np.eye(4)
+        geo[f"s{i}_V"] = corners
+        geo[f"s{i}_f0_seg0"] = corners
+        geo[f"s{i}_f0_seg1"] = np.roll(corners, -1, axis=0)
+        faces[f"{i}.0"] = dict(trace_cm=(corners * 100).tolist(), centroid_m=[0,0,0],
+                               normal=[0,0,1], area_cm2=1., perimeter_cm=5.)
+    turns = Counter()
+    def decide(host, obs, timeout):
+        agent = obs["agent"]
+        turns[agent] += 1
+        assert obs["group_size"] == 3
+        if turns[agent] == 1:
+            assert obs["simulated_seconds"] == 0.
+            return {"action": "message", "to": str(1 if agent != 1 else 0),
+                    "message": "Pass this along" if agent == 0 else "Ready"}
+        if turns[agent] == 2 and agent == 1:
+            msg = next(m for m in obs["recent_events"] if m.get("text") == "Pass this along")
+            return {"action":"message","message":"Pass this along","to":"2","relay_of":msg["message_id"]}
+        if turns[agent] == 2 and agent == 0:
+            return {"action":"fit", "source":obs["held"][0][0], "target":"0.0",
+                    "message":" ".join(["glass"]*66), "note":"x"*900}
+        return {"action":"message","message":"Ready"}
+    monkeypatch.setattr(pilot, "ask", decide)
+    stream = io.StringIO()
+    with ThreadPoolExecutor(3) as pool:
+        pilot.trial(dict(anchors=[0], shards=4, faces=faces), geo, None, "", 0, 3, 3, pool, stream,
+                    time.monotonic()+20,
+                    manifest=dict(full_actions=True,motion_revision=3,assembly_revision=2,request_revision=2,
+                                  graph_edges=[[0,1],[1,2]]))
+    rows = list(map(json.loads, stream.getvalue().splitlines()))
+    completed = completed_actions(rows[0], rows)
+    tagged = [r for r in completed if r.get("text") == "Pass this along"]
+    assert [(r["agent"], r["recipients"]) for r in tagged] == [(0,[1]),(1,[2])]
+    assert tagged[1]["relay_of"] == tagged[0]["event_id"]
+    assert any(r["type"] == "message_rejected" and r["tokens"] == 66 for r in rows)
+    assert any(r["kind"] == "fit" and r["agent"] == 0 for r in completed)
+    assert any(r["observation"].get("note") == "x"*900 for r in rows if r["type"] == "decision")
+
+
+def test_private_skill_preserves_authored_text_and_each_agents_history(tmp_path, monkeypatch):
+    import io
+    from scripts import paired_trials
+    from swarm.skill_notes import record_skill, skill_path
+    authored = "Inspect both faces. Use 0.82 as a cue. " * 30
+    def complete(req, timeout):
+        body = json.loads(req.data)
+        assert body["options"]["num_predict"] == -1
+        assert "one compact" not in body["messages"][0]["content"]
+        return io.StringIO(json.dumps({"message":{"content":authored}}))
+    monkeypatch.setattr(paired_trials, "urlopen", complete)
+    plan = paired_trials.reflect("http://test.invalid", 0, "", {}, [], "before", True, True, True)
+    assert plan["strategy"] == authored
+    group = tmp_path / "strategy"
+    first = record_skill(group, 0, 1, authored, "Return a reading to the requester.")
+    second = record_skill(group, 0, 2, "Try this again.", "Show the complementary side.")
+    record_skill(group, 1, 1, "Ask agent 0", "Use relays")
+    assert second.startswith(first) and skill_path(group, 0).read_text() == second
+    assert authored not in skill_path(group, 1).read_text()

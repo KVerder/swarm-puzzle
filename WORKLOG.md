@@ -450,3 +450,11 @@ Correct shards on the vase at 60 s, 6 seeds (wrong = 0 in every run):
   - per run at σ 0.3: 640 compare requests (down from ~2,500), 96 accepted, 4 checks, 1.2 gives.
   - [INFERENCE] The extra rules cost time at low noise; which rule costs what needs the planned on/off comparisons.
 - Tests: 196 pass.
+
+## 2026-12-13 · Complementary edges and experiment boundaries
+
+The historical logical fit used four unsigned size summaries. The scored protocol now aligns the selected outlines with opposed outward normals and adds the bounded, per-agent reading error afterwards. An inexpensive three-valued handedness cue helps agents describe the shape without publishing a high-precision numerical fingerprint of every face. Helpers can nominate an open vase face. Digital messages are one-hop; a recipient can choose to forward one and mark its parent ID. Model-visible state, action lifecycle, private verification, censoring and offline playback are specified in the architecture review.
+
+The historical 32-second practice window admitted actions from simulated time zero. Both scored Mistral finals were incomplete. Updated the gallery captions and exported all 400 original planning/reflection entries into 20 private-per-agent notebook views. In future runs the controller carries the individual notebook only for the strategy group. Direct messages have a 65-token transport limit; private natural-mode notes have no fixed game length cap.
+
+The revised unscored scripted control on fracture 10 separated all 27 tested siblings from the 209 other inspected pairs at its 0.8 decision threshold. All 236 readings changed with noise. No threshold crossing occurred. This fracture and policy establish feasibility and motivate an ambiguity study before interpreting variation between networks. [Control audit](results/v2/complement-check/audit.json)

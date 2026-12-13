@@ -39,7 +39,7 @@ def baseline(host, observation, timeout):
     return {"action": "fit", "source": a, "target": b}
 
 
-def run(root, private, out, agents=3, motion_revision=2, iteration=None):
+def run(root, private, out, agents=3, motion_revision=2, iteration=None, assembly_revision=2):
     entries = [json.loads(line) for line in (root / "fractures.jsonl").read_text().splitlines()]
     scores = []
     with ThreadPoolExecutor(agents) as pool, patch.object(pilot, "ask", baseline):
@@ -50,7 +50,7 @@ def run(root, private, out, agents=3, motion_revision=2, iteration=None):
             public = json.loads((root / f"observations-{n}.json").read_text())
             asset = private / f"fracture-{n}"
             with np.load(asset / "puzzle.npz") as z:
-                geo = {k: z[k] for k in z.files if k.endswith(("_pose", "_V"))}
+                geo = {k: z[k] for k in z.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))}
             with subprocess.Popen(
                 [sys.executable, pilot.__file__, "verify", str(asset / "siblings.json")],
                 text=True,
@@ -75,6 +75,8 @@ def run(root, private, out, agents=3, motion_revision=2, iteration=None):
                                 **entry,
                                 "full_actions": True,
                                 "motion_revision": motion_revision,
+                                "assembly_revision": assembly_revision if motion_revision >= 3 else 1,
+                                "request_revision": 2 if motion_revision >= 3 and assembly_revision >= 2 else 1,
                                 "policy": "observable baseline",
                             },
                         )
@@ -103,7 +105,8 @@ if __name__ == "__main__":
         parser.add_argument(name, type=Path)
     parser.add_argument("--agents", type=int, default=3)
     parser.add_argument("--motion-revision", type=int, choices=(2,3), default=2)
+    parser.add_argument("--assembly-revision", type=int, choices=(1, 2), default=2)
     parser.add_argument("--iteration", type=int, choices=range(1,11))
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True)
-    run(args.root, args.private, args.out, args.agents, args.motion_revision, args.iteration)
+    run(args.root, args.private, args.out, args.agents, args.motion_revision, args.iteration, args.assembly_revision)

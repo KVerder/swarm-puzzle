@@ -1,6 +1,10 @@
 """Agent-facing contract and physical actions for the iterated assembly experiment."""
 
 import math
+from functools import cache
+from pathlib import Path
+
+import sentencepiece
 
 from swarm.full_actions import ACTIONS, TableActions
 from swarm.motion import inspection_motion
@@ -39,12 +43,41 @@ a private note. Use actual IDs from your observation. There is no wait action.""
 OPERATIONS = (*ACTIONS, "request_collaboration", "accept_collaboration", "end_collaboration")
 
 
+MESSAGE_LIMIT = 65
+CURRENT_RULES = (
+    " Search for the complementary fracture. Imagine turning the pieces so their outward normals"
+    " oppose and their outlines meet. An identical outline seen from the same outward side may be"
+    " a poor fit. outline_handedness is a coarse shape cue (-1, 0, +1): complements tend to have opposite signs,"
+    " and zero is uninformative. You choose each pair; the noisy comparison tests it."
+    " A helper may choose any open face on the assembled vase or an accessible loose piece of either"
+    " participant outside the shown assembly. You know your group size and direct neighbours."
+    " Starting shard counts can differ and pieces have different numbers of faces. You may ask a"
+    " neighbour to relay information or requests. Each hop needs its own choice to send a message."
+    " You can optionally attach relay_of with the received message ID when forwarding it."
+    " In-game digital messages cost 0.05 simulated seconds and may contain up to 65 Mistral tokens"
+    " each. A longer message is rejected. Private strategy notes have no game token limit."
+)
+
+
+@cache
+def message_tokenizer():
+    return sentencepiece.SentencePieceProcessor(
+        model_file=str(Path(__file__).parent / "data" / "mistral-message.model"))
+
+
+def message_tokens(text):
+    return len(message_tokenizer().encode(text))
+
+
 def rules_for(observation):
+    rules = RULES
+    if "group_size" in observation:
+        rules = RULES.replace("similarity scale", "complementarity scale") + CURRENT_RULES
     if "outgoing_requests" in observation:
-        return RULES + (" The requests list is incoming. outgoing_requests lists your own pending proposals."
+        return rules + (" The requests list is incoming. outgoing_requests lists your own pending proposals."
                         " Re-sending one reminds its recipient using the same ID. When helping with an open"
                         " request, choose a face on a different available piece for that particular request.")
-    return RULES
+    return rules
 
 
 def reply_schema(obs):
@@ -94,6 +127,11 @@ def reply_schema(obs):
         request_compare=comparison_targets,
     )
     common = ["message", "to", "note"]
+    if "group_size" in obs:
+        received = [e["message_id"] for e in obs["recent_events"] if "message_id" in e]
+        if received:
+            fields["relay_of"] = {"type": "integer", "enum": received}
+            common.append("relay_of")
     variants = []
 
     def add(verb, names, extra=(), request_ids=None, target_values=None):

@@ -75,3 +75,11 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] State the final-iteration solve-time objective, log planning/decision/reflection tokens and allow graph-local voluntary collaboration.
 - [ ] Validate physical trajectories against collision and visibility fixtures and calibrate communication time for the intended channel.
 - [ ] Package the scheduler and versioned event schema, preserve old replay contracts, and preregister independent group replication, graph density and censoring. [Architecture review](docs/ARCHITECTURE_REVIEW.md)
+
+## Complementary-edge protocol
+
+- [x] Align selected outlines with opposed normals and expose a three-valued handedness cue. Preserve size-only comparisons for replay of older scores.
+- [x] Test helper-selected vase targets, origin-linked voluntary relays, message lengths at 65 and 66 Mistral tokens, and private per-agent skill files.
+- [x] Validate event IDs, decision attribution and identical scheduled/completed payloads in the active scheduler, auditor and replay. Publish historical skill files and label the two incomplete scored videos.
+- [ ] Migrate reference tick/physics actions to the common environment transition contract. Test command-to-trajectory equivalence before combining data across backends.
+- [ ] Validate context capacity for cumulative notebooks, request acceptance and placement behaviour in a new Mistral cohort. Calibrate ambiguity on held-out fractures. Decide on passive neighbour inventory visibility before testing the topology hypothesis.
