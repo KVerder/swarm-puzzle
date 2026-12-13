@@ -1,0 +1,2291 @@
+[
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 1326,
+      "turns_verified_in_reflection": 52
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 84,
+      "max_position_error_m": 1.6982284687450654e-08,
+      "max_angle_error_rad": 3.9026431507958746e-07
+    },
+    "exploration": {
+      "inspections": 50,
+      "distinct_inspected_face_pairs": 38,
+      "distinct_source_shards": 1,
+      "source_shard_frequency": {
+        "0": 50
+      },
+      "distinct_target_shards": 7,
+      "distinct_shards_either_side": 8,
+      "held_target_inspections": 45,
+      "vase_target_inspections": 5,
+      "readings_by_target": {
+        "bench": {
+          "max": 0.0956,
+          "at_or_above_0_8": 0
+        },
+        "vase": {
+          "max": 0.0632,
+          "at_or_above_0_8": 0
+        }
+      },
+      "snap_attempts": [
+        {
+          "decision_id": "0.0.10",
+          "pair": [
+            "0.0",
+            "19.0"
+          ],
+          "previous_reading": 0.0,
+          "repeat_snap": false,
+          "exact_match": false
+        },
+        {
+          "decision_id": "0.0.11",
+          "pair": [
+            "0.0",
+            "19.0"
+          ],
+          "previous_reading": 0.0,
+          "repeat_snap": true,
+          "exact_match": false
+        }
+      ]
+    },
+    "predictions": [
+      {
+        "decision_id": "0.0.1",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.2",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.3",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.4",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.5",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.6",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.7",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.8",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.9",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.10",
+        "command": "snap",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.11",
+        "command": "snap",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.12",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.13",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.14",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.15",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.16",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.17",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.18",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.19",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.20",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.21",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.22",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.23",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.24",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.25",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.26",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.27",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.28",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.29",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.30",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.31",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.32",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.33",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.34",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.35",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.36",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.37",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.38",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.39",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.40",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.41",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.42",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.43",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.44",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.45",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.46",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.47",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.48",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.49",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.50",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.51",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "0.0.52",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      }
+    ],
+    "cost_review": {
+      "quotes": 52,
+      "approved": 52,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 38,
+      "repeat_paid_inspections": 12,
+      "peak_cost_review_input_tokens": 7229
+    },
+    "score": {
+      "trial": 1,
+      "correct": 0,
+      "total": 27,
+      "decisions": 52,
+      "work_seconds": 24.211,
+      "elapsed_sim_seconds": 24.211,
+      "wall_seconds": 291.208,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 1617,
+        "planning_output": 446,
+        "reflection_input": 8699,
+        "reflection_output": 1592,
+        "decision_input": 714435,
+        "decision_output": 2020,
+        "prediction_input": 487130,
+        "prediction_output": 520
+      },
+      "total_tokens": 1216459,
+      "cumulative_tokens": 1216459,
+      "compute_seconds": 355.152,
+      "scored": false
+    },
+    "fracture": "6798eb17a4cc472c35b5d7f8d284cc1546d00904fd72d5d89004ed9058254b8d",
+    "manual_sha256": "65043519c993008019e0a9a4d75a0f7d4ec56066930acfd78393a6d9ab058545",
+    "final_state": "4883e68595f15f6a8c02b85e2c7e4166115e6a612eaa610addc1b42b62c5a64c",
+    "prior_notebook_chars": 0,
+    "reflection_event_fields": [],
+    "reflection_last_note": "Rechecking the edge similarity between pieces 0.0 and 1.0",
+    "plan_similarity_to_previous": null,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 52,
+      "fits": 50,
+      "crossings": 0,
+      "snaps": 2,
+      "wrong": 2,
+      "returned": 2,
+      "completed_fit": 50,
+      "completed_snap": 2,
+      "initial_legal_snaps": 2432,
+      "initial_correct_snap_options": 16,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 38,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 1279824,
+      "addressable_snap_pairs_across_turns": 126464
+    },
+    "motion": {
+      "fit": 50,
+      "verified_comparison_returns": 50,
+      "snap": 2,
+      "verified_wrong_returns": 2,
+      "wrong_snap_pose_returns": 2
+    },
+    "wrong_snaps": [
+      {
+        "agent": 0,
+        "pair": [
+          "0.0",
+          "19.0"
+        ],
+        "sim_seconds": 6.632419212401652
+      },
+      {
+        "agent": 0,
+        "pair": [
+          "0.0",
+          "19.0"
+        ],
+        "sim_seconds": 9.439174300732606
+      }
+    ],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "inspect_edges": 50,
+      "snap": 2
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "19.0"
+      ],
+      "public_size_mismatch_rank": 106,
+      "pairs": 2432,
+      "first_held": "0.0",
+      "first_vase": "5.0"
+    },
+    "snap_retries_after_visible_exact_failure": 1,
+    "distinct_fit_pairs_chosen": 38,
+    "fits_chosen_with_known_reading": 12,
+    "choices_with_note": 1,
+    "distinct_notes": 1,
+    "unique_last_50_observations_excluding_clock": 50,
+    "longest_identical_command_streak": 3,
+    "most_frequent_commands": [
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.0"
+        ],
+        13
+      ],
+      [
+        [
+          "snap",
+          "0.0",
+          "19.0"
+        ],
+        2
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.1"
+        ],
+        1
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.2"
+        ],
+        1
+      ]
+    ],
+    "snap_choices": [
+      {
+        "pair": [
+          "0.0",
+          "19.0"
+        ],
+        "own_previous_reading": 0.0
+      },
+      {
+        "pair": [
+          "0.0",
+          "19.0"
+        ],
+        "own_previous_reading": 0.0
+      }
+    ]
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 1128,
+      "turns_verified_in_reflection": 48
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 87,
+      "max_position_error_m": 1.08705186308878e-08,
+      "max_angle_error_rad": 1.631839466647723e-07
+    },
+    "exploration": {
+      "inspections": 48,
+      "distinct_inspected_face_pairs": 42,
+      "distinct_source_shards": 1,
+      "source_shard_frequency": {
+        "0": 48
+      },
+      "distinct_target_shards": 8,
+      "distinct_shards_either_side": 9,
+      "held_target_inspections": 42,
+      "vase_target_inspections": 6,
+      "readings_by_target": {
+        "bench": {
+          "max": 0.1042,
+          "at_or_above_0_8": 0
+        },
+        "vase": {
+          "max": 0.1273,
+          "at_or_above_0_8": 0
+        }
+      },
+      "snap_attempts": []
+    },
+    "predictions": [
+      {
+        "decision_id": "1.0.1",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.2",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.3",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.4",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.5",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.6",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.7",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.8",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.9",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.10",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.11",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.12",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.13",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.14",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.15",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.16",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.17",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.18",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.19",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.20",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.21",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.22",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.23",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.24",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.25",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.26",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.27",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.28",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.29",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.30",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.31",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.32",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.33",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.34",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.35",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.36",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.37",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.38",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.39",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.40",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.41",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.42",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.43",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.44",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.45",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.46",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.47",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "1.0.48",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      }
+    ],
+    "cost_review": {
+      "quotes": 48,
+      "approved": 48,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 42,
+      "repeat_paid_inspections": 6,
+      "peak_cost_review_input_tokens": 7773
+    },
+    "score": {
+      "trial": 2,
+      "correct": 0,
+      "total": 27,
+      "decisions": 48,
+      "work_seconds": 17.881,
+      "elapsed_sim_seconds": 17.881,
+      "wall_seconds": 292.341,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 3720,
+        "planning_output": 633,
+        "reflection_input": 9313,
+        "reflection_output": 303,
+        "decision_input": 706342,
+        "decision_output": 1943,
+        "prediction_input": 476878,
+        "prediction_output": 480
+      },
+      "total_tokens": 1199612,
+      "cumulative_tokens": 2416071,
+      "compute_seconds": 304.372,
+      "scored": false
+    },
+    "fracture": "84995d2a4d0c03f2a772f817085ca5c9d71b3a1bab65808419bed6ddc1b30859",
+    "manual_sha256": "65043519c993008019e0a9a4d75a0f7d4ec56066930acfd78393a6d9ab058545",
+    "final_state": "309751c364e97da77a43ed50944ef9587a7e2c1655ea86e2e216818351f18029",
+    "prior_notebook_chars": 4563,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": 0.7804,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 48,
+      "fits": 48,
+      "crossings": 0,
+      "completed_fit": 48,
+      "initial_legal_snaps": 2240,
+      "initial_correct_snap_options": 14,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 42,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 1287840,
+      "addressable_snap_pairs_across_turns": 107520
+    },
+    "motion": {
+      "fit": 48,
+      "verified_comparison_returns": 48
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "inspect_edges": 48
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "10.0"
+      ],
+      "public_size_mismatch_rank": 901,
+      "pairs": 2240,
+      "first_held": "0.0",
+      "first_vase": "6.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 42,
+    "fits_chosen_with_known_reading": 6,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 48,
+    "longest_identical_command_streak": 2,
+    "most_frequent_commands": [
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.0"
+        ],
+        6
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "12.0"
+        ],
+        2
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.1"
+        ],
+        1
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.2"
+        ],
+        1
+      ]
+    ],
+    "snap_choices": []
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 1128,
+      "turns_verified_in_reflection": 48
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 86,
+      "max_position_error_m": 7.64537833270441e-09,
+      "max_angle_error_rad": 2.3605211573058807e-07
+    },
+    "exploration": {
+      "inspections": 48,
+      "distinct_inspected_face_pairs": 44,
+      "distinct_source_shards": 1,
+      "source_shard_frequency": {
+        "0": 48
+      },
+      "distinct_target_shards": 8,
+      "distinct_shards_either_side": 9,
+      "held_target_inspections": 27,
+      "vase_target_inspections": 21,
+      "readings_by_target": {
+        "bench": {
+          "max": 0.1297,
+          "at_or_above_0_8": 0
+        },
+        "vase": {
+          "max": 0.0898,
+          "at_or_above_0_8": 0
+        }
+      },
+      "snap_attempts": []
+    },
+    "predictions": [
+      {
+        "decision_id": "2.0.1",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.2",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.3",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.4",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.5",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.6",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.7",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.8",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.9",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.10",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.11",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.12",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.13",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.14",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.15",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.16",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.17",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.18",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.19",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.20",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.21",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.22",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.23",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.24",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.25",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.26",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.27",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.28",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.29",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.30",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.31",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.32",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.33",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.34",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.35",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.36",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.37",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.38",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.39",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.40",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.41",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.42",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.43",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.44",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.45",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.46",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.47",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "2.0.48",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      }
+    ],
+    "cost_review": {
+      "quotes": 48,
+      "approved": 48,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 44,
+      "repeat_paid_inspections": 4,
+      "peak_cost_review_input_tokens": 8017
+    },
+    "score": {
+      "trial": 3,
+      "correct": 0,
+      "total": 27,
+      "decisions": 48,
+      "work_seconds": 17.877,
+      "elapsed_sim_seconds": 17.877,
+      "wall_seconds": 292.262,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 4698,
+        "planning_output": 633,
+        "reflection_input": 9594,
+        "reflection_output": 687,
+        "decision_input": 708134,
+        "decision_output": 1940,
+        "prediction_input": 475790,
+        "prediction_output": 480
+      },
+      "total_tokens": 1201956,
+      "cumulative_tokens": 3618027,
+      "compute_seconds": 308.87,
+      "scored": false
+    },
+    "fracture": "829fe383d95c173060378ae42c51d10d0b7e156820110ed847bc0df39f2663f3",
+    "manual_sha256": "65043519c993008019e0a9a4d75a0f7d4ec56066930acfd78393a6d9ab058545",
+    "final_state": "6a14c0e1d90ebd0287c4b1c076b7367e2097d71bf2091cbe93f424339d7a19cd",
+    "prior_notebook_chars": 8686,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": 1.0,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 48,
+      "fits": 48,
+      "crossings": 0,
+      "completed_fit": 48,
+      "initial_legal_snaps": 2635,
+      "initial_correct_snap_options": 17,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 44,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 1232976,
+      "addressable_snap_pairs_across_turns": 126480
+    },
+    "motion": {
+      "fit": 48,
+      "verified_comparison_returns": 48
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "inspect_edges": 48
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "1.0"
+      ],
+      "public_size_mismatch_rank": 2183,
+      "pairs": 2635,
+      "first_held": "0.0",
+      "first_vase": "1.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 44,
+    "fits_chosen_with_known_reading": 4,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 48,
+    "longest_identical_command_streak": 2,
+    "most_frequent_commands": [
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.0"
+        ],
+        4
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.1"
+        ],
+        2
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.2"
+        ],
+        1
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.3"
+        ],
+        1
+      ]
+    ],
+    "snap_choices": []
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 1081,
+      "turns_verified_in_reflection": 47
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 87,
+      "max_position_error_m": 5.745236393174381e-09,
+      "max_angle_error_rad": 1.1362138503183178e-07
+    },
+    "exploration": {
+      "inspections": 47,
+      "distinct_inspected_face_pairs": 44,
+      "distinct_source_shards": 1,
+      "source_shard_frequency": {
+        "0": 47
+      },
+      "distinct_target_shards": 8,
+      "distinct_shards_either_side": 9,
+      "held_target_inspections": 40,
+      "vase_target_inspections": 7,
+      "readings_by_target": {
+        "bench": {
+          "max": 0.4348,
+          "at_or_above_0_8": 0
+        },
+        "vase": {
+          "max": 0.0983,
+          "at_or_above_0_8": 0
+        }
+      },
+      "snap_attempts": []
+    },
+    "predictions": [
+      {
+        "decision_id": "3.0.1",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.2",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.3",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.4",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.5",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.6",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.7",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.8",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.9",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.10",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.11",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.12",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.13",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.14",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.15",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.16",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.17",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.18",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.19",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.20",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.21",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.22",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.23",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.24",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.25",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.26",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.27",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.28",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.29",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.30",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.31",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.32",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.33",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.34",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.35",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.36",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.37",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.38",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.39",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.40",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.41",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.42",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.43",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.44",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.45",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.46",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "3.0.47",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      }
+    ],
+    "cost_review": {
+      "quotes": 47,
+      "approved": 47,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 44,
+      "repeat_paid_inspections": 3,
+      "peak_cost_review_input_tokens": 8035
+    },
+    "score": {
+      "trial": 4,
+      "correct": 0,
+      "total": 27,
+      "decisions": 47,
+      "work_seconds": 17.511,
+      "elapsed_sim_seconds": 17.511,
+      "wall_seconds": 292.268,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 6072,
+        "planning_output": 633,
+        "reflection_input": 9746,
+        "reflection_output": 344,
+        "decision_input": 704802,
+        "decision_output": 1934,
+        "prediction_input": 474166,
+        "prediction_output": 470
+      },
+      "total_tokens": 1198167,
+      "cumulative_tokens": 4816194,
+      "compute_seconds": 305.827,
+      "scored": false
+    },
+    "fracture": "a100a73d6c73c1b37bd3d94407a4d7559b80b2f9e579e3d56e092ce42ee517a6",
+    "manual_sha256": "65043519c993008019e0a9a4d75a0f7d4ec56066930acfd78393a6d9ab058545",
+    "final_state": "d8f03dcf3ac92853d5ed7c3d0682c57db348b89ae5a7b7441cc54c983c13f913",
+    "prior_notebook_chars": 14609,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": 1.0,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 47,
+      "fits": 47,
+      "crossings": 0,
+      "completed_fit": 47,
+      "initial_legal_snaps": 2945,
+      "initial_correct_snap_options": 19,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 44,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 1222987,
+      "addressable_snap_pairs_across_turns": 138415
+    },
+    "motion": {
+      "fit": 47,
+      "verified_comparison_returns": 47
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "inspect_edges": 47
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "17.0"
+      ],
+      "public_size_mismatch_rank": 2031,
+      "pairs": 2945,
+      "first_held": "0.0",
+      "first_vase": "2.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 44,
+    "fits_chosen_with_known_reading": 3,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 47,
+    "longest_identical_command_streak": 2,
+    "most_frequent_commands": [
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.0"
+        ],
+        3
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.2"
+        ],
+        2
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.1"
+        ],
+        1
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.3"
+        ],
+        1
+      ]
+    ],
+    "snap_choices": []
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 1128,
+      "turns_verified_in_reflection": 48
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 82,
+      "max_position_error_m": 5.649828163369737e-09,
+      "max_angle_error_rad": 1.8954706862746266e-07
+    },
+    "exploration": {
+      "inspections": 48,
+      "distinct_inspected_face_pairs": 45,
+      "distinct_source_shards": 1,
+      "source_shard_frequency": {
+        "0": 48
+      },
+      "distinct_target_shards": 9,
+      "distinct_shards_either_side": 10,
+      "held_target_inspections": 29,
+      "vase_target_inspections": 19,
+      "readings_by_target": {
+        "bench": {
+          "max": 0.4533,
+          "at_or_above_0_8": 0
+        },
+        "vase": {
+          "max": 0.1576,
+          "at_or_above_0_8": 0
+        }
+      },
+      "snap_attempts": []
+    },
+    "predictions": [
+      {
+        "decision_id": "4.0.1",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.2",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.3",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.4",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.5",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.6",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.7",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.8",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.9",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.10",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.11",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.12",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.13",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.14",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.15",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.16",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.17",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.18",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.19",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.20",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.21",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.22",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.23",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.24",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.25",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.26",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.27",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.28",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.29",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.30",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.31",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.32",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.33",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.34",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.35",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.36",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.37",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.38",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.39",
+        "command": "inspect_edges",
+        "predicted": 26,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.40",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.41",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.42",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.43",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.44",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.45",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.46",
+        "command": "inspect_edges",
+        "predicted": 1,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.47",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      },
+      {
+        "decision_id": "4.0.48",
+        "command": "inspect_edges",
+        "predicted": 0,
+        "actual": 0
+      }
+    ],
+    "cost_review": {
+      "quotes": 48,
+      "approved": 48,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 45,
+      "repeat_paid_inspections": 3,
+      "peak_cost_review_input_tokens": 8119
+    },
+    "score": {
+      "trial": 5,
+      "correct": 0,
+      "total": 27,
+      "decisions": 48,
+      "work_seconds": 17.861,
+      "elapsed_sim_seconds": 17.861,
+      "wall_seconds": 296.516,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 7099,
+        "planning_output": 629,
+        "reflection_input": 9628,
+        "reflection_output": 400,
+        "decision_input": 706399,
+        "decision_output": 1878,
+        "prediction_input": 470529,
+        "prediction_output": 480
+      },
+      "total_tokens": 1197042,
+      "cumulative_tokens": 6013236,
+      "compute_seconds": 311.023,
+      "scored": true
+    },
+    "fracture": "eab445dcd77ec55600084fa04e4156b9a8c77f88ff07c8c101572f9e31300242",
+    "manual_sha256": "65043519c993008019e0a9a4d75a0f7d4ec56066930acfd78393a6d9ab058545",
+    "final_state": "3b956920906a82a80b7e8c430768239bd6481261f0fafb6680e9843d4fb02ea5",
+    "prior_notebook_chars": 18864,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": 0.9812,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 48,
+      "fits": 48,
+      "crossings": 0,
+      "completed_fit": 48,
+      "initial_legal_snaps": 2368,
+      "initial_correct_snap_options": 16,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 45,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 1124448,
+      "addressable_snap_pairs_across_turns": 113664
+    },
+    "motion": {
+      "fit": 48,
+      "verified_comparison_returns": 48
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "inspect_edges": 48
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "1.0"
+      ],
+      "public_size_mismatch_rank": 1290,
+      "pairs": 2368,
+      "first_held": "0.0",
+      "first_vase": "1.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 45,
+    "fits_chosen_with_known_reading": 3,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 48,
+    "longest_identical_command_streak": 2,
+    "most_frequent_commands": [
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.0"
+        ],
+        3
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.3"
+        ],
+        2
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.1"
+        ],
+        1
+      ],
+      [
+        [
+          "inspect_edges",
+          "0.0",
+          "1.2"
+        ],
+        1
+      ]
+    ],
+    "snap_choices": []
+  }
+]

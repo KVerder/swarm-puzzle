@@ -1,0 +1,16 @@
+{
+  "pid_namespace_isolated": true,
+  "mount_namespace_isolated": true,
+  "project_visible": false,
+  "answer_file_visible": false,
+  "model_store_visible": true,
+  "models": [
+    {
+      "name": "mistral:latest",
+      "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+      "size": 5177480314,
+      "size_vram": 5177480314,
+      "context_length": 16384
+    }
+  ]
+}
