@@ -1,4 +1,5 @@
 """Plot logical solve times and render the last trial in the standard 3D table scene."""
+
 import argparse
 import json
 from pathlib import Path
@@ -20,7 +21,6 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
     hands = {int(agent): np.array(point) for agent, point in header["hands"].items()}
     actions = sorted((row for row in records if row["type"] == "completed"), key=lambda row: row["start"])
     motions = [row for row in actions if "motion" in row]
-    snaps = [row for row in actions if row["kind"] == "snap"]
     messages = [row for row in actions if row["kind"] == "message"]
     fits = [row for row in actions if row["kind"] == "fit"]
     saved = []
@@ -55,13 +55,21 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
             if row["kind"] == "snap" and row["end"] <= now and row["result"] is True:
                 correct += 1 + len(row.get("followers", {}))
         delivered = [row for row in messages if row["end"] <= now]
-        beads = [(row["agent"], recipient, (now - row["end"]) / (0.4 * speed))
-                 for row in delivered if now - row["end"] <= 0.4 * speed for recipient in row["recipients"]]
+        beads = [
+            (row["agent"], recipient, (now - row["end"]) / (0.4 * speed))
+            for row in delivered
+            if now - row["end"] <= 0.4 * speed
+            for recipient in row["recipients"]
+        ]
         for row in actions:
-            if "recipient" in row and row["kind"].startswith("request_") and 0 <= now-row["end"] <= .4*speed:
-                beads.append((row["agent"],row["recipient"],(now-row["end"])/(.4*speed)))
-        helped = sum(row["end"]<=now and row["kind"]=="accept_compare" for row in actions)
-        gifts = sum(row["end"]<=now and row["kind"] in ("give","accept_transfer") for row in actions)
+            if (
+                "recipient" in row
+                and row["kind"].startswith("request_")
+                and 0 <= now - row["end"] <= 0.4 * speed
+            ):
+                beads.append((row["agent"], row["recipient"], (now - row["end"]) / (0.4 * speed)))
+        helped = sum(row["end"] <= now and row["kind"] == "accept_compare" for row in actions)
+        gifts = sum(row["end"] <= now and row["kind"] in ("give", "accept_transfer") for row in actions)
         lines = [
             f"Mistral 7B | logical trial {header['trial']} ({speed:.2g}x playback)",
             f"t = {now:5.1f} s  |  trial wall time {final['wall_seconds']:.1f} s  |  10 trials active wall {wall_total:.1f} s",
@@ -69,14 +77,20 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
             f"fits {sum(row['end'] <= now for row in fits)}   second opinions {helped}   gives {gifts}",
             f"messages {len(delivered)}  ({sum(count_tokens(row['text']) for row in delivered)} tokens)",
         ]
-        saved.append({"poses": np.array([frame_poses[s] for s in sorted(frame_poses)], np.float32),
-                      "hands": np.array([frame_hands[a] for a in sorted(frame_hands)], np.float32),
-                      "lines": lines, "beads": beads})
+        saved.append(
+            {
+                "poses": np.array([frame_poses[s] for s in sorted(frame_poses)], np.float32),
+                "hands": np.array([frame_hands[a] for a in sorted(frame_hands)], np.float32),
+                "lines": lines,
+                "beads": beads,
+            }
+        )
     return saved
 
 
 def plot_solve_times(folder, scores):
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -90,11 +104,16 @@ def plot_solve_times(folder, scores):
         ax.plot([row["trial"] for row in solved], [row[key] for row in solved], "o-", color=color)
         unsolved = [row for row in scores if row["stop"] != "solved"]
         if unsolved:
-            ax.scatter([row["trial"] for row in unsolved], [row[key] for row in unsolved],
-                       marker="x", color="#777777", label="Stopped before solving")
+            ax.scatter(
+                [row["trial"] for row in unsolved],
+                [row[key] for row in unsolved],
+                marker="x",
+                color="#777777",
+                label="Stopped before solving",
+            )
             ax.legend()
         ax.set_ylabel(label)
-        ax.grid(axis="y", alpha=.25)
+        ax.grid(axis="y", alpha=0.25)
     panels[-1].set(xlabel="Iteration", xticks=trials)
     fig.suptitle(f"Mistral · {folder.name} · {len(solved)} of {len(scores)} trials solved")
     fig.savefig(folder / "solve-times.png", dpi=200)
@@ -104,16 +123,22 @@ def plot_solve_times(folder, scores):
 def render(folder, asset, workers):
     scores = read_rows(folder / "scores.jsonl")
     plot_solve_times(folder, scores)
-    records = read_rows(folder / f'trial-{scores[-1]["trial"]:02}.jsonl')
+    records = read_rows(folder / f"trial-{scores[-1]['trial']:02}.jsonl")
     header, final = records[0], records[-1]
     fps = 60
     seconds = final["elapsed_sim_seconds"]
     n_frames = 30 * fps
     speed = seconds / 30 if seconds else 1.0
-    scene = {"puzzle_dir": str(asset), "vase_path": "polyhaven-antique-ceramic-vase-01.glb",
-             "n_agents": header["agents"], "edges": header["edges"], "seed": header["trial"] - 1,
-             "ownership": {int(k): v for k, v in header["ownership"].items()},
-             "physics": vars(PhysicsConfig(seed=header["trial"] - 1)), "size": (960, 432)}
+    scene = {
+        "puzzle_dir": str(asset),
+        "vase_path": "polyhaven-antique-ceramic-vase-01.glb",
+        "n_agents": header["agents"],
+        "edges": header["edges"],
+        "seed": header["trial"] - 1,
+        "ownership": {int(k): v for k, v in header["ownership"].items()},
+        "physics": vars(PhysicsConfig(seed=header["trial"] - 1)),
+        "size": (960, 432),
+    }
     frames = snapshots(header, records, final, n_frames, speed, sum(row["wall_seconds"] for row in scores))
     encode_snapshots(folder / "final-trial.mp4", scene, fps, workers, frames)
 

@@ -1,0 +1,65 @@
+{
+  "strategy": {
+    "solved": 0,
+    "raw_actions": {
+      "fit": 171,
+      "request_compare": 189
+    },
+    "messages": 1,
+    "median_elapsed_at_stop_s": 2.1,
+    "active_trial_wall_s": 304.665,
+    "turns_with_incoming_requests": 159,
+    "decisions": 360,
+    "fits": 171,
+    "crossings": 0,
+    "completed_request_compare": 143,
+    "completed_fit": 171,
+    "initial_legal_snaps": 24406,
+    "initial_correct_snap_options": 160,
+    "tested_sibling_measurements": 1,
+    "distinct_fit_readings": 28,
+    "requests_presented_to_recipient": 130,
+    "addressable_fit_pairs_across_turns": 1118808,
+    "addressable_snap_pairs_across_turns": 292872,
+    "rejected": 46
+  },
+  "no-memory": {
+    "solved": 0,
+    "raw_actions": {
+      "fit": 149,
+      "request_compare": 211
+    },
+    "messages": 5,
+    "median_elapsed_at_stop_s": 2.05,
+    "active_trial_wall_s": 294.969,
+    "turns_with_incoming_requests": 116,
+    "decisions": 360,
+    "fits": 140,
+    "crossings": 0,
+    "completed_request_compare": 143,
+    "completed_fit": 140,
+    "initial_legal_snaps": 24406,
+    "initial_correct_snap_options": 160,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 28,
+    "requests_presented_to_recipient": 117,
+    "addressable_fit_pairs_across_turns": 1118808,
+    "addressable_snap_pairs_across_turns": 292872,
+    "rejected": 77
+  },
+  "fit_counterfactuals": {
+    "sample": "first eligible distinct measured pair per trial",
+    "probes": 20,
+    "reproduced": 16,
+    "changed": 1,
+    "repeat_probe": {
+      "noisy": {
+        "request_compare": 5
+      },
+      "clean": {
+        "request_compare": 5
+      }
+    }
+  },
+  "paired_batch_wall_s": 748.2040044390014
+}

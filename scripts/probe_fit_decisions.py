@@ -1,4 +1,5 @@
 """Counterfactual next-action checks on unassisted, agent-initiated fit readings."""
+
 import argparse
 from copy import deepcopy
 import json
@@ -32,7 +33,10 @@ def probe_inputs(root):
                         if reading[:2] == pair:
                             reading[2] = round(m["clean"], 4)
                     for event in clean["recent_events"]:
-                        if event.get("action", event.get("kind")) in ("fit", "accept_compare") and event.get("pair") == pair:
+                        if (
+                            event.get("action", event.get("kind")) in ("fit", "accept_compare")
+                            and event.get("pair") == pair
+                        ):
                             event["result"] = round(m["clean"], 4)
                     if observed != clean:
                         yield str(log.relative_to(root)), row, m, clean
@@ -57,16 +61,35 @@ def run(root, host, one_per_trial=False):
             n += 1
             reproducible += same
             changed += same and flipped
-            print(json.dumps({"log": log, "decision_id": row["decision_id"], "measurement": measurement,
-                              "logged_action": action(row["reply"]), "reproduced": same, "flipped": flipped,
-                              "noisy_reply": noisy_reply, "clean_reply": clean_reply}), file=out, flush=True)
-    print(f"{n} distinct next-decision probes, {reproducible} reproduced, {changed} changed on removing noise")
+            print(
+                json.dumps(
+                    {
+                        "log": log,
+                        "decision_id": row["decision_id"],
+                        "measurement": measurement,
+                        "logged_action": action(row["reply"]),
+                        "reproduced": same,
+                        "flipped": flipped,
+                        "noisy_reply": noisy_reply,
+                        "clean_reply": clean_reply,
+                    }
+                ),
+                file=out,
+                flush=True,
+            )
+    print(
+        f"{n} distinct next-decision probes, {reproducible} reproduced, {changed} changed on removing noise"
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     parser.add_argument("--host", default="http://127.0.0.1:11435")
-    parser.add_argument("--one-per-trial", action="store_true", help="probe the first eligible measurement per arm and fracture")
+    parser.add_argument(
+        "--one-per-trial",
+        action="store_true",
+        help="probe the first eligible measurement per arm and fracture",
+    )
     args = parser.parse_args()
     run(args.root, args.host, args.one_per_trial)

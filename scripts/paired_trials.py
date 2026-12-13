@@ -1,4 +1,5 @@
 """Run paired fresh-fracture trials with stateless model calls and explicit strategy memory."""
+
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -21,32 +22,57 @@ from scripts.render_logical_trial import render
 
 
 def reflect(host, agent, previous, score, events, show_budget=False, phase="after", full=False):
-    outcomes = Counter((r["kind"], str(r.get("result", ""))) for r in events
-                       if r["type"] == "completed" and r["agent"] == agent and r["kind"] != "message")
-    feedback = {"previous_strategy": previous, "team_score": score,
-                "outcomes": [[kind, result, n] for (kind, result), n in outcomes.items()]}
+    outcomes = Counter(
+        (r["kind"], str(r.get("result", "")))
+        for r in events
+        if r["type"] == "completed" and r["agent"] == agent and r["kind"] != "message"
+    )
+    feedback = {
+        "previous_strategy": previous,
+        "team_score": score,
+        "outcomes": [[kind, result, n] for (kind, result), n in outcomes.items()],
+    }
     if show_budget:
-        feedback["scoring"] = ("The team earns one point per correct placement. Each new trial resets the fixed "
-                               "turn budget. Waiting consumes a turn and never replenishes that budget.")
-    request = {"model": pilot.MODEL, "stream": False, "options": {"temperature": 0, "num_predict": 100},
-               "messages": [{"role": "system", "content": "Write a short general strategy for the next fresh fracture. "
-                             "Use your feedback. Omit piece IDs, face IDs, and specific placements."},
-                            {"role": "user", "content": json.dumps(feedback)}]}
+        feedback["scoring"] = (
+            "The team earns one point per correct placement. Each new trial resets the fixed "
+            "turn budget. Waiting consumes a turn and never replenishes that budget."
+        )
+    request = {
+        "model": pilot.MODEL,
+        "stream": False,
+        "options": {"temperature": 0, "num_predict": 100},
+        "messages": [
+            {
+                "role": "system",
+                "content": "Write a short general strategy for the next fresh fracture. "
+                "Use your feedback. Omit piece IDs, face IDs, and specific placements.",
+            },
+            {"role": "user", "content": json.dumps(feedback)},
+        ],
+    }
     if full:
         feedback["mechanics"] = RULES
         feedback["your_prior_summary"] = previous
         feedback["phase"] = phase
         feedback["your_observed_outcomes"] = [
-            {k:row[k] for k in ("type", "kind", "result", "reason", "text", "recipients") if k in row}
-            for row in events if row.get("agent") == agent and row["type"] in ("completed","rejected")]
-        system = ("Summarise your intended strategy for this run, including how you intend to communicate."
-                  if phase == "before" else
-                  "Summarise what you actually did, the outcome and what you would do on the next fresh fracture.")
-        request["messages"] = [{"role":"system","content":system+" Use a few sentences. Omit shard and face IDs."},
-                               {"role":"user","content":json.dumps(feedback)}]
+            {k: row[k] for k in ("type", "kind", "result", "reason", "text", "recipients") if k in row}
+            for row in events
+            if row.get("agent") == agent and row["type"] in ("completed", "rejected")
+        ]
+        system = (
+            "Summarise your intended strategy for this run, including how you intend to communicate."
+            if phase == "before"
+            else "Summarise what you actually did, the outcome and what you would do on the next fresh fracture."
+        )
+        request["messages"] = [
+            {"role": "system", "content": system + " Use a few sentences. Omit shard and face IDs."},
+            {"role": "user", "content": json.dumps(feedback)},
+        ]
         request["options"].update(seed=42, num_predict=140)
-    with urlopen(Request(host + "/api/chat", json.dumps(request).encode(),
-                         {"Content-Type": "application/json"}), timeout=60) as response:
+    with urlopen(
+        Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
+        timeout=60,
+    ) as response:
         packet = json.load(response)
     note = re.sub(r"\b\d+\.\d+\b", "[number]", packet["message"]["content"])[:600]
     return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note}
@@ -66,10 +92,16 @@ def record_model(host, root):
     model = next((m for m in installed if m["name"] == pilot.MODEL), None)
     if not model or model["digest"] != pilot.MODEL_ID:
         raise ValueError("installed model differs from the build recorded in trial headers")
-    with urlopen(Request(host + "/api/show", json.dumps({"model":pilot.MODEL}).encode(),
-                         {"Content-Type":"application/json"}), timeout=15) as response:
+    with urlopen(
+        Request(
+            host + "/api/show",
+            json.dumps({"model": pilot.MODEL}).encode(),
+            {"Content-Type": "application/json"},
+        ),
+        timeout=15,
+    ) as response:
         info = json.load(response)["model_info"]
-    metadata = {k:model[k] for k in ("name","digest","size","details")}
+    metadata = {k: model[k] for k in ("name", "digest", "size", "details")}
     metadata["parameter_count"] = info["general.parameter_count"]
     (root / "model.json").write_text(json.dumps(metadata, indent=2))
 
@@ -87,12 +119,15 @@ def prepare_fractures(root, private, seed_base):
             # Separate seed sequences keep regeneration independent across trials.
             for attempt in range(100):
                 seed = seed_base + iteration + 10 * attempt
-                puzzle = build_puzzle(vase, 30, 0., seed)
+                puzzle = build_puzzle(vase, 30, 0.0, seed)
                 graph = nx.Graph()
                 graph.add_nodes_from(s.id for s in puzzle.shards)
                 graph.add_edges_from((a, b) for a, fa, b, fb in puzzle.adjacency)
-                if (len(graph) == 30 and nx.is_connected(graph)
-                        and len(puzzle.true_partner()) == sum(len(s.faces) for s in puzzle.shards)):
+                if (
+                    len(graph) == 30
+                    and nx.is_connected(graph)
+                    and len(puzzle.true_partner()) == sum(len(s.faces) for s in puzzle.shards)
+                ):
                     break
             else:
                 raise ValueError(f"no eligible fracture found for iteration {iteration}")
@@ -101,9 +136,17 @@ def prepare_fractures(root, private, seed_base):
             save_puzzle(puzzle, asset)
             public = root / f"observations-{iteration:02}.json"
             pilot.prepare(asset, asset / "siblings.json", public)
-            print(json.dumps({"iteration": iteration, "seed": seed,
-                              "digest": hashlib.sha256(public.read_bytes()).hexdigest()}),
-                  file=manifest, flush=True)
+            print(
+                json.dumps(
+                    {
+                        "iteration": iteration,
+                        "seed": seed,
+                        "digest": hashlib.sha256(public.read_bytes()).hexdigest(),
+                    }
+                ),
+                file=manifest,
+                flush=True,
+            )
 
 
 def run(root, private, host, decisions, show_budget=False, full=True):
@@ -119,8 +162,8 @@ def run(root, private, host, decisions, show_budget=False, full=True):
         notes = [""] * 3
         with ThreadPoolExecutor(max_workers=3) as pool:
             for i, entry in enumerate(manifest):
-                asset = private / f"fracture-{i+1:02}"
-                public_file = root / f"observations-{i+1:02}.json"
+                asset = private / f"fracture-{i + 1:02}"
+                public_file = root / f"observations-{i + 1:02}.json"
                 if hashlib.sha256(public_file.read_bytes()).hexdigest() != entry["digest"]:
                     raise ValueError("fracture digest mismatch")
                 public = json.loads(public_file.read_text())
@@ -128,24 +171,58 @@ def run(root, private, host, decisions, show_budget=False, full=True):
                     geom = {k: geometry_file[k] for k in geometry_file.files if k.endswith(("_pose", "_V"))}
                 current = notes
                 if full:
-                    pre = list(pool.map(lambda a: reflect(host, a, notes[a], {"turns":decisions}, [],
-                                                         True, "before", True), range(3)))
-                    (out / f"before-{i+1:02}.json").write_text(json.dumps(pre, indent=1))
+                    pre = list(
+                        pool.map(
+                            lambda a: reflect(
+                                host, a, notes[a], {"turns": decisions}, [], True, "before", True
+                            ),
+                            range(3),
+                        )
+                    )
+                    (out / f"before-{i + 1:02}.json").write_text(json.dumps(pre, indent=1))
                     current = [r["strategy"] for r in pre]
-                log = out / f"trial-{i+1:02}.jsonl"
-                with subprocess.Popen([sys.executable, pilot.__file__, "verify", str(asset / "siblings.json")],
-                                      text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as verifier:
+                log = out / f"trial-{i + 1:02}.jsonl"
+                with subprocess.Popen(
+                    [sys.executable, pilot.__file__, "verify", str(asset / "siblings.json")],
+                    text=True,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                ) as verifier:
                     try:
                         with log.open("x") as stream:
-                            score = pilot.trial(public, geom, verifier, host, i, 3, decisions, pool, stream,
-                                                start + 1750, strategies=current,
-                                                manifest={**entry, "condition": condition,"decision_budget": decisions,
-                                                          "show_budget": show_budget or full, "full_actions":full})
+                            score = pilot.trial(
+                                public,
+                                geom,
+                                verifier,
+                                host,
+                                i,
+                                3,
+                                decisions,
+                                pool,
+                                stream,
+                                start + 1750,
+                                strategies=current,
+                                manifest={
+                                    **entry,
+                                    "condition": condition,
+                                    "decision_budget": decisions,
+                                    "show_budget": show_budget or full,
+                                    "full_actions": full,
+                                    "motion_revision": 2,
+                                },
+                            )
                     finally:
                         verifier.stdin.close()
                 events = [json.loads(l) for l in log.read_text().splitlines()]
-                reflections = list(pool.map(lambda a: reflect(host, a, current[a], score, events, show_budget or full, "after", full), range(3)))
-                (out / f"strategy-{i+1:02}.json").write_text(json.dumps(reflections, indent=1))
+                reflections = list(
+                    pool.map(
+                        lambda a: reflect(
+                            host, a, current[a], score, events, show_budget or full, "after", full
+                        ),
+                        range(3),
+                    )
+                )
+                (out / f"strategy-{i + 1:02}.json").write_text(json.dumps(reflections, indent=1))
                 if condition == "strategy":
                     notes = [r["strategy"] for r in reflections]
                 with (out / "scores.jsonl").open("a") as stream:
@@ -164,8 +241,12 @@ if __name__ == "__main__":
     parser.add_argument("--decisions", type=int, default=16)
     parser.add_argument("--prepare", action="store_true", help="generate 10 assets and exit")
     parser.add_argument("--seed-base", type=int, default=60000)
-    parser.add_argument("--show-budget", action="store_true", help="include scoring and remaining turns in observations")
-    parser.add_argument("--limited-interface", action="store_true", help="reproduce the historical independent pilot")
+    parser.add_argument(
+        "--show-budget", action="store_true", help="include scoring and remaining turns in observations"
+    )
+    parser.add_argument(
+        "--limited-interface", action="store_true", help="reproduce the historical independent pilot"
+    )
     args = parser.parse_args()
     if args.prepare:
         prepare_fractures(args.root, args.private, args.seed_base)

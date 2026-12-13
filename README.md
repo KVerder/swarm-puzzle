@@ -11,6 +11,23 @@ LLM agent swarms on static communication networks reassemble a broken 3D vase. T
 
 Asset: [Antique Ceramic Vase 01](https://polyhaven.com/a/antique_ceramic_vase_01) by James Ray Cock, Poly Haven, CC0.
 
+## V2 agent trials
+
+Run the full-action, physics-free pilot with `scripts/paired_trials.py`. The agents choose their own actions and face IDs. The private verifier checks each attempted placement. All comparisons, movement, requests, messages and model decisions are logged. Three agents write a strategy before and after each of ten fractures. A matched control starts every new fracture with empty prior memory. Only the last trial per condition is rendered.
+
+From the repository root, start Ollama with the recorded `mistral:latest` build. Use a new results directory and a private directory outside the checkout. The example assumes Ollama is listening on its default port.
+
+```sh
+export PYTHONPATH=.
+RESULTS=runs/llm/my-v2-pilot
+PRIVATE=$(mktemp -d /var/tmp/swarm-v2-XXXXXX)
+.venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --prepare --seed-base 71000
+timeout --kill-after=3s 1797s .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --host http://127.0.0.1:11434 --decisions 12
+.venv/bin/python scripts/check_paired_trials.py "$RESULTS" "$PRIVATE"
+```
+
+The earlier physical runner implements the original game rules, including removable placements. The event-driven v2 pilot uses exact permanent placement checks. The shared movement limits, matched physical replay, design decisions and remaining parity checks are documented in [the design log](docs/LOGICAL_TRIAL_DESIGN.md). The completed cohort and both final replays are in [the v2 results](results/v2/).
+
 ## Setup
 ```bash
 uv sync

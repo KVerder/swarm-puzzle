@@ -1,4 +1,5 @@
 """Logical Mistral trials. The model receives observations and names its own action and operands."""
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -60,15 +61,24 @@ def prepare(asset, private, public):
             descriptors[f"{shard.id}.{index}"] = {
                 "area_cm2": round(float(face.area) * 1e4, 3),
                 "perimeter_cm": round(float(lengths.sum()) * 100, 3),
-                "radius_quartiles_cm": (np.quantile(radii, [.25, .5, .75]) * 100).round(3).tolist(),
+                "radius_quartiles_cm": (np.quantile(radii, [0.25, 0.5, 0.75]) * 100).round(3).tolist(),
                 "spread_cm": (axes[:2] * 100).round(3).tolist(),
                 "trace_cm": ((face.samples - face.centroid) * 100).round(4).tolist(),
                 "segment_lengths_cm": (lengths * 100).round(4).tolist(),
                 "normal": face.normal.tolist(),
                 "centroid_m": face.centroid.tolist(),
             }
-    public.write_text(json.dumps({"anchors": puzzle.anchors, "shards": len(puzzle.shards),
-                                  "faces": descriptors, "silhouettes": silhouettes}) + "\n")
+    public.write_text(
+        json.dumps(
+            {
+                "anchors": puzzle.anchors,
+                "shards": len(puzzle.shards),
+                "faces": descriptors,
+                "silhouettes": silhouettes,
+            }
+        )
+        + "\n"
+    )
 
 
 def verify(private):
@@ -83,21 +93,36 @@ def verify(private):
 
 
 def ask(host, observation, timeout):
-    schema = {"type": "object", "properties": {
-        "action": {"type": "string", "enum": ["fit", "snap", "wait"]},
-        "source": {"type": "string"}, "target": {"type": "string"},
-        "message": {"type": "string"}}, "required": ["action", "source", "target", "message"]}
-    body = {"model": MODEL, "stream": False, "format": schema,
-            "options": {"num_ctx": 4096, "num_predict": 110, "temperature": 0, "seed": 42},
-            "messages": [{"role": "system", "content": "Rebuild the vase with your neighbours. "
-                          "Each inventory row gives one face ID, estimated area (cm2) and perimeter (cm). "
-                          "Choose your own action. For fit, name a source face you hold and a target on "
-                          "another shard you hold or on the vase. You receive a mildly noisy measurement "
-                          "from 0 to 1. For snap, name a source you hold and an open target on the vase. "
-                          "A confirmed placement stays, a failed placement returns to the bench. "
-                          "For wait use empty source and target. An optional message goes to neighbours. "
-                          "Copy face IDs as strings. Reply using action, source, target and message."},
-                         {"role": "user", "content": json.dumps(observation, separators=(",", ":"))}]}
+    schema = {
+        "type": "object",
+        "properties": {
+            "action": {"type": "string", "enum": ["fit", "snap", "wait"]},
+            "source": {"type": "string"},
+            "target": {"type": "string"},
+            "message": {"type": "string"},
+        },
+        "required": ["action", "source", "target", "message"],
+    }
+    body = {
+        "model": MODEL,
+        "stream": False,
+        "format": schema,
+        "options": {"num_ctx": 4096, "num_predict": 110, "temperature": 0, "seed": 42},
+        "messages": [
+            {
+                "role": "system",
+                "content": "Rebuild the vase with your neighbours. "
+                "Each inventory row gives one face ID, estimated area (cm2) and perimeter (cm). "
+                "Choose your own action. For fit, name a source face you hold and a target on "
+                "another shard you hold or on the vase. You receive a mildly noisy measurement "
+                "from 0 to 1. For snap, name a source you hold and an open target on the vase. "
+                "A confirmed placement stays, a failed placement returns to the bench. "
+                "For wait use empty source and target. An optional message goes to neighbours. "
+                "Copy face IDs as strings. Reply using action, source, target and message.",
+            },
+            {"role": "user", "content": json.dumps(observation, separators=(",", ":"))},
+        ],
+    }
     if "actions" in observation:
         body["messages"][0]["content"] = RULES
         body["format"] = SCHEMA
@@ -118,8 +143,10 @@ def ask(host, observation, timeout):
 
 def difference(left, right):
     fields = ("area_cm2", "perimeter_cm", "radius_quartiles_cm", "spread_cm")
+
     def distance(a, b):
         return abs(a - b) / max(abs(a), abs(b), 0.01)
+
     score = 0.0
     for field in fields:
         a, b = left[field], right[field]
@@ -133,12 +160,26 @@ def fit_reading(descriptors, seed, agent, a, b):
     """Compare only the requested pair. Exact placement truth plays no role here."""
     clean = math.exp(-difference(descriptors[a], descriptors[b]))
     noise_key = repr((seed, agent, sorted((a, b)))).encode()
-    noise = .2 * int.from_bytes(hashlib.sha256(noise_key).digest()[:8], "big") / (2**64-1) - .1
-    reported = round(max(0., min(1., clean + noise)), 4)
+    noise = 0.2 * int.from_bytes(hashlib.sha256(noise_key).digest()[:8], "big") / (2**64 - 1) - 0.1
+    reported = round(max(0.0, min(1.0, clean + noise)), 4)
     return clean, reported
 
 
-def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, deadline, *, strategies=None, manifest=None):
+def trial(
+    public,
+    geometry,
+    verifier,
+    host,
+    seed,
+    count,
+    decisions,
+    pool,
+    log,
+    deadline,
+    *,
+    strategies=None,
+    manifest=None,
+):
     rng = random.Random(seed)
     placed = set(public["anchors"])
     shards = [shard for shard in range(public["shards"]) if shard not in placed]
@@ -149,7 +190,20 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
     shard_of = {face: int(face.split(".")[0]) for face in descriptors}
     neighbours = {i: sorted({(i - 1) % count, (i + 1) % count} - {i}) for i in range(count)}
     full = bool(manifest and manifest.get("full_actions"))
-    table = TableActions(owner, placed, geometry, descriptors, initial, hands, neighbours) if full else None
+    table = (
+        TableActions(
+            owner,
+            placed,
+            geometry,
+            descriptors,
+            initial,
+            hands,
+            neighbours,
+            trace_inspection=manifest.get("motion_revision", 1) >= 2,
+        )
+        if full
+        else None
+    )
     contacts = []
     occupied, reserved, busy = set(), set(), set()
     evidence = [{} for _ in range(count)]
@@ -172,7 +226,9 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
         write("scheduled", **record)
 
     def verify_pair(action, pair, agent):
-        verifier.stdin.write(json.dumps({"action": action, "pair": pair, "agent": agent, "trial": seed}) + "\n")
+        verifier.stdin.write(
+            json.dumps({"action": action, "pair": pair, "agent": agent, "trial": seed}) + "\n"
+        )
         verifier.stdin.flush()
         return json.loads(verifier.stdout.readline())
 
@@ -181,8 +237,9 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
     def inventory_row(agent, face):
         shard, idx = map(int, face.split("."))
         desc = descriptors[face]
-        area, perimeter = perceived_dimensions(seed, agent, shard, idx, desc["area_cm2"],
-                                              desc["perimeter_cm"], size_noise)
+        area, perimeter = perceived_dimensions(
+            seed, agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
+        )
         return [face, area, perimeter]
 
     def close_contacting_faces():
@@ -196,18 +253,36 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
                 normals.append(pose[:3, :3] @ desc["normal"])
         touching = touching_faces(keys, centres, normals, EngineConfig().mate_dist)
         occupied.update(f"{sid}.{idx}" for sid, idx in touching)
-        contacts[:] = sorted([[f"{x}.{i}", f"{y}.{j}"] for (x,i), others in touching.items()
-                              for y,j in others if (x,i)<(y,j)])
+        contacts[:] = sorted(
+            [
+                [f"{x}.{i}", f"{y}.{j}"]
+                for (x, i), others in touching.items()
+                for y, j in others
+                if (x, i) < (y, j)
+            ]
+        )
 
     close_contacting_faces()
     faces = sorted(descriptors, key=lambda face: tuple(map(int, face.split("."))))
     inventories = [{f: inventory_row(agent, f) for f in faces} for agent in range(count)]
 
-    write("header", model=MODEL, model_id=MODEL_ID, trial=seed + 1, agents=count,
-          ownership=owner, anchors=sorted(placed), fit_s=FIT_S, fit_noise=0.10,
-          hands=hands, poses={**initial, **{s: placed_pose(geometry, s) for s in placed}},
-          edges=sorted({tuple(sorted((a, b))) for a, bs in neighbours.items() for b in bs}),
-          timing="minimum-jerk", interface="full-actions-v2" if full else "independent-face-addressing-v1", manifest=manifest)
+    write(
+        "header",
+        model=MODEL,
+        model_id=MODEL_ID,
+        trial=seed + 1,
+        agents=count,
+        ownership=owner,
+        anchors=sorted(placed),
+        fit_s=FIT_S,
+        fit_noise=0.10,
+        hands=hands,
+        poses={**initial, **{s: placed_pose(geometry, s) for s in placed}},
+        edges=sorted({tuple(sorted((a, b))) for a, bs in neighbours.items() for b in bs}),
+        timing="minimum-jerk",
+        interface="full-actions-v2" if full else "independent-face-addressing-v1",
+        manifest=manifest,
+    )
     while len(placed) < public["shards"] or (full and events):
         if time.monotonic() >= deadline - 2:
             reason = "wall_deadline"
@@ -216,24 +291,38 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
         for agent in range(count):
             if agent in busy or turns[agent] >= decisions or len(placed) == public["shards"]:
                 continue
-            held = [f for f in faces if owner.get(shard_of[f]) == agent
-                    and shard_of[f] not in placed and shard_of[f] not in reserved]
+            held = [
+                f
+                for f in faces
+                if owner.get(shard_of[f]) == agent
+                and shard_of[f] not in placed
+                and shard_of[f] not in reserved
+            ]
             exposed = [f for f in faces if shard_of[f] in placed and f not in occupied and f not in reserved]
-            observation = {"agent": agent, "neighbours": neighbours[agent], "simulated_seconds": round(clock, 2),
-                           "held": [inventories[agent][f] for f in held],
-                           "on_vase": [inventories[agent][f] for f in exposed],
-                           "own_fit_readings": [[a, b, val] for (a, b), val in evidence[agent].items()],
-                           "own_failed_snaps": failures[agent], "recent_events": inbox[agent][-8:],
-                           "strategy": strategies[agent] if strategies else ""}
+            observation = {
+                "agent": agent,
+                "neighbours": neighbours[agent],
+                "simulated_seconds": round(clock, 2),
+                "held": [inventories[agent][f] for f in held],
+                "on_vase": [inventories[agent][f] for f in exposed],
+                "own_fit_readings": [[a, b, val] for (a, b), val in evidence[agent].items()],
+                "own_failed_snaps": failures[agent],
+                "recent_events": inbox[agent][-8:],
+                "strategy": strategies[agent] if strategies else "",
+            }
             if manifest and manifest.get("show_budget"):
                 observation["turns_including_this_one"] = decisions - turns[agent]
-                observation["scoring"] = ("Each agent has a fixed number of turns including waits. "
-                                          "The team score is the number of correctly attached loose shards "
-                                          "at the end. Elapsed time earns no points for an incomplete vase.")
+                observation["scoring"] = (
+                    "Each agent has a fixed number of turns including waits. "
+                    "The team score is the number of correctly attached loose shards "
+                    "at the end. Elapsed time earns no points for an incomplete vase."
+                )
             if full:
                 observation.update(table.observed(agent, reserved, occupied, contacts))
-                observation["turns_including_this_one"] = decisions-turns[agent]
-                observation["scoring"] = "One point per correct loose shard. Time earns no points on an incomplete vase."
+                observation["turns_including_this_one"] = decisions - turns[agent]
+                observation["scoring"] = (
+                    "One point per correct loose shard. Time earns no points on an incomplete vase."
+                )
                 observation["recent_events"] = inbox[agent][-20:]
             timeout = min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
@@ -245,43 +334,74 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
             except (OSError, ValueError) as error:
                 write("model_error", agent=agent, time=clock, error=str(error))
                 continue
-            write("decision", decision_id=f"{seed}.{agent}.{turns[agent]}", agent=agent, time=clock, observation=observation, reply=reply)
+            write(
+                "decision",
+                decision_id=f"{seed}.{agent}.{turns[agent]}",
+                agent=agent,
+                time=clock,
+                observation=observation,
+                reply=reply,
+            )
             message = reply.get("message")
             to = reply.get("to", "all") if full else "all"
             recipients = [n for n in neighbours[agent] if to == "all" or str(to) == str(n)]
             sent = isinstance(message, str) and bool(message.strip()) and bool(recipients)
             if sent:
-                schedule(clock + MESSAGE_S, {"kind": "message", "agent": agent, "text": message[:600 if full else 240],
-                                             "recipients": recipients, "start": clock, "end": clock + MESSAGE_S})
+                schedule(
+                    clock + MESSAGE_S,
+                    {
+                        "kind": "message",
+                        "agent": agent,
+                        "text": message[: 600 if full else 240],
+                        "recipients": recipients,
+                        "start": clock,
+                        "end": clock + MESSAGE_S,
+                    },
+                )
             if full:
                 if isinstance(reply.get("note"), str):
                     table.notes[agent] = reply["note"][:600]
                 try:
                     if agent in busy:
                         raise ValueError("agent participating in a simultaneous transfer")
-                    record, outcome = table.plan(agent, reply, held, exposed, reserved, busy,
-                                                 contacts, verify_pair, sent)
+                    record, outcome = table.plan(
+                        agent, reply, held, exposed, reserved, busy, contacts, verify_pair, sent
+                    )
                 except ValueError as err:
                     write("rejected", agent=agent, time=clock, reason=str(err))
-                    inbox[agent].append({"error":str(err),"submitted":{k:v for k,v in reply.items() if k!="_audit"}})
+                    inbox[agent].append(
+                        {"error": str(err), "submitted": {k: v for k, v in reply.items() if k != "_audit"}}
+                    )
                     continue
                 reserved.update(record["locks"])
                 busy.update(record["participants"])
                 duration = record["duration"]
                 snap_results[agent] = outcome
                 work += duration
-                schedule(clock+duration, {**record, "start":clock, "end":clock+duration})
+                schedule(clock + duration, {**record, "start": clock, "end": clock + duration})
                 continue
             action, a, b = (reply.get(k) for k in ("action", "source", "target"))
             if action == "wait":
                 busy.add(agent)
                 duration = 0.1
                 work += duration
-                schedule(clock + duration, {"kind": "wait", "agent": agent, "start": clock,
-                                           "end": clock + duration, "duration": duration})
+                schedule(
+                    clock + duration,
+                    {
+                        "kind": "wait",
+                        "agent": agent,
+                        "start": clock,
+                        "end": clock + duration,
+                        "duration": duration,
+                    },
+                )
                 continue
-            if (action not in ("snap", "fit") or a not in held or
-                    not (b in exposed or (action == "fit" and b in held)) or shard_of[a] == shard_of[b]):
+            if (
+                action not in ("snap", "fit")
+                or a not in held
+                or not (b in exposed or (action == "fit" and b in held))
+                or shard_of[a] == shard_of[b]
+            ):
                 reason_text = "invalid action or face outside your available inventory"
             elif shard_of[a] in reserved or b in reserved or shard_of[b] in reserved:
                 reason_text = "simultaneous reservation"
@@ -304,8 +424,18 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
                 details["motion"] = motion
             busy.add(agent)
             work += duration
-            schedule(clock + duration, {"kind": action, "agent": agent, "pair": [a, b],
-                                        "start": clock, "end": clock + duration, "duration": duration, **details})
+            schedule(
+                clock + duration,
+                {
+                    "kind": action,
+                    "agent": agent,
+                    "pair": [a, b],
+                    "start": clock,
+                    "end": clock + duration,
+                    "duration": duration,
+                    **details,
+                },
+            )
         if not events:
             if pending:
                 continue
@@ -322,13 +452,22 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
                 write("completed", **event)
                 continue
             if full:
+
                 def measure(viewer, a, b):
-                    clean, reported = fit_reading(descriptors,seed,viewer,a,b)
-                    write("measurement",agent=viewer,pair=[a,b],clean=clean,noisy=reported,
-                          crossed_threshold=(clean>=.8)!=(reported>=.8))
+                    clean, reported = fit_reading(descriptors, seed, viewer, a, b)
+                    write(
+                        "measurement",
+                        agent=viewer,
+                        pair=[a, b],
+                        clean=clean,
+                        noisy=reported,
+                        crossed_threshold=(clean >= 0.8) != (reported >= 0.8),
+                    )
                     return reported
-                result = table.complete(event, snap_results.pop(agent), evidence, inbox, failures,
-                                        occupied, measure)
+
+                result = table.complete(
+                    event, snap_results.pop(agent), evidence, inbox, failures, occupied, measure
+                )
                 if event["kind"] == "snap" and result:
                     close_contacting_faces()
                 busy.difference_update(event["participants"])
@@ -342,8 +481,14 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
             a, b = event["pair"]
             if event["kind"] == "fit":
                 clean, result = fit_reading(descriptors, seed, agent, a, b)
-                write("measurement", agent=agent, pair=[a,b], clean=clean, noisy=result,
-                      crossed_threshold=(clean >= .8) != (result >= .8))
+                write(
+                    "measurement",
+                    agent=agent,
+                    pair=[a, b],
+                    clean=clean,
+                    noisy=result,
+                    crossed_threshold=(clean >= 0.8) != (result >= 0.8),
+                )
                 evidence[agent][a, b] = result
             else:
                 result = snap_results.pop(agent)
@@ -360,10 +505,16 @@ def trial(public, geometry, verifier, host, seed, count, decisions, pool, log, d
             write("completed", **event, result=result)
     if len(placed) == public["shards"]:
         reason = "solved"
-    score = {"trial": seed + 1, "correct": len(placed) - len(public["anchors"]),
-             "total": public["shards"] - len(public["anchors"]), "decisions": sum(turns),
-             "work_seconds": round(work, 3), "elapsed_sim_seconds": round(clock, 3),
-             "wall_seconds": round(time.monotonic() - start, 3), "stop": reason}
+    score = {
+        "trial": seed + 1,
+        "correct": len(placed) - len(public["anchors"]),
+        "total": public["shards"] - len(public["anchors"]),
+        "decisions": sum(turns),
+        "work_seconds": round(work, 3),
+        "elapsed_sim_seconds": round(clock, 3),
+        "wall_seconds": round(time.monotonic() - start, 3),
+        "stop": reason,
+    }
     write("final", **score)
     return score
 
@@ -375,9 +526,15 @@ def run(args):
         raise FileExistsError(scores)
     public = json.loads((out / "observations.json").read_text())
     deadline = time.monotonic() + min(args.seconds, 1800)
-    with np.load(args.asset / "puzzle.npz") as raw_geometry, subprocess.Popen(
-                          [sys.executable, __file__, "verify", str(args.private)], text=True,
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as verifier:
+    with (
+        np.load(args.asset / "puzzle.npz") as raw_geometry,
+        subprocess.Popen(
+            [sys.executable, __file__, "verify", str(args.private)],
+            text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as verifier,
+    ):
         geometry = {key: raw_geometry[key] for key in raw_geometry.files if key.endswith(("_V", "_pose"))}
         try:
             with ThreadPoolExecutor(max_workers=args.agents) as pool:
@@ -385,8 +542,18 @@ def run(args):
                     if time.monotonic() >= deadline - 2:
                         break
                     with (out / f"trial-{seed + 1:02}.jsonl").open("x") as log:
-                        score = trial(public, geometry, verifier, args.host, seed, args.agents, args.decisions,
-                                      pool, log, deadline)
+                        score = trial(
+                            public,
+                            geometry,
+                            verifier,
+                            args.host,
+                            seed,
+                            args.agents,
+                            args.decisions,
+                            pool,
+                            log,
+                            deadline,
+                        )
                     with scores.open("a") as stream:
                         print(json.dumps(score), file=stream)
                     print(json.dumps(score), flush=True)
