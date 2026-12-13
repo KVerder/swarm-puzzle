@@ -22,6 +22,14 @@ def audit_trial(path):
             complete = kind == "completed"
             result = row.pop("result", None) if complete else None
             action = row["kind"]
+            if complete and "receipt" in row:
+                from swarm.action_contract import receipt, receipt_validator
+                actual = row.pop("receipt")
+                receipt_validator().validate(actual)
+                if action in ("fit", "snap", "join", "check", "split"):
+                    added = 1 + len(row.get("followers", {})) if action == "snap" and result else 0
+                    if actual != receipt(row, result, added):
+                        raise ValueError(f"{path}: receipt differs from completed physical action")
             key = json.dumps(row, sort_keys=True)
             if not complete:
                 pending[key] += 1
