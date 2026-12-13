@@ -335,8 +335,15 @@ def run(root, private, dest):
             if event["type"] == "decision" and event["reply"]["_audit"]["request"]["messages"][0]["content"] != manual:
                 raise ValueError("decision missing original manual")
         first = next(e["observation"] for e in events if e["type"] == "decision")
-        if any(first[k] for k in ("own_fit_readings","own_failed_snaps","note","recent_events","seams")):
+        if any(first[k] for k in ("own_fit_readings","own_failed_snaps","note","recent_events","bench_groups")):
             raise ValueError("private game state leaked across reset")
+        # Adjacent starting anchors already share a seam before the first decision.
+        anchors = set(header["anchors"])
+        siblings = json.loads((private / f"fracture-{label}/siblings.json").read_text())
+        anchor_seams = {frozenset((f"{a}.{i}", f"{b}.{j}"))
+                        for a, i, b, j in siblings if a in anchors and b in anchors}
+        if {frozenset(pair) for pair in first["seams"]} != anchor_seams:
+            raise ValueError("initial seams differ from this fracture's anchor contacts")
         public_path = root / f"observations-{label}.json"
         fracture = hashlib.sha256(public_path.read_bytes()).hexdigest()
         if fracture != header["manifest"]["digest"] or any(r["fracture"] == fracture for r in ledger):
