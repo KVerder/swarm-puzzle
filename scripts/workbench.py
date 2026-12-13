@@ -1,0 +1,235 @@
+"""Serve the local experiment workbench and its GPU runner on loopback."""
+
+import argparse
+from dataclasses import asdict
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+from pathlib import Path
+import subprocess
+import threading
+import uuid
+
+from swarm.experiment import Experiment
+
+REPO = Path(__file__).resolve().parents[1]
+FILMS = {
+    "strategy": (
+        "Ten agents · strategy memory",
+        "communicated-ring/strategy-trial-10.mp4",
+    ),
+    "no-memory": (
+        "Ten agents · no prior memory",
+        "communicated-ring/no-memory-trial-10.mp4",
+    ),
+    "solo": ("One agent · Mistral", "solo-mistral/final-trial.mp4"),
+    "duo": ("Two agents · Mistral", "two-mistral/final-trial.mp4"),
+    "scripted": ("One agent · scripted control", "solo-mistral/scripted-control.mp4"),
+}
+
+
+class Workbench:
+    def __init__(self, fixtures, private, output):
+        self.fixtures, self.private, self.output = fixtures, private, output
+        self.lock = threading.Lock()
+        self.process = self.folder = None
+
+    def start(self, config):
+        with self.lock:
+            if self.process and self.process.poll() is None:
+                raise ValueError("Finish the current trial before starting another.")
+            name = uuid.uuid4().hex
+            self.output.mkdir(parents=True, exist_ok=True)
+            config_path = self.output / f"{name}.json"
+            config_path.write_text(json.dumps(asdict(config), indent=2))
+            folder = self.output / name
+            with (self.output / f"{name}.log").open("x") as log:
+                self.process = subprocess.Popen(
+                    [
+                        str(REPO / "scripts/run_diagnostic.sh"),
+                        str(self.fixtures),
+                        str(self.private),
+                        str(folder),
+                        str(config_path),
+                    ],
+                    cwd=REPO,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                )
+            self.folder = folder
+        return self.status()
+
+    def status(self):
+        with self.lock:
+            if not self.process:
+                return {"status": "idle"}
+            code = self.process.poll()
+            if code is None:
+                return {
+                    "status": "running",
+                    "message": "Running trial on the local model…",
+                }
+            if code or not (self.folder / "wall-seconds.txt").exists():
+                return {
+                    "status": "failed",
+                    "message": f"Trial stopped. See {self.folder.name}.log in the workbench run directory.",
+                }
+            score = json.loads((self.folder / "scores.jsonl").read_text())
+            return {
+                "status": "complete",
+                "message": f"Placed {score['correct']} of {score['total']} pieces.",
+                "video": f"/runs/{self.folder.name}.mp4",
+            }
+
+    def films(self):
+        entries = [
+            {"name": name, "url": "/media/" + key + ".mp4"}
+            for key, (name, relative) in FILMS.items()
+            if (REPO / "results/v2" / relative).is_file()
+        ]
+        for marker in sorted(
+            self.output.glob("*/wall-seconds.txt"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        ):
+            folder = marker.parent
+            saved = folder / "config.json"
+            if saved.is_file():
+                cfg = json.loads(saved.read_text())["config"]
+                entries.append(
+                    {
+                        "name": f"{cfg['agents']} agents · {cfg['graph']} · {folder.name[:6]}",
+                        "url": f"/runs/{folder.name}.mp4",
+                    }
+                )
+        return entries
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, value, code=200):
+        data = json.dumps(value).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def local_host(self):
+        return self.headers.get("Host") in {
+            f"127.0.0.1:{self.server.server_port}",
+            f"localhost:{self.server.server_port}",
+        }
+
+    def do_POST(self):
+        if not self.local_host() or self.headers.get("Origin") not in (
+            None,
+            "http://" + self.headers.get("Host", ""),
+        ):
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid configuration length")
+            config = Experiment(**json.loads(self.rfile.read(length)))
+            if self.path == "/api/preview":
+                self.send_json(config.preview())
+            elif self.path == "/api/run":
+                self.send_json(self.server.app.start(config), 202)
+            else:
+                self.send_error(404)
+        except (ValueError, TypeError) as err:
+            self.send_json({"error": str(err)}, 400)
+
+    def do_GET(self):
+        if not self.local_host():
+            self.send_error(403)
+            return
+        app = self.server.app
+        if self.path == "/api/status":
+            self.send_json(app.status())
+            return
+        if self.path == "/api/films":
+            self.send_json(app.films())
+            return
+        public = {"/": "index.html", "/ui.js": "ui.js", "/style.css": "style.css"}
+        if self.path in public:
+            path = REPO / "workbench" / public[self.path]
+        elif (
+            self.path.startswith("/media/")
+            and self.path[len("/media/"):-4] in FILMS
+            and self.path.endswith(".mp4")
+        ):
+            path = REPO / "results/v2" / FILMS[self.path[len("/media/"):-4]][1]
+        elif self.path.startswith("/runs/") and self.path.endswith(".mp4"):
+            key = self.path[6:-4]
+            if len(key) != 32 or any(c not in "0123456789abcdef" for c in key):
+                self.send_error(404)
+                return
+            path = app.output / key / "final-trial.mp4"
+            if not (path.parent / "wall-seconds.txt").exists():
+                self.send_error(404)
+                return
+        else:
+            self.send_error(404)
+            return
+        if not path.is_file():
+            self.send_error(404)
+            return
+        size = path.stat().st_size
+        start, end = 0, size - 1
+        request_range = self.headers.get("Range")
+        if request_range:
+            try:
+                prefix, span = request_range.split("=", 1)
+                left, right = span.split("-", 1)
+                if prefix != "bytes" or not left and not right:
+                    raise ValueError()
+                start = int(left) if left else max(0, size - int(right))
+                end = min(size - 1, int(right)) if left and right else size - 1
+                if not 0 <= start <= end < size:
+                    raise ValueError()
+            except ValueError:
+                self.send_error(416)
+                return
+        self.send_response(206 if request_range else 200)
+        self.send_header(
+            "Content-Type",
+            mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+        )
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if request_range:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        with path.open("rb") as f:
+            f.seek(start)
+            remaining = end - start + 1
+            try:
+                while remaining:
+                    chunk = f.read(min(1 << 16, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("fixtures", type=Path)
+    p.add_argument("private", type=Path)
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--output", type=Path, default=REPO / "runs/workbench")
+    args = p.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server.app = Workbench(
+        args.fixtures.resolve(), args.private.resolve(), args.output.resolve()
+    )
+    print(f"http://127.0.0.1:{server.server_port}", flush=True)
+    server.serve_forever()

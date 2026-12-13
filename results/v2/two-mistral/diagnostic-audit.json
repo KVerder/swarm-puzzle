@@ -1,0 +1,113 @@
+{
+  "score": {
+    "trial": 10,
+    "correct": 0,
+    "total": 27,
+    "decisions": 286,
+    "work_seconds": 15.046,
+    "elapsed_sim_seconds": 7.546,
+    "wall_seconds": 473.389,
+    "stop": "wall_deadline",
+    "solve_seconds": null,
+    "tokens": {
+      "planning_input": 1876,
+      "planning_output": 1174,
+      "decision_input": 1478820,
+      "decision_output": 20309,
+      "reflection_input": 8198,
+      "reflection_output": 221
+    },
+    "total_tokens": 1510598,
+    "cumulative_tokens": 1510598,
+    "compute_seconds": 528.162,
+    "scored": true
+  },
+  "replay": {
+    "turns_with_incoming_requests": 284,
+    "decisions": 286,
+    "fits": 1,
+    "crossings": 0,
+    "completed_request_compare": 284,
+    "completed_fit": 1,
+    "completed_communicate": 1,
+    "initial_legal_snaps": 2235,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 1,
+    "requests_presented_to_recipient": 11,
+    "addressable_fit_pairs_across_turns": 1774279,
+    "addressable_snap_pairs_across_turns": 318195
+  },
+  "terminal_digest": "e42627e40cc98211f4ed383dc599fde93b6b3b221782074a2d9a0cdd535fc9a2",
+  "network": [
+    [
+      0,
+      1
+    ]
+  ],
+  "held_shards": {
+    "0": 14,
+    "1": 13
+  },
+  "discovery": {
+    "trial": 10,
+    "counts": {
+      "turns_with_compare_request": 284,
+      "observations_checked": 286,
+      "request_deliveries_including_reminders": 284,
+      "observations_with_reports": 284,
+      "messages_sent": 228,
+      "noisy_at_or_above_0.8": 0,
+      "noise_flipped_0.8_classification": 0,
+      "measurements": 1,
+      "empty_openings_checked": 2,
+      "distinct_tested_pairs": 1,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 11
+    },
+    "threshold_cells": {
+      "different_clean_0_reported_0": 1
+    },
+    "decisions_by_agent": {
+      "1": 150,
+      "0": 136
+    },
+    "tagged_relays": []
+  },
+  "motion": {
+    "trial": 10,
+    "state_digest": "e42627e40cc98211f4ed383dc599fde93b6b3b221782074a2d9a0cdd535fc9a2",
+    "counts": {
+      "request_compare": 284,
+      "message": 228,
+      "fit": 1,
+      "verified_comparison_returns": 1,
+      "communicate": 1
+    },
+    "wrong_snaps": [],
+    "wrong_attempts_on_later_placed_shards": 0,
+    "paired_comparison_snap_seconds": [
+      [
+        0.7961259012652594,
+        3.256278858436688
+      ]
+    ],
+    "solve_seconds": null,
+    "lowest_sampled_inspection_vertex_m": 0.004999999999999977
+  },
+  "selected_actions": {
+    "request_compare": 284,
+    "fit": 1,
+    "message": 1
+  },
+  "most_selected_fit_pairs": [
+    [
+      [
+        "0.0",
+        "4.0"
+      ],
+      1
+    ]
+  ],
+  "chosen_fits_with_prior_reading": 0
+}

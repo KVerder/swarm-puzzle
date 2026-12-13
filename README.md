@@ -4,12 +4,25 @@ LLM agent swarms on static communication networks reassemble a broken 3D vase. T
 
 ![exploded 30-shard puzzle](docs/exploded_30.png)
 
-**Status:** built and tested: fracture pipeline, world engine, communication layer (neighbour-only messages, shared token budget), scoring, logs with exact replay, process metrics, a persistent fit cache, a replay viewer, rule-based baselines and an evidence-pooling gossip agent with a first topology sweep (131 tests). First result: pooling lets connected swarms solve at noise levels where silent agents place nothing; what matters is agent degree, not edge count (details in `WORKLOG.md`, 2026-12-10). Next: the LLM agent harness, after the design decisions listed in `TASKS.md`.
+The current Mistral protocol meters tokens and scores completed assembly by elapsed simulated time. Archived studies include rule-based agents with different mechanics and scoring.
+
 - `BUILD_PLAN.md`: design
 - `WORKLOG.md`: everything built, measured and fixed, with numbers
 - `TASKS.md`: open work
 
 Asset: [Antique Ceramic Vase 01](https://polyhaven.com/a/antique_ceramic_vase_01) by James Ray Cock, Poly Haven, CC0.
+
+## Local experiment workbench
+
+The [workbench](http://127.0.0.1:8765/) previews the actual graph, launches a single scored Mistral attempt and plays the 3D replays. Set agent count, graph family, target density, rewiring probability, seed, visual fit noise, fixture and decision time. Fixed graph families determine their own density. The preview reports realized density and connected components. Runs use up to ten inference slots for up to 100 logical agents. The ten-iteration matched study uses the paired runner.
+
+Start the server from a checkout with the project environment, prepared public fixtures, and the corresponding private fracture assets outside the checkout.
+
+```sh
+PYTHONPATH=. .venv/bin/python scripts/workbench.py runs/llm/communicated-ring /path/to/private-fractures --port 8765
+```
+
+[Ten matched fractures and both final videos](results/v2/communicated-ring/README.md) · [Solo Mistral and scripted control](results/v2/solo-mistral/README.md) · [Two-agent diagnostic](results/v2/two-mistral/README.md)
 
 ## Iterated Mistral assembly trials
 
@@ -105,3 +118,5 @@ Agent rules: each agent holds shards and acts only on its own. Comparing two edg
 
 ![30 shards, 10 silent greedy agents, noise 0.3](docs/example_run_noise0.3.png)
 *30 shards, 10 greedy agents with no communication, noise σ = 0.3: 14 correct, 12 wrong (red), anchors green.*
+
+The [solo player manual](agents/solo/README.md) is also the exact system message for the five-game solo study. The diagnostic archives include the raw model responses and separate physics-event evidence.

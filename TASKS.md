@@ -82,4 +82,10 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] Test helper-selected vase targets, origin-linked voluntary relays, message lengths at 65 and 66 Mistral tokens, and private per-agent skill files.
 - [x] Validate event IDs, decision attribution and identical scheduled/completed payloads in the active scheduler, auditor and replay. Publish historical skill files and label the two incomplete scored videos.
 - [ ] Migrate reference tick/physics actions to the common environment transition contract. Test command-to-trajectory equivalence before combining data across backends.
-- [ ] Validate context capacity for cumulative notebooks, request acceptance and placement behaviour in a new Mistral cohort. Calibrate ambiguity on held-out fractures. Decide on passive neighbour inventory visibility before testing the topology hypothesis.
+- [ ] Validate context capacity for cumulative notebooks, request acceptance and placement behaviour in a new Mistral cohort. Calibrate ambiguity on held-out fractures. Measure decision opportunities across graph treatments before testing the topology hypothesis.
+
+- [x] Hide passive neighbour inventories from the observation and structured action schema. Trace remotely learned IDs to delivered communication and verify empty opening reports.
+- [x] Run matched communicated-inventory cohorts, replay all decisions, and distinguish reports, explicit relays, physical comparisons and placements.
+- [x] Compare an observable solo positive control with an isolated Mistral on the same fracture, down to raw model responses.
+- [ ] Validate a model-facing search interface on held-out solo fractures. Log distinct pair coverage, repeated action streaks, evidence-conditioned placements and agreement between reflections and actual events. Preserve all agent choices.
+- [x] Give the solo agent a readable task manual and log its exact delivery and checksum separately from the changing strategy notebook.

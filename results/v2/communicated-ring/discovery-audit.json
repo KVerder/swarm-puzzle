@@ -1,0 +1,753 @@
+{
+  "strategy": {
+    "totals": {
+      "turns_with_compare_request": 236,
+      "observations_checked": 406,
+      "messages_sent": 273,
+      "request_deliveries_including_reminders": 338,
+      "observations_with_reports": 276,
+      "noisy_at_or_above_0.8": 0,
+      "noise_flipped_0.8_classification": 0,
+      "measurements": 9,
+      "empty_openings_checked": 100,
+      "distinct_tested_pairs": 9,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 161,
+      "tagged_forwards_repeating_parent_face_id": 0,
+      "tagged_verbatim_forwards": 0,
+      "tagged_forward_events": 2,
+      "tagged_forward_deliveries": 2,
+      "forward_deliveries_to_new_recipient": 2
+    },
+    "threshold_cells": {
+      "different_clean_0_reported_0": 9
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "counts": {
+          "turns_with_compare_request": 12,
+          "observations_checked": 28,
+          "messages_sent": 13,
+          "request_deliveries_including_reminders": 19,
+          "observations_with_reports": 15,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 13
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "0": 3,
+          "2": 1,
+          "8": 3,
+          "3": 3,
+          "1": 3,
+          "7": 3,
+          "4": 3,
+          "9": 3,
+          "6": 3,
+          "5": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 2,
+        "counts": {
+          "turns_with_compare_request": 18,
+          "observations_checked": 37,
+          "messages_sent": 23,
+          "request_deliveries_including_reminders": 30,
+          "observations_with_reports": 23,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 16
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "4": 4,
+          "7": 4,
+          "2": 4,
+          "6": 4,
+          "1": 1,
+          "5": 4,
+          "3": 4,
+          "8": 4,
+          "9": 4,
+          "0": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 3,
+        "counts": {
+          "turns_with_compare_request": 13,
+          "observations_checked": 28,
+          "request_deliveries_including_reminders": 24,
+          "messages_sent": 18,
+          "observations_with_reports": 16,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 17
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "3": 3,
+          "2": 3,
+          "0": 3,
+          "9": 3,
+          "7": 3,
+          "1": 1,
+          "4": 3,
+          "8": 3,
+          "6": 3,
+          "5": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 4,
+        "counts": {
+          "turns_with_compare_request": 13,
+          "observations_checked": 30,
+          "request_deliveries_including_reminders": 24,
+          "messages_sent": 18,
+          "observations_with_reports": 15,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 12
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "2": 3,
+          "3": 3,
+          "4": 3,
+          "9": 3,
+          "1": 3,
+          "7": 3,
+          "5": 3,
+          "0": 3,
+          "6": 3,
+          "8": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 5,
+        "counts": {
+          "turns_with_compare_request": 16,
+          "observations_checked": 29,
+          "messages_sent": 15,
+          "request_deliveries_including_reminders": 25,
+          "observations_with_reports": 18,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 2,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 2,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 14
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 2
+        },
+        "decisions_by_agent": {
+          "7": 3,
+          "6": 3,
+          "0": 3,
+          "8": 3,
+          "5": 3,
+          "2": 3,
+          "1": 2,
+          "3": 3,
+          "9": 3,
+          "4": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 6,
+        "counts": {
+          "turns_with_compare_request": 20,
+          "observations_checked": 37,
+          "request_deliveries_including_reminders": 28,
+          "messages_sent": 23,
+          "observations_with_reports": 24,
+          "tagged_forwards_repeating_parent_face_id": 0,
+          "tagged_verbatim_forwards": 0,
+          "tagged_forward_events": 1,
+          "tagged_forward_deliveries": 1,
+          "forward_deliveries_to_new_recipient": 1,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 2,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 2,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 16
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 2
+        },
+        "decisions_by_agent": {
+          "9": 4,
+          "8": 4,
+          "0": 4,
+          "3": 4,
+          "5": 4,
+          "4": 4,
+          "7": 4,
+          "1": 1,
+          "2": 4,
+          "6": 4
+        },
+        "tagged_relays": [
+          {
+            "source_agent": 6,
+            "forwarder": 7,
+            "recipients": [
+              8
+            ],
+            "parent_id": 12,
+            "event_id": 32,
+            "parent_text": "Request for comparison between 1.2 and a face of your choice on your held piece or vase.",
+            "sent_text": "Request for collaboration to explore and compare pieces with neighbor 8 for the next 60 seconds. Let's work together to find the best fits for our pieces.",
+            "repeated_face_ids": []
+          }
+        ]
+      },
+      {
+        "trial": 7,
+        "counts": {
+          "turns_with_compare_request": 12,
+          "observations_checked": 28,
+          "request_deliveries_including_reminders": 26,
+          "messages_sent": 17,
+          "observations_with_reports": 15,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 15
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "7": 3,
+          "0": 3,
+          "4": 3,
+          "8": 1,
+          "9": 3,
+          "3": 3,
+          "2": 3,
+          "1": 3,
+          "5": 3,
+          "6": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 8,
+        "counts": {
+          "turns_with_compare_request": 10,
+          "observations_checked": 29,
+          "messages_sent": 19,
+          "request_deliveries_including_reminders": 23,
+          "observations_with_reports": 15,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 12
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "5": 3,
+          "2": 3,
+          "3": 3,
+          "8": 3,
+          "4": 2,
+          "7": 3,
+          "1": 3,
+          "0": 3,
+          "6": 3,
+          "9": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 9,
+        "counts": {
+          "turns_with_compare_request": 16,
+          "observations_checked": 30,
+          "messages_sent": 17,
+          "request_deliveries_including_reminders": 25,
+          "observations_with_reports": 17,
+          "tagged_forwards_repeating_parent_face_id": 0,
+          "tagged_verbatim_forwards": 0,
+          "tagged_forward_events": 1,
+          "tagged_forward_deliveries": 1,
+          "forward_deliveries_to_new_recipient": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 18
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "1": 3,
+          "5": 3,
+          "9": 3,
+          "2": 3,
+          "0": 3,
+          "7": 3,
+          "3": 3,
+          "6": 3,
+          "8": 3,
+          "4": 3
+        },
+        "tagged_relays": [
+          {
+            "source_agent": 8,
+            "forwarder": 7,
+            "recipients": [
+              6
+            ],
+            "parent_id": 13,
+            "event_id": 45,
+            "parent_text": "Requesting a comparison for shard 15.1. Could you please compare it with one of your open faces?",
+            "sent_text": "Hello Neighbor 6 and Neighbor 8, I would like to propose a collaboration to find the best fit for our pieces. Let's work together for the next 10 seconds. I'm ready to start when you are.",
+            "repeated_face_ids": []
+          }
+        ]
+      },
+      {
+        "trial": 10,
+        "counts": {
+          "turns_with_compare_request": 106,
+          "observations_checked": 130,
+          "request_deliveries_including_reminders": 114,
+          "messages_sent": 110,
+          "observations_with_reports": 118,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 28
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "9": 13,
+          "3": 13,
+          "4": 13,
+          "2": 13,
+          "0": 13,
+          "5": 13,
+          "7": 13,
+          "6": 13,
+          "1": 13,
+          "8": 13
+        },
+        "tagged_relays": []
+      }
+    ]
+  },
+  "no-memory": {
+    "totals": {
+      "turns_with_compare_request": 299,
+      "observations_checked": 465,
+      "request_deliveries_including_reminders": 390,
+      "messages_sent": 324,
+      "observations_with_reports": 344,
+      "noisy_at_or_above_0.8": 0,
+      "noise_flipped_0.8_classification": 0,
+      "measurements": 10,
+      "empty_openings_checked": 100,
+      "distinct_tested_pairs": 10,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 205,
+      "tagged_forwards_repeating_parent_face_id": 0,
+      "tagged_verbatim_forwards": 2,
+      "tagged_forward_events": 3,
+      "tagged_forward_deliveries": 4,
+      "forward_deliveries_to_new_recipient": 3
+    },
+    "threshold_cells": {
+      "different_clean_0_reported_0": 10
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "counts": {
+          "turns_with_compare_request": 17,
+          "observations_checked": 35,
+          "request_deliveries_including_reminders": 25,
+          "messages_sent": 17,
+          "observations_with_reports": 24,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 5,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 5,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 14
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 5
+        },
+        "decisions_by_agent": {
+          "0": 1,
+          "2": 5,
+          "8": 2,
+          "3": 5,
+          "1": 5,
+          "7": 4,
+          "4": 5,
+          "9": 5,
+          "6": 2,
+          "5": 1
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 2,
+        "counts": {
+          "turns_with_compare_request": 24,
+          "observations_checked": 38,
+          "request_deliveries_including_reminders": 34,
+          "messages_sent": 26,
+          "observations_with_reports": 27,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 20
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "4": 4,
+          "7": 4,
+          "2": 2,
+          "6": 4,
+          "1": 4,
+          "5": 4,
+          "3": 4,
+          "8": 4,
+          "9": 4,
+          "0": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 3,
+        "counts": {
+          "turns_with_compare_request": 24,
+          "observations_checked": 40,
+          "request_deliveries_including_reminders": 36,
+          "messages_sent": 25,
+          "observations_with_reports": 28,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 25
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "3": 4,
+          "2": 4,
+          "0": 4,
+          "9": 4,
+          "7": 4,
+          "1": 4,
+          "4": 4,
+          "8": 4,
+          "6": 4,
+          "5": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 4,
+        "counts": {
+          "turns_with_compare_request": 28,
+          "observations_checked": 40,
+          "request_deliveries_including_reminders": 40,
+          "messages_sent": 29,
+          "observations_with_reports": 30,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 23
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "9": 4,
+          "1": 4,
+          "7": 4,
+          "5": 4,
+          "0": 4,
+          "6": 4,
+          "8": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 5,
+        "counts": {
+          "turns_with_compare_request": 20,
+          "observations_checked": 34,
+          "messages_sent": 25,
+          "request_deliveries_including_reminders": 32,
+          "observations_with_reports": 24,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 2,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 2,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 20
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 2
+        },
+        "decisions_by_agent": {
+          "7": 4,
+          "6": 1,
+          "0": 4,
+          "8": 4,
+          "5": 4,
+          "2": 1,
+          "1": 4,
+          "3": 4,
+          "9": 4,
+          "4": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 6,
+        "counts": {
+          "turns_with_compare_request": 27,
+          "observations_checked": 40,
+          "messages_sent": 34,
+          "request_deliveries_including_reminders": 39,
+          "observations_with_reports": 30,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 17
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "9": 4,
+          "8": 4,
+          "0": 4,
+          "3": 4,
+          "5": 4,
+          "4": 4,
+          "7": 4,
+          "1": 4,
+          "2": 4,
+          "6": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 7,
+        "counts": {
+          "turns_with_compare_request": 27,
+          "observations_checked": 38,
+          "messages_sent": 27,
+          "request_deliveries_including_reminders": 37,
+          "observations_with_reports": 28,
+          "noisy_at_or_above_0.8": 0,
+          "noise_flipped_0.8_classification": 0,
+          "measurements": 1,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 1,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 18
+        },
+        "threshold_cells": {
+          "different_clean_0_reported_0": 1
+        },
+        "decisions_by_agent": {
+          "7": 4,
+          "0": 2,
+          "4": 4,
+          "8": 4,
+          "9": 4,
+          "3": 4,
+          "2": 4,
+          "1": 4,
+          "5": 4,
+          "6": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 8,
+        "counts": {
+          "turns_with_compare_request": 25,
+          "observations_checked": 40,
+          "request_deliveries_including_reminders": 38,
+          "messages_sent": 31,
+          "observations_with_reports": 29,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 19
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "5": 4,
+          "2": 4,
+          "3": 4,
+          "8": 4,
+          "4": 4,
+          "7": 4,
+          "1": 4,
+          "0": 4,
+          "6": 4,
+          "9": 4
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 9,
+        "counts": {
+          "turns_with_compare_request": 15,
+          "observations_checked": 30,
+          "request_deliveries_including_reminders": 25,
+          "messages_sent": 16,
+          "observations_with_reports": 17,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 15
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "1": 3,
+          "5": 3,
+          "9": 3,
+          "2": 3,
+          "0": 3,
+          "7": 3,
+          "3": 3,
+          "6": 3,
+          "8": 3,
+          "4": 3
+        },
+        "tagged_relays": []
+      },
+      {
+        "trial": 10,
+        "counts": {
+          "turns_with_compare_request": 92,
+          "observations_checked": 130,
+          "messages_sent": 94,
+          "request_deliveries_including_reminders": 84,
+          "observations_with_reports": 107,
+          "tagged_forwards_repeating_parent_face_id": 0,
+          "tagged_verbatim_forwards": 2,
+          "tagged_forward_events": 3,
+          "tagged_forward_deliveries": 4,
+          "forward_deliveries_to_new_recipient": 3,
+          "empty_openings_checked": 10,
+          "distinct_tested_pairs": 0,
+          "pairs_tested_by_multiple_agents": 0,
+          "unique_requests": 34
+        },
+        "threshold_cells": {},
+        "decisions_by_agent": {
+          "9": 13,
+          "3": 13,
+          "4": 13,
+          "2": 13,
+          "0": 13,
+          "5": 13,
+          "7": 13,
+          "6": 13,
+          "1": 13,
+          "8": 13
+        },
+        "tagged_relays": [
+          {
+            "source_agent": 3,
+            "forwarder": 2,
+            "recipients": [
+              1
+            ],
+            "parent_id": 22,
+            "event_id": 32,
+            "parent_text": "Let's collaborate to find the complementary fractures for Iteration 10. I propose a work period of 60 simulated seconds. Please respond with accept_collaboration(request) if you accept.",
+            "sent_text": "Let's collaborate to find the complementary fractures for Iteration 10. I propose a work period of 60 simulated seconds. Please respond with accept_collaboration(request) if you accept.",
+            "repeated_face_ids": []
+          },
+          {
+            "source_agent": 1,
+            "forwarder": 2,
+            "recipients": [
+              3
+            ],
+            "parent_id": 99,
+            "event_id": 114,
+            "parent_text": "Let's collaborate to find the complementary fractures for Iteration 10. I propose an exclusive work period of 600 simulated seconds. Please respond with accept_collaboration(request) if you accept.",
+            "sent_text": "Let's collaborate to find the complementary fractures for Iteration 10. I propose an exclusive work period of 600 simulated seconds. Please respond with accept_collaboration(request) if you accept.",
+            "repeated_face_ids": []
+          },
+          {
+            "source_agent": 0,
+            "forwarder": 9,
+            "recipients": [
+              0,
+              8
+            ],
+            "parent_id": 92,
+            "event_id": 155,
+            "parent_text": "Requesting a comparison for piece 0.1. Could you please compare it with one of your pieces?",
+            "sent_text": "Could you please compare piece 11.5 with one of your pieces?",
+            "repeated_face_ids": []
+          }
+        ]
+      }
+    ]
+  }
+}

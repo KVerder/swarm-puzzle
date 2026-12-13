@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <title>
+   Vase assembly · Swarm puzzle
+  </title>
+  <link href="/style.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <header>
+   <a class="mark" href="#setup">
+    [_] / Swarm puzzle
+   </a>
+   <nav>
+    <a href="#setup">
+     Configuration
+    </a>
+    <a href="#replays">
+     Replays
+    </a>
+    <button aria-label="Switch colour theme" id="theme" type="button">
+     ◐
+    </button>
+   </nav>
+  </header>
+  <main id="setup">
+   <h1>
+    Vase assembly
+   </h1>
+   <p class="intro">
+    Configure a group of Mistral agents to reassemble a fractured vase.
+   </p>
+   <div class="sheet">
+    <section aria-label="Communication graph preview" class="diagram">
+     <div class="platehead">
+      <h2>
+       Communication network
+      </h2>
+      <span id="family">
+       Ring
+      </span>
+     </div>
+     <canvas aria-label="Network preview" height="470" id="network" role="img" width="800">
+     </canvas>
+     <dl class="platefoot">
+      <div>
+       <dt>
+        Agents
+       </dt>
+       <dd id="v-agents">
+        —
+       </dd>
+      </div>
+      <div>
+       <dt>
+        Links
+       </dt>
+       <dd id="v-edges">
+        —
+       </dd>
+      </div>
+      <div>
+       <dt>
+        Realized density
+       </dt>
+       <dd id="v-density">
+        —
+       </dd>
+      </div>
+      <div>
+       <dt>
+        Components
+       </dt>
+       <dd id="v-components">
+        —
+       </dd>
+      </div>
+     </dl>
+    </section>
+    <form id="controls">
+     <h2>
+      Trial parameters
+     </h2>
+     <div class="row">
+      <label for="agents">
+       Agent count
+      </label>
+      <input id="agents" max="100" min="1" required="" type="number" value="10"/>
+     </div>
+     <div class="row">
+      <label for="graph">
+       Network
+      </label>
+      <select id="graph">
+       <option value="ring">
+        Ring
+       </option>
+       <option value="watts_strogatz">
+        Watts–Strogatz
+       </option>
+       <option value="random_edges">
+        Random · fixed edge count
+       </option>
+       <option value="barabasi_albert">
+        Preferential attachment
+       </option>
+       <option value="star">
+        Star
+       </option>
+       <option value="complete">
+        Complete
+       </option>
+       <option value="empty">
+        Disconnected
+       </option>
+      </select>
+     </div>
+     <div class="range">
+      <label for="density">
+       Target density
+      </label>
+      <output id="densityValue">
+      </output>
+      <input id="density" max="1" min="0" step=".01" type="range" value=".3"/>
+     </div>
+     <div class="range">
+      <label for="randomness">
+       Rewiring probability
+      </label>
+      <output id="randomnessValue">
+      </output>
+      <input id="randomness" max="1" min="0" step=".01" type="range" value=".2"/>
+     </div>
+     <div class="range">
+      <label for="fit_noise">
+       Comparison noise
+      </label>
+      <output id="fit_noiseValue">
+      </output>
+      <input id="fit_noise" max="1" min="0" step=".01" type="range" value=".1"/>
+     </div>
+     <details>
+      <summary>
+       Fixture and timing
+      </summary>
+      <div class="row">
+       <label for="fracture">
+        Fracture fixture
+       </label>
+       <select id="fracture">
+       </select>
+      </div>
+      <div class="row">
+       <label for="seed">
+        Network seed
+       </label>
+       <input id="seed" max="4294967295" min="0" required="" type="number" value="0"/>
+      </div>
+      <div class="row">
+       <label for="decision_seconds">
+        Decision window (s)
+       </label>
+       <input id="decision_seconds" max="480" min="1" required="" type="number" value="100"/>
+      </div>
+      <p>
+       Each fixture has 30 shards, including three anchors. Snap verification is exact. Agents start with a fresh notebook.
+      </p>
+     </details>
+     <div class="buttons">
+      <button id="launch" type="submit">
+       Run trial
+       <span aria-hidden="true">
+        ↗
+       </span>
+      </button>
+      <button id="download" type="button">
+       Export settings
+      </button>
+     </div>
+     <p id="status" role="status">
+     </p>
+     <a hidden="" id="latest">
+      Watch trial replay
+     </a>
+    </form>
+   </div>
+   <section id="replays">
+    <div class="replayhead">
+     <h2>
+      Recorded trials
+     </h2>
+     <p>
+      Final 3D replays
+     </p>
+    </div>
+    <div id="films">
+    </div>
+   </section>
+   <dialog id="viewer">
+    <form method="dialog">
+     <button>
+      Close
+     </button>
+    </form>
+    <h2 id="filmTitle">
+    </h2>
+    <video controls="" id="video" playsinline="">
+    </video>
+   </dialog>
+  </main>
+  <script src="/ui.js">
+  </script>
+ </body>
+</html>

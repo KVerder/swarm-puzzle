@@ -197,7 +197,18 @@ def replay(log, asset, public, notes, previous_header):
                 expected_fields.update(
                     ["actions", "neighbour_faces", "bench_groups", "seams", "requests", "note"]
                 )
-                if "wait" in observation["actions"] or not {
+                if meta.get("inventory_visibility") == "communicated":
+                    expected_fields.remove("neighbour_faces")
+                    expected_fields.add("inventory_reports")
+                if meta.get("single_attempt"):
+                    expected_fields.update(("single_attempt","fit_noise"))
+                if meta.get("solo_manual_revision") == 1:
+                    expected_fields.update(("solo_manual_revision", "your_turn"))
+                if meta.get("solo_diagnostic"):
+                    expected_fields.add("solo_diagnostic")
+                    if set(observation["actions"]) != {"fit","snap","join","split","check"} or observation["neighbours"]:
+                        raise ValueError("unexpected solo action or neighbour")
+                elif "wait" in observation["actions"] or not {
                     "fit",
                     "snap",
                     "request_compare",
@@ -217,7 +228,9 @@ def replay(log, asset, public, notes, previous_header):
                 on_vase = len(observation["on_vase"])
                 snap_counts.append(len(free) * on_vase)
                 fit_counts.append(len(held) * (on_vase + len(held)) - sum(n * n for n in by_shard.values()))
-                if row["reply"].get("_audit", {}).get("response", {}).get("prompt_eval_count", 0) == 8192:
+                wire = row["reply"].get("_audit", {})
+                window = wire.get("request", {}).get("options", {}).get("num_ctx", 8192)
+                if wire.get("response", {}).get("prompt_eval_count", 0) >= window:
                     raise ValueError("context filled to its configured limit; omission cannot be ruled out")
             if set(observation) != expected_fields:
                 raise ValueError("unexpected field in the agent observation")
@@ -245,7 +258,7 @@ def replay(log, asset, public, notes, previous_header):
             attempts["fits"] += 1
             unique.add((row["agent"], *sorted(row["pair"])))
             attempts["crossings"] += row["crossed_threshold"]
-            if abs(row["noisy"] - row["clean"]) > 0.1001:
+            if abs(row["noisy"] - row["clean"]) > header["fit_noise"] + 0.0001:
                 raise ValueError("measurement exceeded its noise bound")
         elif row["type"] == "completed" and row["kind"] == "snap":
             a, b = row["pair"]

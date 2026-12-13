@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 
 from swarm import assembly_protocol, events as action_events
+from swarm.disclosures import inventory_reports, validate_references
 from swarm.fit import boundary_score, outline_handedness
 from swarm.graphs import make_graph, prescribed_graph
 from swarm.engine import EngineConfig, perceived_dimensions, touching_faces
@@ -135,6 +136,8 @@ def ask(host, observation, timeout):
         body["format"] = assembly_protocol.reply_schema(observation)
     if "group_size" in observation:
         body["options"]["num_predict"] = -1
+    if observation.get("solo_diagnostic"):
+        body["options"]["num_ctx"] = 16384
     return request_action(host, body, timeout)
 
 
@@ -168,12 +171,12 @@ def difference(left, right):
     return score
 
 
-def fit_reading(descriptors, seed, agent, a, b, *, clean=None):
+def fit_reading(descriptors, seed, agent, a, b, *, clean=None, noise_bound=0.1):
     """Compare only the requested pair. Exact placement truth plays no role here."""
     if clean is None:  # Reproduce the historical size-only protocol.
         clean = math.exp(-difference(descriptors[a], descriptors[b]))
     noise_key = repr((seed, agent, sorted((a, b)))).encode()
-    noise = 0.2 * int.from_bytes(hashlib.sha256(noise_key).digest()[:8], "big") / (2**64 - 1) - 0.1
+    noise = (2 * noise_bound) * int.from_bytes(hashlib.sha256(noise_key).digest()[:8], "big") / (2**64 - 1) - noise_bound
     reported = round(max(0.0, min(1.0, clean + noise)), 4)
     return clean, reported
 
@@ -200,6 +203,9 @@ def trial(
     manifest=None,
     replay_wall_stop=None,
 ):
+    noise_bound = (manifest or {}).get("fit_noise", 0.1)
+    if not 0 <= noise_bound <= 1:
+        raise ValueError("invalid fit noise")
     rng = random.Random(seed)
     placed = set(public["anchors"])
     shards = [shard for shard in range(public["shards"]) if shard not in placed]
@@ -301,6 +307,7 @@ def trial(
     inventories = [{f: inventory_row(agent, f) for f in faces} for agent in range(count)]
 
     if moving:
+        table.private_benches = manifest.get("inventory_visibility") == "communicated"
         table.inventory = inventories
         table.request_ledger = manifest.get("request_revision", 1) >= 2
     write(
@@ -312,7 +319,7 @@ def trial(
         ownership=owner,
         anchors=sorted(placed),
         fit_s=None if moving else FIT_S,
-        fit_noise=0.10,
+        fit_noise=noise_bound,
         hands=hands,
         poses={**initial, **{s: placed_pose(geometry, s) for s in placed}},
         edges=sorted({tuple(sorted((a, b))) for a, bs in neighbours.items() for b in bs}),
@@ -376,6 +383,8 @@ def trial(
                 )
             if full:
                 observation.update(table.observed(agent, reserved, occupied, contacts))
+                if moving and table.private_benches:
+                    observation["inventory_reports"] = inventory_reports(inbox[agent], neighbours[agent])
                 if decisions is not None:
                     observation["turns_including_this_one"] = decisions - turns[agent]
                 observation["scoring"] = (
@@ -395,6 +404,21 @@ def trial(
                         else "Your next trial starts with no prior strategy."
                     )
 
+            if moving and manifest.get("single_attempt"):
+                observation.update(single_attempt=True, fit_noise=noise_bound,
+                                   scoring=assembly_protocol.SINGLE_GOAL,
+                                   memory_condition="Single attempt with a fresh private notebook.")
+            if moving and manifest.get("solo_diagnostic"):
+                observation.update(solo_diagnostic=True, actions=list(assembly_protocol.SOLO_ACTIONS),
+                                   scoring=assembly_protocol.SOLO_GOAL,
+                                   memory_condition="Single trial with your own current plan and notes.")
+            if moving and manifest.get("solo_manual_revision") == 1:
+                observation.update(
+                    solo_manual_revision=1,
+                    scoring="Five solo games. Only game five is scored by time to complete the vase.",
+                    memory_condition="You can carry your private strategy notebook across games.",
+                    your_turn="Choose your next action now. Use the latest result and current inventory. Return only your command.",
+                )
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -455,6 +479,8 @@ def trial(
                 try:
                     if agent in busy:
                         raise ValueError("agent participating in a simultaneous transfer")
+                    if moving and table.private_benches:
+                        validate_references(reply, observation)
                     record, outcome = table.plan(
                         agent, reply, held, exposed, reserved, busy, contacts, verify_pair, sent
                     )
@@ -554,7 +580,7 @@ def trial(
                         if pair not in clean_scores:
                             clean_scores[pair] = boundary_score(descriptors, geometry, *pair)
                         clean = clean_scores[pair]
-                    clean, reported = fit_reading(descriptors, seed, viewer, a, b, clean=clean)
+                    clean, reported = fit_reading(descriptors, seed, viewer, a, b, clean=clean, noise_bound=noise_bound)
                     write(
                         "measurement",
                         agent=viewer,

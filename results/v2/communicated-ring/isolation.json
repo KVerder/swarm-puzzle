@@ -1,0 +1,7 @@
+{
+  "model_store_visible": true,
+  "project_visible": false,
+  "answer_file_visible": false,
+  "pid_namespace_isolated": true,
+  "mount_namespace_isolated": true
+}

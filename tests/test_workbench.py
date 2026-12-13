@@ -1,0 +1,54 @@
+import pytest
+from swarm.experiment import Experiment
+from scripts.logical_pilot import fit_reading
+from scripts.workbench import Workbench
+from swarm.assembly_protocol import rules_for
+
+
+def test_preview_realizes_requested_parameters_and_endpoints():
+    a = Experiment(agents=20, graph="watts_strogatz", density=.21, randomness=0)
+    b = Experiment(agents=20, graph="watts_strogatz", density=.21, randomness=1)
+    assert len(a.preview()["edges"]) == len(b.preview()["edges"]) == 40
+    assert a.preview()["edges"] != b.preview()["edges"]
+    assert b.preview() == b.preview()
+    assert len(Experiment(agents=5, graph="random_edges", density=.6).preview()["edges"]) == 6
+    assert Experiment(agents=1, graph="ring").preview()["edges"] == []
+    for v in (float("nan"), -1, 1.1):
+        with pytest.raises(ValueError): Experiment(fit_noise=v)
+
+
+def test_noise_setting_changes_comparison_and_prompt_but_never_the_verifier():
+    readings = [fit_reading({}, 1, 0, "1.0","0.1",clean=.5,noise_bound=b)[1] for b in (0,.25)]
+    assert readings[0] == .5 and readings[1] != .5 and abs(readings[1]-.5)<=.25
+    obs=dict(single_attempt=True, fit_noise=.25, group_size=2, inventory_reports={})
+    rules=rules_for(obs)
+    assert 'by up to 0.25' in rules and 'exact' in rules and '10 fresh vases' not in rules
+
+
+def test_web_run_saves_the_config_consumed_by_runner(tmp_path,monkeypatch):
+    import json
+    from dataclasses import asdict
+    invocations=[]
+    class Job:
+        def __init__(self, argv, **kwargs): invocations.append(argv)
+        def poll(self): return None
+    monkeypatch.setattr("scripts.workbench.subprocess.Popen",Job)
+    app=Workbench(tmp_path/"fixtures",tmp_path/"private",tmp_path/"output")
+    config=Experiment(agents=2, graph="complete")
+    assert app.start(config)["status"]=="running"
+    from pathlib import Path
+    assert json.loads(Path(invocations[0][-1]).read_text())==asdict(config)
+    assert invocations[0][-4:] == [str(app.fixtures),str(app.private),str(app.folder),invocations[0][-1]]
+    with pytest.raises(ValueError):app.start(config)
+
+
+def test_five_game_solo_manual_is_the_model_facing_contract():
+    from pathlib import Path
+    from swarm.assembly_protocol import solo_manual
+
+    manual = (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
+    assert rules_for({"solo_diagnostic": True, "solo_manual_revision": 1}) == manual
+    assert solo_manual() == manual
+    assert "fifth is scored" in manual
+    assert "same pair returns the same reading" in manual
+    assert "single attempt is scored" in rules_for({"solo_diagnostic": True})

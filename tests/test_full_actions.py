@@ -231,3 +231,55 @@ def test_helper_can_select_exposed_vase_face_and_return_reading(assembly):
     assert event["mover"] == 0 and event["participants"] == [0, 1]
     assert inbox[0][0] == {"comparison_by": 1, "pair": event["pair"], "reading": reading}
     assert verifier_requests == []
+
+
+def test_private_bench_schema_exposes_only_previously_delivered_references(assembly):
+    from swarm.assembly_protocol import reply_schema, rules_for
+    from swarm.disclosures import inventory_reports
+    table = assembly
+    table.private_benches = table.request_ledger = True
+    obs = table.observed(1, set(), set(), [])
+    def schema(inbox):
+        assert "neighbour_faces" not in obs
+        obs.update(held=[["3.0",1,2]], on_vase=[["0.0",1,2]], neighbours=[0,2],
+                   group_size=3, recent_events=inbox, inventory_reports=inventory_reports(inbox,[0,2]))
+        return {option["properties"]["action"]["const"]: option["properties"]
+                for option in reply_schema(obs)["anyOf"]}
+    opening = schema([])
+    assert "request_receive" not in opening
+    assert set(opening["request_compare"]["target"]["enum"]) == {"0.0","3.0"}
+    assert "private" in rules_for(obs)
+    q, *_ = exercise(table,0,{"action":"request_compare","source":"1.1","neighbour":1})
+    obs["requests"] = table.observed(1,set(),set(),[])["requests"]
+    disclosed = schema([{"from":2,"text":"Can you ask about shard 8 or face 9.3?"},
+                        {"requester":0,"pair":q["pair"]}])
+    assert set(disclosed["request_receive"]["source"]["enum"]) == {"1","8","9"}
+    assert set(disclosed["accept_compare"]["target"]["enum"]) == {"3.0","0.0"}
+    assert obs["inventory_reports"]["2"]["faces"] == ["9.3"]
+    assert "2.0" not in disclosed["request_compare"]["target"]["enum"]
+
+
+def test_remote_requests_cannot_probe_an_undisclosed_id():
+    from swarm.disclosures import validate_references
+    obs = {"held": [], "on_vase": [], "inventory_reports": {"3": {"faces": ["9.2"], "shards": ["9"]}}}
+    for action in ("request_compare", "accept_compare"):
+        with pytest.raises(ValueError, match="communicated"):
+            validate_references({"action": action, "target": "8.0"}, obs)
+        validate_references({"action": action, "target": "9.2"}, obs)
+    with pytest.raises(ValueError, match="mentioned"):
+        validate_references({"action": "request_receive", "source": "8"}, obs)
+
+
+def test_solo_model_packet_has_only_physical_actions(assembly):
+    from swarm.assembly_protocol import SOLO_ACTIONS, SOLO_GOAL, reply_schema, rules_for
+    obs = assembly.observed(0, set(), set(), [])
+    obs.update(solo_diagnostic=True, held=[["1.0", 1, 2], ["2.0", 1, 2]],
+               on_vase=[["0.0", 1, 2]], inventory_reports={}, group_size=1,
+               neighbours=[], recent_events=[], outgoing_requests=[], seams=[["0.1","0.2"]])
+    verbs = set()
+    for variant in reply_schema(obs)["anyOf"]:
+        props = variant["properties"]
+        verbs.add(props["action"]["const"])
+        assert not {"to", "neighbour", "message", "request"} & set(props)
+    assert verbs == set(SOLO_ACTIONS)
+    assert rules_for(obs).startswith(SOLO_GOAL)

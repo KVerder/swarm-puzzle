@@ -1,0 +1,16 @@
+[
+  {
+    "trial": 10,
+    "correct": 27,
+    "total": 27,
+    "decisions": 306,
+    "work_seconds": 288.028,
+    "elapsed_sim_seconds": 288.028,
+    "wall_seconds": 8.093,
+    "stop": "solved",
+    "solve_seconds": 288.028107,
+    "controller": "scripted observable baseline",
+    "wrong_snaps": 0,
+    "fits": 279
+  }
+]

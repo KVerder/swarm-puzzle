@@ -27,6 +27,7 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
     fits = [row for row in actions if row["kind"] == "fit"]
     comparisons = [row for row in actions if row["kind"] in ("fit", "accept_compare")]
     saved = []
+    settled = {}
     last_event = max((row["end"] for row in actions), default=0)
     for now in np.linspace(0, max(final["elapsed_sim_seconds"], last_event), n_frames):
         frame_poses = {shard: pose.copy() for shard, pose in poses.items()}
@@ -37,6 +38,12 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
                 break
             shard = row["shard"] if "shard" in row else int(row["pair"][0].split(".")[0])
             mover = row.get("mover", row["agent"])
+            key = id(row)
+            if key in settled:
+                moved, frame_hands[mover], gained = settled[key]
+                frame_poses.update(moved)
+                correct += gained
+                continue
             offset = now - row["start"]
             current = frame_poses[shard]
             hand = frame_hands[mover]
@@ -55,8 +62,13 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
             frame_hands[mover] = hand
             for member, relative in row.get("followers", {}).items():
                 frame_poses[int(member)] = pose_list(pose_matrix(current) @ relative)
-            if row["kind"] == "snap" and row["end"] <= now and row["result"] is True:
-                correct += 1 + len(row.get("followers", {}))
+            if now >= row["end"]:
+                gained = (1 + len(row.get("followers", {}))) if row["kind"] == "snap" and row["result"] is True else 0
+                correct += gained
+                # Cache only shard motion. A hand-only inspection cannot pin a piece that another actor moves.
+                moved = ({s: frame_poses[s] for s in [shard, *map(int, row.get("followers", {}))]}
+                         if any("rotation" in seg for seg in row["motion"]["segments"]) else {})
+                settled[key] = moved, hand, gained
         delivered = [row for row in messages if row["end"] <= now]
         beads = [
             (row["agent"], recipient, (now - row["end"]) / (0.4 * speed))
@@ -87,7 +99,7 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
         if "compute_seconds" in final:
             clock_line = (
                 f"Puzzle clock {now:.2f} s   |   trial compute {final['compute_seconds']:.1f} s"
-                f"   |   10 trials compute {wall_total:.1f} s"
+                f"   |   {iterations} trial(s) compute {wall_total:.1f} s"
             )
         exact_tokens = "assembly_revision" in (header.get("manifest") or {}) and all("message_tokens" in row for row in delivered)
         token_sum = sum(row["message_tokens"] if exact_tokens else count_tokens(row["text"]) for row in delivered)

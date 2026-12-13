@@ -3,6 +3,8 @@
 import argparse
 from collections import Counter
 import csv
+from datetime import datetime
+import re
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +18,41 @@ from scripts.check_paired_trials import rows
 
 def write(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def audit_context(root):
+    """Attribute server-side input truncations to sequential inference phases."""
+    import bisect
+
+    phases = []
+    for condition in ("strategy", "no-memory"):
+        for number in range(1, 11):
+            group = root / condition
+            for phase, prefix in (("planning", "before"), ("decision", "trial"), ("reflection", "strategy")):
+                if phase == "decision":
+                    packets = [r["reply"]["_audit"]["response"]
+                               for r in rows(group / f"trial-{number:02}.jsonl") if r["type"] == "decision"]
+                else:
+                    packets = [r["response"] for r in json.loads((group / f"{prefix}-{number:02}.json").read_text())]
+                if packets:
+                    end = max(datetime.fromisoformat(r["created_at"]).timestamp() for r in packets)
+                    phases.append((end, condition, number, phase))
+    phases.sort()
+    ends = [p[0] for p in phases]
+    clipped = []
+    log = (root / "ollama.log").read_text(errors="replace")
+    for line in log.splitlines():
+        if 'msg="truncating input prompt"' not in line:
+            continue
+        when = datetime.fromisoformat(line.split()[0].removeprefix("time=")).timestamp()
+        i = bisect.bisect_left(ends, when)
+        if i == len(phases):
+            raise ValueError("truncation outside recorded inference phases")
+        _, condition, number, phase = phases[i]
+        values = dict((k, int(v)) for k,v in re.findall(r"\b(prompt|limit|new)=(\d+)", line))
+        clipped.append(dict(condition=condition, iteration=number, phase=phase,
+                           server_time=line.split()[0].removeprefix("time="), **values))
+    return {"input_truncations": clipped, "context_shifts_during_generation": log.count("slot context shift,")}
 
 
 def publish(root, dest):
@@ -115,6 +152,9 @@ def publish(root, dest):
         "isolation.json",
     ):
         shutil.copy2(root / name, dest / name)
+    if (root / "discovery-audit.json").exists():
+        shutil.copy2(root / "discovery-audit.json", dest / "discovery-audit.json")
+        write(dest / "context-audit.json", audit_context(root))
     if (root / "feasibility/baseline-results.json").exists():
         shutil.copy2(root / "feasibility/baseline-results.json", dest / "scripted-control.json")
     with tarfile.open(dest / "trial-logs.tar.gz", "w:gz", compresslevel=6) as archive:

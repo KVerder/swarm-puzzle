@@ -10,7 +10,7 @@ private_assets=$2
 test -s "$results_dir/fractures.jsonl"
 test -d "$private_assets"
 export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OLLAMA_NUM_PARALLEL=10
-export OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_FLASH_ATTENTION=1 OLLAMA_HOST=127.0.0.1:11436
+export OLLAMA_KV_CACHE_TYPE="${OLLAMA_KV_CACHE_TYPE:-q8_0}" OLLAMA_FLASH_ATTENTION=1 OLLAMA_HOST=127.0.0.1:11436
 scripts/isolated_ollama.sh >"$results_dir/ollama.log" 2>&1 &
 service_pid=$!
 trap 'kill "$service_pid" 2>/dev/null || true' EXIT
@@ -27,4 +27,4 @@ done
 test "$ready" -eq 1
 timeout --kill-after=2s 1797s .venv/bin/python scripts/paired_trials.py \
     "$results_dir" "$private_assets" --host "http://$OLLAMA_HOST" --agents 10 \
-    --graph ring --trial-seconds 32 --final-seconds 180 --summary-mode "${SWARM_SUMMARY_MODE:-natural}" --request-revision "${SWARM_REQUEST_REVISION:-2}"
+    --graph ring --trial-seconds "${SWARM_PRACTICE_SECONDS:-32}" --final-seconds "${SWARM_FINAL_SECONDS:-180}" --summary-mode "${SWARM_SUMMARY_MODE:-natural}" --request-revision "${SWARM_REQUEST_REVISION:-2}"

@@ -1,0 +1,344 @@
+:root {
+  --paper: #f7f2e2;
+  --paper2: #ede5cf;
+  --rule: #dcd2b9;
+  --ink: #15203d;
+  --muted: #565a60;
+  --field: #24406b;
+  --orange: #a34408;
+  --point: #cc5500;
+  --grid: #24406b27;
+  --display: "Libre Caslon Display","Baskerville",Georgia,serif;
+  --body: "Libre Caslon Text",Georgia,serif;
+  color-scheme: light;
+}
+:root[data-theme=dark] {
+  --paper: #14182a;
+  --paper2: #1f2438;
+  --rule: #3a4058;
+  --ink: #e6e3da;
+  --muted: #aaaebd;
+  --field: #cee1d5;
+  --orange: #f3a064;
+  --point: #f07c2a;
+  --grid: #cee1d52a;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  background: var(--paper);
+  color: var(--ink);
+}
+body {
+  margin: 0;
+  font: 16px/1.5 var(--body);
+}
+a {
+  color: var(--field);
+  text-underline-offset: .23em;
+}
+header,main {
+  width: min(1390px,94%);
+  margin: auto;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 23px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.mark {
+  font: 23px var(--display);
+  text-decoration: none;
+}
+nav {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--field);
+  outline: 1px solid var(--rule);
+  outline-offset: 3px;
+}
+nav a,nav button {
+  padding: 6px 13px;
+  text-decoration: none;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+nav>*+* {
+  border-left: 1px solid var(--rule);
+}
+h1,h2,p,dl,dd {
+  margin: 0;
+}
+h1,h2 {
+  font-family: var(--display);
+  font-weight: 400;
+}
+h1 {
+  font-size: clamp(48px,5.9vw,88px);
+  line-height: 1;
+  margin: 44px 0 13px;
+  letter-spacing: -.048em;
+}
+.intro,.replayhead p {
+  color: var(--muted);
+}
+.intro {
+  font-size: 19px;
+  margin-bottom: 30px;
+}
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0,1.43fr) minmax(310px,1fr);
+  border: 1px solid var(--field);
+  outline: 1px solid var(--field);
+  outline-offset: 4px;
+}
+.diagram {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-image: radial-gradient(var(--grid) 1px,transparent 1.2px);
+  background-size: 19px 19px;
+  background-position: 9px 9px;
+}
+.platehead,.platefoot {
+  background: var(--paper);
+}
+.platehead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  padding: 15px 22px;
+}
+.platehead h2 {
+  font-size: 23px;
+}
+.platehead span {
+  font-style: italic;
+  color: var(--muted);
+}
+canvas {
+  width: 100%;
+  height: 370px;
+  display: block;
+  margin: auto;
+  flex-grow: 1;
+}
+.platefoot {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  border-top: 1px solid var(--field);
+}
+.platefoot div {
+  padding: 12px 14px;
+}
+.platefoot div+div {
+  border-left: 1px solid var(--rule);
+}
+dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+dd {
+  font: 27px var(--display);
+  font-variant-numeric: tabular-nums;
+}
+#controls {
+  padding: 22px 25px;
+  border-left: 1px solid var(--field);
+}
+#controls h2 {
+  font-size: 31px;
+  line-height: 1.1;
+  margin-bottom: 15px;
+}
+.row,.range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+}
+.range {
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+output {
+  font: 13px ui-monospace,monospace;
+  color: var(--orange);
+}
+input,select,button {
+  border-radius: 0;
+  color: var(--ink);
+  font-family: inherit;
+}
+input[type=number],select {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: 6px 7px;
+  font-size: 15px;
+}
+input[type=number] {
+  width: 6em;
+}
+select {
+  max-width: 60%;
+}
+input[type=range] {
+  width: 100%;
+  height: 14px;
+  accent-color: var(--point);
+  margin: 0;
+  cursor: pointer;
+}
+.range:has(:disabled) {
+  color: var(--muted);
+}
+details {
+  margin: 13px 0;
+  border-block: 1px solid var(--rule);
+  padding: 8px 0;
+}
+summary,button {
+  cursor: pointer;
+}
+details p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.buttons {
+  display: flex;
+  gap: 9px;
+}
+.buttons button,dialog button,#latest {
+  border: 1px solid var(--field);
+  background: var(--paper);
+  padding: 9px 13px;
+  font: inherit;
+}
+.buttons #launch {
+  background: var(--field);
+  color: var(--paper);
+  flex: 1;
+}
+#launch span {
+  margin-left: 12px;
+}
+button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+#status {
+  font-size: 13px;
+  color: var(--orange);
+  margin-top: 8px;
+}
+#latest {
+  display: inline-block;
+  margin-top: 6px;
+}
+#latest[hidden] {
+  display: none;
+}
+#replays {
+  margin: 36px 0 50px;
+}
+.replayhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--field);
+  padding-bottom: 8px;
+}
+.replayhead h2 {
+  font-size: 31px;
+}
+#films {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(200px,1fr));
+  gap: 0 24px;
+}
+.film {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  padding: 14px 0;
+  font: inherit;
+  color: var(--ink);
+}
+.film span {
+  color: var(--orange);
+}
+dialog {
+  width: min(980px,95vw);
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--field);
+}
+dialog::backdrop {
+  background: #14182acc;
+}
+dialog form {
+  float: right;
+}
+dialog h2 {
+  margin: 3px 0 12px;
+}
+video {
+  width: 100%;
+  display: block;
+}
+:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+@media (max-width:760px) {
+  .sheet {
+    grid-template-columns: 1fr;
+  }
+  #controls {
+    border-left: 0;
+    border-top: 1px solid var(--field);
+  }
+  canvas {
+    height: 290px;
+  }
+  header {
+    padding: 15px 0;
+  }
+  .mark {
+    font-size: 19px;
+  }
+  nav a,nav button {
+    font-size: 14px;
+    padding: 5px 8px;
+  }
+  h1 {
+    margin-top: 28px;
+  }
+  .platefoot div {
+    padding: 9px 7px;
+  }
+  .intro {
+    margin-bottom: 22px;
+  }
+  .platehead {
+    padding: 10px 14px;
+  }
+  .replayhead p {
+    font-size: 13px;
+  }
+}

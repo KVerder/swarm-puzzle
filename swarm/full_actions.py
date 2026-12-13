@@ -113,6 +113,13 @@ class TableActions:
     def seams(self):
         return [data["pair"] for _, _, data in self.bonds.edges(data=True)]
 
+    def neighbour_inventory(self, agent, reserved):
+        return {"neighbour_faces": {
+            str(n): sorted(f for f in self.faces if self.owner.get(int(f.split(".")[0])) == n
+                           and int(f.split(".")[0]) not in self.placed | reserved)
+            for n in self.neighbours[agent]
+        }}
+
     def observed(self, agent, reserved, occupied, contacts):
         bench = self.seams()
         groups = [
@@ -122,15 +129,7 @@ class TableActions:
         ]
         return {
             "actions": list(ACTIONS),
-            "neighbour_faces": {
-                str(n): sorted(
-                    f
-                    for f in self.faces
-                    if self.owner.get(int(f.split(".")[0])) == n
-                    and int(f.split(".")[0]) not in self.placed | reserved
-                )
-                for n in self.neighbours[agent]
-            },
+            **self.neighbour_inventory(agent, reserved),
             "bench_groups": sorted(groups),
             "seams": sorted(
                 [

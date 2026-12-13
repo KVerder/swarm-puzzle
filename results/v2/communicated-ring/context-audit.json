@@ -1,0 +1,266 @@
+{
+  "input_truncations": [
+    {
+      "condition": "strategy",
+      "iteration": 6,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:14:19.660+01:00",
+      "limit": 4099,
+      "prompt": 8974,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 7,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:15:37.362+01:00",
+      "limit": 4099,
+      "prompt": 8376,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 7,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:15:37.365+01:00",
+      "limit": 4099,
+      "prompt": 8195,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 7,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:15:37.372+01:00",
+      "limit": 4099,
+      "prompt": 9977,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 8,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:16:54.754+01:00",
+      "limit": 4099,
+      "prompt": 8388,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 8,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:16:54.761+01:00",
+      "limit": 4099,
+      "prompt": 8729,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 8,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:16:54.762+01:00",
+      "limit": 4099,
+      "prompt": 9317,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 8,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:16:54.763+01:00",
+      "limit": 4099,
+      "prompt": 8805,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 8,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:16:54.775+01:00",
+      "limit": 4099,
+      "prompt": 9275,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 8,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:16:54.793+01:00",
+      "limit": 4099,
+      "prompt": 10871,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.495+01:00",
+      "limit": 4099,
+      "prompt": 8811,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.498+01:00",
+      "limit": 4099,
+      "prompt": 9575,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.504+01:00",
+      "limit": 4099,
+      "prompt": 10274,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.505+01:00",
+      "limit": 4099,
+      "prompt": 8378,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.506+01:00",
+      "limit": 4099,
+      "prompt": 8889,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.514+01:00",
+      "limit": 4099,
+      "prompt": 9589,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.516+01:00",
+      "limit": 4099,
+      "prompt": 8224,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.516+01:00",
+      "limit": 4099,
+      "prompt": 10098,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 9,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:18:03.528+01:00",
+      "limit": 4099,
+      "prompt": 11817,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.282+01:00",
+      "limit": 4099,
+      "prompt": 10964,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.285+01:00",
+      "limit": 4099,
+      "prompt": 8839,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.286+01:00",
+      "limit": 4099,
+      "prompt": 9699,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.287+01:00",
+      "limit": 4099,
+      "prompt": 10443,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.288+01:00",
+      "limit": 4099,
+      "prompt": 8334,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.293+01:00",
+      "limit": 4099,
+      "prompt": 9116,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.298+01:00",
+      "limit": 4099,
+      "prompt": 9936,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.308+01:00",
+      "limit": 4099,
+      "prompt": 10620,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.310+01:00",
+      "limit": 4099,
+      "prompt": 12864,
+      "new": 4099
+    },
+    {
+      "condition": "strategy",
+      "iteration": 10,
+      "phase": "planning",
+      "server_time": "2026-12-13T16:19:05.312+01:00",
+      "limit": 4099,
+      "prompt": 11198,
+      "new": 4099
+    }
+  ],
+  "context_shifts_during_generation": 3
+}

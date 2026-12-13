@@ -73,19 +73,29 @@ def reflect(
             request["options"].update(num_ctx=8192, num_predict=-1 if natural_summary else 65)
             if natural_summary:
                 request["messages"][0]["content"] = (
-                    system + " Write your own vase repair skill notes. Include useful numeric thresholds,"
-                    " unsuccessful ideas and lessons for collaboration. Omit fracture-specific IDs."
+                    system + " Write a brief practical notebook entry to yourself. Save the most important actionable lesson."
+                    " Skip restating the rules. Preserve useful thresholds and collaboration lessons. Omit fracture-specific IDs."
                 )
     if moving and natural_summary:
-        feedback["mechanics"] += assembly_protocol.CURRENT_RULES
+        feedback["mechanics"] += assembly_protocol.CURRENT_RULES + assembly_protocol.DISCOVERY_RULES
         if phase == "after":
             feedback["last_private_note"] = next(
                 (e["reply"]["note"] for e in reversed(events) if e["type"] == "decision"
                  and e["agent"] == agent and isinstance(e["reply"].get("note"), str)), "")
+        if score.get("single_attempt"):
+            feedback["mechanics"] = assembly_protocol.rules_for({**score, "inventory_reports": {}})
+            request["messages"][0]["content"] = ("Write your private plan for this single vase attempt."
+                if phase == "before" else "Write your private reflection on this attempt.")
+        if score.get("solo_diagnostic"):
+            feedback["mechanics"] = assembly_protocol.rules_for(score)
+            request["messages"][0]["content"] = (
+                "Write your personal vase-repair plan for this solo attempt." if phase == "before" else
+                "Record what you tried and learned from this solo attempt in your private vase repair notebook.")
+            request["options"]["num_ctx"] = 16384
         request["messages"][1]["content"] = json.dumps(feedback)
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
-        timeout=60,
+        timeout=140,
     ) as response:
         packet = json.load(response)
     note = packet["message"]["content"]
@@ -122,7 +132,7 @@ def record_model(host, root):
     (root / "model.json").write_text(json.dumps(metadata, indent=2))
 
 
-def prepare_fractures(root, private, seed_base):
+def prepare_fractures(root, private, seed_base, count=10):
     import networkx as nx
     from swarm.asset import build_puzzle, load_vase, save_puzzle
 
@@ -131,7 +141,7 @@ def prepare_fractures(root, private, seed_base):
     root.mkdir(parents=True, exist_ok=True)
     vase = load_vase("polyhaven-antique-ceramic-vase-01.glb")
     with (root / "fractures.jsonl").open("x") as manifest:
-        for iteration in range(1, 11):
+        for iteration in range(1, count + 1):
             # Separate seed sequences keep regeneration independent across trials.
             for attempt in range(100):
                 seed = seed_base + iteration + 10 * attempt
@@ -259,6 +269,7 @@ def run(
                                     "full_actions": full,
                                     "motion_revision": 3,
                                     "assembly_revision": 2 if full else 1,
+                                    "inventory_visibility": "communicated" if full else "legacy",
                                     "summary_mode": summary_mode,
                                     "request_revision": request_revision,
                                     **network,

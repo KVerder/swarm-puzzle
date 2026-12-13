@@ -1,0 +1,177 @@
+"""Execute a workbench configuration through the same observation and action interface as the study."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+import numpy as np
+
+from scripts import logical_pilot as pilot, paired_trials
+from scripts.check_paired_trials import rows
+from scripts.render_logical_trial import render
+from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL
+from swarm.experiment import Experiment
+from swarm.skill_notes import record_skill
+
+
+def run(root, private, out, host, config, *, solo_series=False):
+    start = time.monotonic()
+    paired_trials.check_private_directory(private)
+    n = config.fracture
+    label = f"{n:02}"
+    asset = private / f"fracture-{label}"
+    entry = rows(root / "fractures.jsonl")[n - 1]
+    data = (root / f"observations-{label}.json").read_bytes()
+    if entry["iteration"] != n or hashlib.sha256(data).hexdigest() != entry["digest"]:
+        raise ValueError("fracture digest mismatch")
+    out.mkdir(parents=True, exist_ok=solo_series and n > 1)
+    preview = config.preview()
+    (out / "config.json").write_text(json.dumps(preview, indent=2))
+    if not solo_series or n == 1:
+        paired_trials.record_model(host, out)
+    with np.load(asset / "puzzle.npz") as z:
+        geometry = {
+            k: z[k] for k in z.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))
+        }
+    solo = config.agents == 1
+    network = config.network()
+    goal = dict(
+        single_attempt=True,
+        solo_diagnostic=solo,
+        group_size=config.agents,
+        scoring=SOLO_GOAL if solo else SINGLE_GOAL,
+        fit_noise=config.fit_noise,
+    )
+    previous = [""] * config.agents
+    if solo_series:
+        if not solo or config.fit_noise != 0.1 or not 1 <= n <= 5:
+            raise ValueError("The five-game manual applies to a single agent with 10% fit noise")
+        goal.update(solo_manual_revision=1, iteration=n,
+                    scoring="Five solo games. Only game five is scored by time to complete the vase.")
+        if n > 1:
+            previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
+    with ThreadPoolExecutor(min(10, config.agents)) as pool:
+
+        def summaries(phase, previous, feedback, events):
+            def write(a):
+                return paired_trials.reflect(
+                    host,
+                    a,
+                    previous[a],
+                    {**feedback, **goal, "neighbours": sorted(network[a])},
+                    events,
+                    phase,
+                    True,
+                    True,
+                    True,
+                )
+
+            records = list(pool.map(write, range(config.agents)))
+            prefix = "before" if phase == "before" else "strategy"
+            (out / f"{prefix}-{label}.json").write_text(json.dumps(records, indent=1))
+            return records
+
+        plans = summaries("before", previous, {}, [])
+        strategy = [r["strategy"] for r in plans]
+        manifest = {
+            **entry,
+            "condition": "diagnostic",
+            "graph": "prescribed",
+            "graph_edges": preview["edges"],
+            "decision_budget": None,
+            "single_attempt": True,
+            "solo_diagnostic": solo,
+            "inventory_visibility": "communicated",
+            "full_actions": True,
+            "motion_revision": 3,
+            "assembly_revision": 2,
+            "request_revision": 2,
+            "decision_window_s": config.decision_seconds,
+            "fit_noise": config.fit_noise,
+        }
+        if solo_series:
+            from swarm.assembly_protocol import solo_manual
+            manual = solo_manual()
+            manifest.update(solo_manual_revision=1, series_length=5,
+                            manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
+            if n == 1:
+                (out / "agent-README.md").write_text(manual)
+        log = out / f"trial-{label}.jsonl"
+        with (
+            log.open("x") as stream,
+            subprocess.Popen(
+                [
+                    sys.executable,
+                    pilot.__file__,
+                    "verify",
+                    str(asset / "siblings.json"),
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                text=True,
+            ) as verifier,
+        ):
+            try:
+                score = pilot.trial(
+                    json.loads(data),
+                    geometry,
+                    verifier,
+                    host,
+                    n - 1,
+                    config.agents,
+                    None,
+                    pool,
+                    stream,
+                    min(start + 520, time.monotonic() + config.decision_seconds),
+                    strategies=strategy,
+                    manifest=manifest,
+                )
+            finally:
+                verifier.stdin.close()
+        events = rows(log)
+        reflections = summaries("after", strategy, score, events)
+    for a, r in enumerate(reflections):
+        record_skill(out, a, n if solo_series else 1, strategy[a], r["strategy"])
+    usage = {}
+    for phase, packets in (
+        ("planning", plans),
+        ("decision", [r["reply"]["_audit"] for r in events if r["type"] == "decision"]),
+        ("reflection", reflections),
+    ):
+        for key, prop in (("input", "prompt_eval_count"), ("output", "eval_count")):
+            usage[f"{phase}_{key}"] = sum(r["response"][prop] for r in packets)
+    ledger = out / "scores.jsonl"
+    previous_total = rows(ledger)[-1]["cumulative_tokens"] if solo_series and n > 1 else 0
+    score.update(
+        tokens=usage,
+        total_tokens=sum(usage.values()),
+        cumulative_tokens=previous_total + sum(usage.values()),
+        compute_seconds=round(time.monotonic() - start, 3),
+        scored=not solo_series or n == 5,
+    )
+    with ledger.open("a") as stream:
+        stream.write(json.dumps(score) + "\n")
+    if not solo_series or n == 5:
+        render(out, asset, 4)
+    (out / "wall-seconds.txt").write_text(str(time.monotonic() - start))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    for arg in ("root", "private", "out", "config"):
+        parser.add_argument(arg, type=Path)
+    parser.add_argument("--solo-series", action="store_true")
+    parser.add_argument("--host", default="http://127.0.0.1:11438")
+    args = parser.parse_args()
+    run(
+        args.root,
+        args.private,
+        args.out,
+        args.host,
+        Experiment(**json.loads(args.config.read_text())),
+        solo_series=args.solo_series,
+    )

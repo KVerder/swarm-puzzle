@@ -1,0 +1,66 @@
+{
+  "agents": 10,
+  "network": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      9
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      8,
+      9
+    ]
+  ],
+  "graph": "ring",
+  "density": 0.2222222222222222,
+  "iterations": 10,
+  "conditions": [
+    "strategy",
+    "no-memory"
+  ],
+  "condition_order": "fixed",
+  "model": "mistral:latest",
+  "model_digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+  "parallel_slots": 10,
+  "context_tokens_per_slot": 8192,
+  "kv_cache": "q4_0",
+  "gpu_layers": 33,
+  "practice_decision_admission_s": 18,
+  "final_decision_admission_s": 100,
+  "shared_batch_compute_limit_s": 1800,
+  "simulated_time_limit_s": null,
+  "message_cap_tokens": 65,
+  "noise_bound": 0.1,
+  "fixtures": "Same ordered ten distinct archived Voronoi fractures in both groups. Both groups start with empty journals."
+}

@@ -43,6 +43,24 @@ a private note. Use actual IDs from your observation. There is no wait action.""
 OPERATIONS = (*ACTIONS, "request_collaboration", "accept_collaboration", "end_collaboration")
 
 
+SOLO_ACTIONS = ("fit", "snap", "join", "split", "check")
+SINGLE_GOAL = "Your group has one attempt to assemble this vase in the least shared simulated time. Every loose piece must be attached."
+SOLO_GOAL = "Assemble this entire vase alone in the least simulated time. This single attempt is scored."
+SOLO_RULES = (
+    SOLO_GOAL + " All loose pieces are on your bench. You are the only agent."
+    " Choose your own action and exact face IDs. Each held or on_vase row lists a face ID,"
+    " estimated area and perimeter. fit(source,target) visually compares your selected held"
+    " face with an open vase face or another loose piece, then returns the piece."
+    " Look for complementary shapes with opposed outward normals. outline_handedness is a coarse"
+    " cue: opposite signs suggest a complement, zero is uninformative. Fit readings range"
+    " from 0 to 1 with up to 0.10 noise. Repeating the same pair returns the same reading."
+    " snap(source,target) attempts exact placement of your held piece at the selected open vase face."
+    " You may snap directly. A wrong attempt returns the piece; correct placement is permanent."
+    " join tests faces on different loose assemblies, split separates a joined piece,"
+    " and check inspects an attached seam. Comparisons cost less simulated time than snaps."
+    " Simulated time advances on actions. Keep a private note if useful. No token budget."
+)
+
 MESSAGE_LIMIT = 65
 CURRENT_RULES = (
     " Search for the complementary fracture. Imagine turning the pieces so their outward normals"
@@ -69,10 +87,31 @@ def message_tokens(text):
     return len(message_tokenizer().encode(text))
 
 
+DISCOVERY_RULES = (
+    " Other benches are private. inventory_reports records identifiers mentioned by each neighbour;"
+    " a mention may be stale, mistaken or relayed. Ask or tell neighbours about inventory by message,"
+    " name loose pieces as 'shard N' and faces as 'N.F', or show a face with request_compare."
+    " Your held pieces and the open vase are visible immediately."
+)
+
+
+@cache
+def solo_manual():
+    return (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
+
+
 def rules_for(observation):
+    if observation.get("solo_manual_revision") == 1:
+        return solo_manual()
+    if observation.get("solo_diagnostic"):
+        return SOLO_RULES.replace("0.10 noise", f"{observation.get('fit_noise', .1):.3g} noise") if "fit_noise" in observation else SOLO_RULES
     rules = RULES
     if "group_size" in observation:
         rules = RULES.replace("similarity scale", "complementarity scale") + CURRENT_RULES
+    if observation.get("single_attempt"):
+        rules = rules.replace(GOAL, SINGLE_GOAL).replace("by up to 0.10", f"by up to {observation['fit_noise']:.3g}")
+    if "inventory_reports" in observation:
+        rules += DISCOVERY_RULES
     if "outgoing_requests" in observation:
         return rules + (" The requests list is incoming. outgoing_requests lists your own pending proposals."
                         " Re-sending one reminds its recipient using the same ID. When helping with an open"
@@ -107,9 +146,14 @@ def reply_schema(obs):
     }
     held = [row[0] for row in obs["held"]]
     vase = [row[0] for row in obs["on_vase"]]
-    adjacent = [f for faces in obs["neighbour_faces"].values() for f in faces]
+    reports = obs.get("inventory_reports")
+    neighbour_faces = ({n: refs["faces"] for n, refs in reports.items()}
+                       if reports is not None else obs["neighbour_faces"])
+    adjacent = [f for faces in neighbour_faces.values() for f in faces]
     own_shards = sorted({f.split(".")[0] for f in held})
     neighbour_shards = sorted({f.split(".")[0] for f in adjacent})
+    if reports is not None:
+        neighbour_shards = sorted({s for refs in reports.values() for s in refs["shards"]})
     seams = [f for pair in obs["seams"] for f in pair]
     sources = dict(
         request_receive=neighbour_shards,
@@ -126,7 +170,7 @@ def reply_schema(obs):
         accept_compare=comparison_targets,
         request_compare=comparison_targets,
     )
-    common = ["message", "to", "note"]
+    common = ["note"] if obs.get("solo_diagnostic") else ["message", "to", "note"]
     if "group_size" in obs:
         received = [e["message_id"] for e in obs["recent_events"] if "message_id" in e]
         if received:
@@ -159,6 +203,8 @@ def reply_schema(obs):
         )
 
     for verb, names in required.items():
+        if obs.get("solo_diagnostic") and verb not in SOLO_ACTIONS:
+            continue
         if "neighbour" in names and not obs["neighbours"]:
             continue
         if verb == "end_collaboration" and not obs["collaboration"]:
@@ -172,7 +218,7 @@ def reply_schema(obs):
                 if len(request["pair"]) == 2:
                     add(verb, ["request"], request_ids=[request["request"]])
                     continue
-                sender_faces = obs["neighbour_faces"][str(request["requester"])]
+                sender_faces = neighbour_faces[str(request["requester"])]
                 if request["pair"][0] not in sender_faces:
                     continue
                 shown_group = set(request["shown_shards"])
@@ -196,6 +242,7 @@ def reply_schema(obs):
 class AssemblyTable(TableActions):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.private_benches = False
         self.request_ledger = False
         self.agreements = {}
         self.now = 0.0
@@ -208,6 +255,11 @@ class AssemblyTable(TableActions):
         partner = self.partner(agent)
         return [partner["with"]] if partner else self.neighbours[agent]
 
+    def neighbour_inventory(self, agent, reserved):
+        if self.private_benches:
+            return {}
+        return super().neighbour_inventory(agent, reserved)
+
     def observed(self, agent, reserved, occupied, contacts):
         obs = super().observed(agent, reserved, occupied, contacts)
         obs["actions"] = list(OPERATIONS)
@@ -219,7 +271,8 @@ class AssemblyTable(TableActions):
             ]
         for q in obs["requests"]:
             if self.request_ledger and q["kind"] == "request_compare":
-                q["shown_shards"] = self.group(int(q["pair"][0].split(".")[0]))
+                sid = int(q["pair"][0].split(".")[0])
+                q["shown_shards"] = [sid] if self.private_benches else self.group(sid)
 
             q["accept_action"] = {
                 "request_compare": "accept_compare",

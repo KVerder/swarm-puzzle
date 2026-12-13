@@ -173,7 +173,10 @@ def verify_calls(records, plans, reflections, score, previous_total):
         or previous_total + total != score["cumulative_tokens"]
     ):
         raise ValueError("per-phase or cumulative token ledger differs from original Ollama responses")
-    if score["compute_seconds"] > 600 or score["scored"] != (score["trial"] == 10):
+    scored = (records[0].get("manifest") or {}).get("single_attempt", False) or score["trial"] == 10
+    if (records[0].get("manifest") or {}).get("solo_manual_revision") == 1:
+        scored = score["trial"] == 5
+    if score["compute_seconds"] > 600 or score["scored"] != scored:
         raise ValueError("compute limit or scoring designation violated")
 
 
