@@ -8,6 +8,7 @@ from itertools import combinations
 
 from scripts.check_paired_trials import rows
 from swarm.disclosures import FACE, SHARD
+from swarm.solo_turn import model_view
 
 
 def audit(records, siblings):
@@ -30,7 +31,7 @@ def audit(records, siblings):
             obs = r["observation"]
             if phase == "decision":
                 packet = r["reply"]["_audit"]["request"]
-                assert json.loads(packet["messages"][1]["content"]) == obs
+                assert json.loads(packet["messages"][1]["content"]) == model_view(obs)
                 schema = packet["format"]
                 choices[a] += 1
                 if r["reply"].get("action") == "snap":
@@ -58,7 +59,7 @@ def audit(records, siblings):
                 counts["observations_with_reports"] += 1
             for item in schema["anyOf"]:
                 props = item["properties"]
-                action = props["action"]["const"]
+                action = props.get("action", {}).get("const")
                 if "source" in props and action == "request_receive":
                     assert set(props["source"]["enum"]) <= pieces
                 if "target" in props and action in (

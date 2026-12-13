@@ -18,7 +18,7 @@ from swarm.experiment import Experiment
 from swarm.skill_notes import record_game_reference, record_skill
 
 
-def run(root, private, out, host, config, *, solo_series=False, combined=False):
+def run(root, private, out, host, config, *, solo_series=False, combined=False, grounded=None, render_last=True):
     start = time.monotonic()
     paired_trials.check_private_directory(private)
     n = config.fracture
@@ -55,10 +55,20 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False):
             series_manual = first_manifest["solo_manual_revision"]
             if not first_manifest.get("action_contract_revision"):
                 contract = {}
+            previous_revision = first_manifest.get("verified_memory", 0)
+            if grounded is not None and previous_revision != grounded:
+                raise ValueError("cannot change memory revisions mid-series")
+            grounded = previous_revision
+            combined = bool(first_manifest.get("combined_solo_turn"))
+    if grounded is None:
+        grounded = 3 if solo else 4
+    combined = combined or (solo and grounded >= 3)
     if solo and not solo_series:
         contract["solo_guidance_revision"] = 4
+    if grounded:
+        contract["verified_memory"] = int(grounded)
     if combined:
-        if not solo or not solo_series:
+        if not solo or (not solo_series and not grounded):
             raise ValueError("Combined decisions require the solo series")
         public = json.loads(data)
         contract.update(combined_solo_turn=1, loose_count=public["shards"] - len(public["anchors"]),
@@ -74,7 +84,14 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False):
         goal.update(solo_manual_revision=series_manual, iteration=n,
                     scoring="Five solo games. Only game five is scored by time to complete the vase.")
         if n > 1:
-            previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
+            if grounded:
+                from swarm.verified_memory import read_verified_skill
+                scores = rows(out / "scores.jsonl")
+                if len(scores) != n - 1:
+                    raise ValueError("prior iterations incomplete")
+                previous = [read_verified_skill(out, 0, scores)]
+            else:
+                previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
     with ThreadPoolExecutor(min(10, config.agents)) as pool:
 
         def summaries(phase, previous, feedback, events):
@@ -158,6 +175,8 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False):
             finally:
                 verifier.stdin.close()
         events = rows(log)
+        # Preserve the measured endpoint even if a later reflection or render fails.
+        (out / f"gameplay-{label}.json").write_text(json.dumps(score, indent=2))
         reflections = summaries("after", strategy, score, events)
     for a, r in enumerate(reflections):
         iteration = n if solo_series else 1
@@ -184,7 +203,7 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False):
     )
     with ledger.open("a") as stream:
         stream.write(json.dumps(score) + "\n")
-    if not solo_series or n == 5:
+    if render_last and (not solo_series or n == 5):
         render(out, asset, 4)
     (out / "wall-seconds.txt").write_text(str(time.monotonic() - start))
 
@@ -193,6 +212,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for arg in ("root", "private", "out", "config"):
         parser.add_argument(arg, type=Path)
+    parser.add_argument("--grounded", type=int, choices=(0,1,2,3,4), nargs="?", const=3)
+    parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--combined", action="store_true")
     parser.add_argument("--solo-series", action="store_true")
     parser.add_argument("--host", default="http://127.0.0.1:11438")
@@ -203,5 +224,5 @@ if __name__ == "__main__":
         args.out,
         args.host,
         Experiment(**json.loads(args.config.read_text())),
-        solo_series=args.solo_series, combined=args.combined,
+        solo_series=args.solo_series, combined=args.combined, grounded=args.grounded, render_last=not args.no_render,
     )

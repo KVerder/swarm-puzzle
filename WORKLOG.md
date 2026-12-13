@@ -495,3 +495,13 @@ On five frozen Mistral openings, independently relabelling the faces and shuffli
 ## Ten-shard solo series with one model reply per action
 
 Five fresh fractures use three anchors and seven loose shards. Each game admits decisions for eight real minutes. The agent’s operand selects a price from the public physical planner. Constrained decoding emits that price before the model approves and predicts in the same reply. The two conditional placement prices leak no sibling label. Pair coverage, reproducibility and recorded versus paid prices are checked. An earlier attempt placed the entire price table in the prompt and exceeded context. Its records are separate from the five-game series. [Protocol and launch measurements](results/v2/solo-ten-combined/README.md)
+
+## 2026-12-14 · Verifiable strategy memory and optional comparison worksheet
+
+A prediction about a future placement was previously able to survive reflection as a claim about the past. A private notebook now records proposed search settings separately from the agent's completed actions, chosen event citations and team result. The observer checks the actor, operands, admission, completion and exact outcome before rendering a historical statement. Closed journals retain rejections and cancellations. Invalid citations stay in the observer packet. Solo-series carryover verifies the saved Markdown against the agent's raw records before sending it into planning.
+
+The first live interface change produced an honest diary but still allowed repeated failed bench joins. The next change grouped physical choices by evidence while seam checks used a different JSON key. On the same fracture, Mistral selected the seam check 48 times. The current interface uses one first key for both routes. A player can choose any legal action directly or consult a worksheet configured by its own plan. The worksheet sorts perceived dimensions and separates fresh comparisons, stable readings and permanent exact failures. It sees the player's public observation only. The model names the action and both edges on every physical attempt. The worksheet is experimental assistance and is recorded in the manifest.
+
+The first two-player pilot reached a solved state but its post-game reflection failed validation after Ollama shortened one prompt. The raw gameplay ledger permits replay of the solve. New verified reflections request the full model context. A response with unusable strategy settings leaves the prior settings in place and marks this explicitly. Game outcomes are checkpointed before reflection.
+
+The result directory records raw exchanges, audited outcomes, final replays, limitations and open experimental questions. [Receipt-backed Mistral runs](results/v2/receipt-search/README.md)

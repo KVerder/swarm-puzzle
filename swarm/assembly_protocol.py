@@ -161,6 +161,22 @@ def rules_for(observation):
             "failure. Read these prices before choosing execute. A cancellation costs zero. "
             "You may choose any legal pair. Only snap can increase attached_after."
         ) + rules[end:]
+    if observation.get("verified_memory"):
+        from swarm.search_workspace import GUIDE
+        rules += GUIDE
+        if observation["verified_memory"] >= 3:
+            from swarm.search_workspace import ROUTE_GUIDE
+            guide = ROUTE_GUIDE
+            if observation["verified_memory"] >= 4 and not observation.get("combined_solo_turn"):
+                guide = guide.replace("Its price is filled in before your approval.",
+                                      "Your command starts the action. Its receipt records the time spent.")
+                guide += (" Completed failed snaps and joins permanently rule out that pair. "
+                          "An outstanding request has already reached the recipient. Repeating it sends a reminder. "
+                          "Check the status before deciding whether you want to remind them.")
+            rules += guide
+        elif observation["verified_memory"] == 2:
+            from swarm.search_workspace import EVIDENCE_GUIDE
+            rules += EVIDENCE_GUIDE
     if not observation.get("action_contract_revision"):
         return rules
     rules = rules.replace("You can add a private `note` to any command. ", "")

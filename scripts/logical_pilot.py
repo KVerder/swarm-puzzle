@@ -139,6 +139,21 @@ def ask(host, observation, timeout):
         body["options"]["num_predict"] = -1
     if observation.get("solo_diagnostic"):
         body["options"]["num_ctx"] = 16384
+    if observation.get("verified_memory", 0) >= 2:
+        from swarm.search_workspace import choice_schema, decode_choice, routed_schema, decode_routed
+        base = body["format"]
+        if observation.get("combined_solo_turn"):
+            base = solo_turn.priced_schema(observation, base)
+        routed = observation["verified_memory"] >= 3
+        body["format"] = (routed_schema if routed else choice_schema)(observation, base)
+        body["options"]["num_ctx"] = 32768
+        view = solo_turn.model_view(observation)
+        body["messages"][1]["content"] = json.dumps(view, separators=(",", ":"))
+        reply = request_action(host, body, timeout)
+        wire = {k:v for k,v in reply.items() if k != "_audit"}
+        if not action_contract.valid_command(wire, body["format"]):
+            raise ValueError("choice outside public evidence class")
+        return {**(decode_routed if routed else decode_choice)(wire, observation), "_audit": reply["_audit"]}
     if observation.get("combined_solo_turn"):
         body["options"]["num_ctx"] = 32768
         body["format"] = solo_turn.priced_schema(observation, body["format"])
@@ -528,6 +543,10 @@ def trial(
                                    anchor_count=len(public["anchors"]), attached_now=len(placed) - len(public["anchors"]),
                                    decision_window_s=manifest["decision_window_s"],
                                    price_sheet=solo_turn.price_sheet(table, agent, held, exposed, reserved, busy, contacts))
+            if manifest and manifest.get("verified_memory"):
+                from swarm.search_workspace import worksheet
+                observation["verified_memory"] = manifest["verified_memory"]
+                observation["worksheet"] = worksheet(observation)
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)

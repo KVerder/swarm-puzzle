@@ -37,7 +37,11 @@ def examine(events):
         obs, selected = event["observation"], event["reply"]
         packet = selected["_audit"]
         raw = json.loads(packet["response"]["message"]["content"])
-        if obs.get("combined_solo_turn"):
+        version = obs.get("verified_memory", 0)
+        if version >= 2:
+            from swarm.search_workspace import decode_choice, decode_routed
+            raw = (decode_routed if version >= 3 else decode_choice)(raw, obs)
+        elif obs.get("combined_solo_turn"):
             raw = decode_reply(raw)
         if raw != {k: v for k, v in selected.items() if k != "_audit"}:
             raise ValueError("raw model reply and parsed decision differ")
@@ -197,7 +201,7 @@ def verify_costs(events):
                 shown = sheet_prices(decision["observation"]["price_sheet"], command)
                 assert shown == [v["seconds"] for v in e["quote"].values()]
                 raw = json.loads(command["_audit"]["response"]["message"]["content"])
-                operand = raw["source"] if raw["action"] == "split" else raw["target"]
+                operand = raw["pair"] if "pair" in raw else raw["source"] if raw["action"] == "split" else raw["target"]
                 assert list(map(float, operand.split("|")[1:])) == shown
             if "_audit" in e["reply"]:
                 view = json.loads(e["reply"]["_audit"]["request"]["messages"][1]["content"])

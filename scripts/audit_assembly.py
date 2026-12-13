@@ -149,6 +149,14 @@ def verify_calls(records, plans, reflections, score, previous_total):
     usage = Counter()
     if (records[0].get("manifest") or {}).get("pre_action_prediction"):
         usage.update(prediction_input=0, prediction_output=0)
+    if records[0].get("manifest", {}).get("verified_memory"):
+        from swarm.verified_memory import verify_packet
+        for agent in range(records[0]["agents"]):
+            verify_packet(plans[agent], [], agent, {}, "before")
+            feedback = json.loads(reflections[agent]["request"]["messages"][1]["content"])
+            if feedback["your_prior_summary"] != plans[agent]["strategy"]:
+                raise ValueError("reflection received a different plan")
+            verify_packet(reflections[agent], records, agent, score, "after")
     decisions = []
     for r in records:
         if r["type"] == "prediction" and "_audit" in r["reply"]:
@@ -169,6 +177,15 @@ def verify_calls(records, plans, reflections, score, previous_total):
         expected_schema = reply_schema(r["observation"])
         if obs.get("combined_solo_turn"):
             expected_schema = priced_schema(r["observation"], expected_schema)
+        version = obs.get("verified_memory", 0)
+        if version >= 2:
+            from swarm.search_workspace import choice_schema, decode_choice, routed_schema, decode_routed
+            from swarm.action_contract import valid_command
+            expected_schema = (routed_schema if version >= 3 else choice_schema)(r["observation"], expected_schema)
+            wire = json.loads(packet["response"]["message"]["content"])
+            command = (decode_routed if version >= 3 else decode_choice)(wire, r["observation"])
+            if not valid_command(wire, expected_schema) or command != {k:v for k,v in r["reply"].items() if k!="_audit"}:
+                raise ValueError("submitted command differs from what the model actually selected")
         if (
             obs != model_view(r["observation"])
             or req["messages"][0]["content"] != rules_for(obs)

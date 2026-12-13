@@ -18,7 +18,7 @@ import numpy as np
 from swarm.action_history import ActionHistory
 from swarm.full_actions import RULES
 from swarm import assembly_protocol
-from swarm.skill_notes import record_game_reference, record_skill
+from swarm.skill_notes import record_game_reference, record_skill, skill_entry
 from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
 from scripts.audit_logical_trials import audit
@@ -109,15 +109,44 @@ def reflect(
         request["options"]["num_ctx"] = 32768
         feedback["action_history"] = compact_history(feedback["action_history"])
         request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
+    if score.get("verified_memory"):
+        from swarm.verified_memory import memory_schema, own_receipts, verify_terminal
+        request["options"]["num_ctx"] = 32768
+        if phase == "after":
+            verify_terminal(events, score)
+        receipts = own_receipts(events, agent)
+        request["format"] = memory_schema(receipts)
+        request["messages"][0]["content"] = (
+            "Write your prospective search settings. Choose how to order your public comparison worksheet "
+            "and the minimum noisy reading worth an exact placement. 0.8 is strong evidence. "
+            "If reflecting, select any own completed event IDs you want to cite. Each claim is filled from "
+            "its receipt. Team score is separate from your actions. Elapsed time alone never means solved.")
+        if score["verified_memory"] >= 2:
+            request["messages"][0]["content"] += (
+                " A practical starting strategy is nearest public dimensions and vase first: a successful "
+                "vase placement exposes new edges. Decide your own order, location and threshold.")
+        if score["verified_memory"] >= 3:
+            feedback["choice"] = (
+                "Choose the worksheet order, location and threshold for your optional worksheet route. "
+                "Inventory order sorts by meaningless shard IDs. Nearest public dimensions sorts unmeasured "
+                "pairs by area/perimeter discrepancy, then you choose the pair. Vase first avoids an extra "
+                "bench join. On this route your strong readings are available for an exact test before "
+                "further searching. Direct mode can always override this plan.")
+            request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
         timeout=140,
     ) as response:
         packet = json.load(response)
     note = packet["message"]["content"]
+    flags = {}
+    if score.get("verified_memory"):
+        from swarm.verified_memory import notebook_response
+        note, flags = notebook_response(note, receipts, score, phase, previous)
     if not natural_summary:
         note = re.sub(r"\b\d+\.\d+\b", "[number]", note)[:600]
-    return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note}
+    return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note,
+            **flags}
 
 
 def check_private_directory(private):
@@ -245,6 +274,8 @@ def run(
                 goal = {"iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
                 if full:
                     goal.update(action_history_revision=1, action_contract_revision=1, inspection_action="inspect_edges")
+                    if summary_mode == "natural":
+                        goal["verified_memory"] = 4
                 current = notes
                 if full:
                     pre = list(
@@ -281,6 +312,7 @@ def run(
                                 manifest={
                                     **entry,
                                     **({"action_contract_revision": 1, "inspection_action": "inspect_edges"} if full else {}),
+                                    **({"verified_memory": goal["verified_memory"]} if "verified_memory" in goal else {}),
                                     "condition": condition,
                                     "decision_budget": None,
                                     "show_budget": False,
@@ -325,6 +357,11 @@ def run(
                         record_game_reference(out, a, i + 1, feedback)
                     notebook = record_skill(out, a, i + 1, current[a], reflection["strategy"])
                     if condition == "strategy":
+                        if goal.get("verified_memory"):
+                            previous = notes[a] or f"# Vase repair skill · agent {a}\n"
+                            expected = previous + skill_entry(i + 1, current[a], reflection["strategy"])
+                            if notebook != expected:
+                                raise ValueError("saved notebook differs from the verified series")
                         notes[a] = notebook
                 packets = [(r["response"], "planning") for r in (pre if full else [])]
                 packets += [

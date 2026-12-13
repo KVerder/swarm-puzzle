@@ -201,6 +201,11 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("inventory_visibility") == "communicated":
                     expected_fields.remove("neighbour_faces")
                     expected_fields.add("inventory_reports")
+                if meta.get("verified_memory"):
+                    from swarm.search_workspace import worksheet
+                    if observation["worksheet"] != worksheet(observation):
+                        raise ValueError("worksheet differs from the player's public evidence and plan")
+                    expected_fields.update(("verified_memory","worksheet"))
                 if meta.get("combined_solo_turn"):
                     expected_fields.update(("combined_solo_turn", "loose_count", "anchor_count", "attached_now",
                                             "decision_window_s", "price_sheet"))
