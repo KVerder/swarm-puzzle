@@ -146,8 +146,14 @@ def motion_audit(records, public, geometry, siblings):
 
 def verify_calls(records, plans, reflections, score, previous_total):
     usage = Counter()
+    if (records[0].get("manifest") or {}).get("pre_action_prediction"):
+        usage.update(prediction_input=0, prediction_output=0)
     decisions = []
     for r in records:
+        if r["type"] == "prediction" and "_audit" in r["reply"]:
+            packet = r["reply"]["_audit"]["response"]
+            usage["prediction_input"] += packet["prompt_eval_count"]
+            usage["prediction_output"] += packet["eval_count"]
         if r["type"] == "cost_review" and "_audit" in r["reply"]:
             packet = r["reply"]["_audit"]
             if (json.loads(packet["request"]["messages"][1]["content"])["cost_quote"] != r["quote"]
@@ -180,7 +186,7 @@ def verify_calls(records, plans, reflections, score, previous_total):
     ):
         raise ValueError("per-phase or cumulative token ledger differs from original Ollama responses")
     scored = (records[0].get("manifest") or {}).get("single_attempt", False) or score["trial"] == 10
-    if (records[0].get("manifest") or {}).get("solo_manual_revision") in (1, 2):
+    if (records[0].get("manifest") or {}).get("solo_manual_revision") in (1, 2, 3):
         scored = score["trial"] == 5
     if score["compute_seconds"] > 600 or score["scored"] != scored:
         raise ValueError("compute limit or scoring designation violated")

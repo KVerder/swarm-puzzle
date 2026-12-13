@@ -13,7 +13,7 @@ import time
 import numpy as np
 
 from scripts import logical_pilot as pilot
-from scripts.audit_solo_series import verify_costs
+from scripts.audit_solo_series import verify_costs, verify_predictions
 from scripts.paired_trials import record_model
 from scripts.check_paired_trials import replay, rows
 
@@ -41,8 +41,12 @@ def run(args):
     with (source / "trial-05.jsonl").open() as f:
         header = json.loads(next(f))
     manifest = dict(header["manifest"])
-    if args.condition == "intent":
+    if args.condition in ("intent", "prediction"):
         manifest["inspection_intent"] = 1
+    if args.condition == "prediction":
+        from swarm.assembly_protocol import solo_manual
+        manifest.update(pre_action_prediction=True, inspection_action="inspect_edges", solo_manual_revision=3,
+                        manual_sha256=hashlib.sha256(solo_manual().encode()).hexdigest())
     data = (root / "observations-05.json").read_bytes()
     assert hashlib.sha256(data).hexdigest() == manifest["digest"]
     public = json.loads(data)
@@ -78,11 +82,16 @@ def run(args):
     for phase, packets in (("observer", [r["reply"] for r in interviews]),
                            ("game", [e["reply"] for e in events if e["type"] in ("decision", "cost_review")])):
         totals[phase] = {k: sum(p["_audit"]["response"][k] for p in packets) for k in ("prompt_eval_count", "eval_count")}
+    if args.condition == "prediction":
+        packets = [e["reply"]["_audit"] for e in events if e["type"] == "prediction" and "_audit" in e["reply"]]
+        totals["prediction"] = {k: sum(p["response"][k] for p in packets) for k in ("prompt_eval_count", "eval_count")}
     summary = {"condition": args.condition, "requested_turns": args.turns, "score": score,
                "end_condition": "sample complete" if score["decisions"] == args.turns else score["stop"],
                "event_audit": counts, "cost_audit": costs, "interviews": len(interviews), "tokens": totals,
                "replay_digest": digest, "fracture_sha256": manifest["digest"], "model_id": header["model_id"],
                "action_counts": dict(Counter(e["kind"] for e in completed))}
+    if manifest.get("pre_action_prediction"):
+        summary["predictions"] = verify_predictions(events)
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (args.out / "scores.jsonl").write_text(json.dumps(score) + "\n")
     print(json.dumps(summary), flush=True)
@@ -90,7 +99,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("condition", choices=("original", "intent"))
+    parser.add_argument("condition", choices=("original", "intent", "prediction"))
     parser.add_argument("out", type=Path)
     parser.add_argument("--fixture", type=Path, default=Path("runs/llm/solo-five-quoted"))
     parser.add_argument("--asset", type=Path, default=Path("/var/tmp/swarm-solo-five-81000/fracture-05"))

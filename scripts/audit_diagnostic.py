@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tarfile
 
+from scripts.audit_solo_series import verify_predictions
 from scripts.audit_assembly import check_motion, verify_calls
 from scripts.audit_discovery import audit
 from scripts.check_paired_trials import replay, rows
@@ -20,6 +21,8 @@ def run(root, private, group, dest):
     events = rows(log)
     plans = json.loads((group / f"before-{label}.json").read_text())
     reflections = json.loads((group / f"strategy-{label}.json").read_text())
+    if events[0]["manifest"].get("pre_action_prediction"):
+        verify_predictions(events)
     verify_calls(events, plans, reflections, score, 0)
     h, counts, digest = replay(log, asset, public, [r["strategy"] for r in plans], None)
     private_truth = json.loads((asset / "siblings.json").read_text())
@@ -33,7 +36,7 @@ def run(root, private, group, dest):
         if e["type"] == "decision":
             a = e["reply"]
             actions[a.get("action", "unparsed")] += 1
-            if a.get("action") == "fit":
+            if a.get("action") in ("fit", "inspect_edges"):
                 key = (a.get("source"), a.get("target"))
                 pairs[key] += 1
                 feedback_visible += any(

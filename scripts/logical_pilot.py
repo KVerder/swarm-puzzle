@@ -146,7 +146,7 @@ def cost_review_request(observation, command, quote):
     decision = "Execute this exact command for the quoted seconds, or cancel it and choose again. No fit result is available yet."
     if observation.get("inspection_intent"):
         decision = "Execute for the quoted time or cancel at zero simulated cost and choose again."
-        if command["action"] == "fit":
+        if command["action"] in ("fit", "inspect_edges"):
             prior = assembly_protocol.previous_fit(observation, command["source"], command["target"])
             decision += (" You have not measured this pair." if prior is None else
                          f" You previously measured this pair at {prior}. Rechecking returns the same reading.")
@@ -164,6 +164,22 @@ def cost_review_request(observation, command, quote):
             }, separators=(",", ":"))}
         ]
     }
+
+
+def prediction_request(decision, quote, attached):
+    """Fork the chosen command before execution; expose only public state and its quote."""
+    req = decision["request"]
+    question = "Predict the total number of previously loose pieces on the vase immediately after this approved command finishes. Exclude the original anchors. Return one integer in attached_after."
+    return {**req, "options": {**req["options"], "num_predict": 48},
+            "format": {"type": "object", "properties": {"attached_after": {"type": "integer", "minimum": 0}},
+                       "required": ["attached_after"], "additionalProperties": False},
+            "messages": [*req["messages"], {"role": "assistant", "content": decision["response"]["message"]["content"]},
+                         {"role": "user", "content": json.dumps({"attached_before": attached, "cost_quote": quote,
+                                                                  "question": question})}]}
+
+
+def predict_attachments(host, body):
+    return request_action(host, body, 35)
 
 
 def review_quote(host, body):
@@ -456,7 +472,7 @@ def trial(
                 observation["cost_quote_revision"] = manifest["cost_quote_revision"]
             if history is not None:
                 observation["action_history"] = history.view(agent)
-            if moving and manifest.get("solo_manual_revision") in (1, 2):
+            if moving and manifest.get("solo_manual_revision") in (1, 2, 3):
                 observation.update(
                     solo_manual_revision=manifest["solo_manual_revision"],
                     scoring="Five solo games. Only game five is scored by time to complete the vase.",
@@ -470,6 +486,14 @@ def trial(
                     "0 means poor and 1 means good. Only a successful snap attaches a piece to the vase. "
                     "Your reading for the same pair is stable."
                 )
+            if moving and manifest.get("inspection_action") == "inspect_edges":
+                observation["inspection_action"] = "inspect_edges"
+                observation["actions"] = ["inspect_edges" if op == "fit" else op for op in observation["actions"]]
+                if "inspection_intent" in observation:
+                    observation["inspection_intent"] = observation["inspection_intent"].replace(" fit", " inspect_edges")
+                observation["recent_events"] = [
+                    {**e, "kind": "inspect_edges"} if e.get("kind") == "fit" else e
+                    for e in observation["recent_events"]]
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -532,14 +556,17 @@ def trial(
                         raise ValueError("agent participating in a simultaneous transfer")
                     if moving and table.private_benches:
                         validate_references(reply, observation)
+                    physical_reply = reply
+                    if observation.get("inspection_action") and reply.get("action") == "inspect_edges":
+                        physical_reply = {**reply, "action": "fit"}
                     prices = None
                     if getattr(table, "public_cost_quotes", False):
                         command = {k: v for k, v in reply.items() if k != "_audit"}
-                        if observation.get("inspection_intent") and command["action"] == "fit":
+                        if observation.get("inspection_intent") and physical_reply["action"] == "fit":
                             prior = assembly_protocol.previous_fit(observation, command.get("source"), command.get("target"))
                             if command.get("inspection") != ("new" if prior is None else "recheck"):
                                 raise ValueError("Choose a new or previously measured pair according to your inspection intent")
-                        prices = table.quote_solo(agent, command, held, exposed, reserved, busy, contacts)
+                        prices = table.quote_solo(agent, physical_reply, held, exposed, reserved, busy, contacts)
                         body = cost_review_request(observation, command, prices)
                         try:
                             approval = review_quote(host, body)
@@ -550,9 +577,20 @@ def trial(
                               time=clock, quote=prices, approved=approved, reply=approval)
                         if not approved:
                             continue
+                        if manifest.get("pre_action_prediction"):
+                            attached = len(placed) - len(public["anchors"])
+                            request = prediction_request(reply["_audit"], prices, attached)
+                            try:
+                                prediction = predict_attachments(host, request)
+                            except (OSError, ValueError) as error:
+                                prediction = {"error": str(error)}
+                            write("prediction", agent=agent, decision_id=f"{seed}.{agent}.{turns[agent]}",
+                                  time=clock, attached_before=attached, reply=prediction)
                     record, outcome = table.plan(
-                        agent, reply, held, exposed, reserved, busy, contacts, verify_pair, sent
+                        agent, physical_reply, held, exposed, reserved, busy, contacts, verify_pair, sent
                     )
+                    if physical_reply is not reply:
+                        record["agent_action"] = reply["action"]
                     if prices is not None:
                         branch = "fixed" if "fixed" in prices else ("if_correct" if outcome else "if_wrong")
                         if not math.isclose(record["duration"], prices[branch]["seconds"], rel_tol=0, abs_tol=1e-12):
@@ -680,6 +718,8 @@ def trial(
                 write("completed", **event, result=result)
                 if observe_completion is not None:
                     receipt = {k: event[k] for k in ("kind", "decision_id", "pair", "duration") if k in event}
+                    if event.get("agent_action"):
+                        receipt["kind"] = event["agent_action"]
                     observe_completion(observer_choices.pop(agent), {**receipt, "result": result})
                 continue
             busy.remove(agent)

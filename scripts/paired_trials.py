@@ -29,7 +29,7 @@ def reflect(
     host, agent, previous, score, events, phase="after", full=False, moving=False, natural_summary=False
 ):
     outcomes = Counter(
-        (r["kind"], str(r.get("result", "")))
+        (r.get("agent_action", r["kind"]), str(r.get("result", "")))
         for r in events
         if r["type"] == "completed" and r["agent"] == agent and r["kind"] != "message"
     )

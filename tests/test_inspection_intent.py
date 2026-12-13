@@ -23,3 +23,26 @@ def test_quote_shows_prior_even_when_zero_and_operands_reversed():
         return json.loads(request["messages"][1]["content"])["decision"]
     assert "at 0.0" in wording("0.0")
     assert "not measured" in wording("2.0")
+
+
+def test_prediction_before_motion_and_group_snap_count():
+    import pytest
+    from scripts.audit_solo_series import verify_predictions
+
+    records = [
+        {"type": "cost_review", "decision_id":"A", "approved":True},
+        {"type": "prediction", "decision_id":"A", "attached_before":0, "reply":{"attached_after":1}},
+        {"type": "scheduled", "decision_id":"A"},
+        {"type": "completed", "decision_id":"A", "kind":"snap", "result":True, "followers":{"2":[]}},
+        {"type": "final", "correct":2}]
+    assert verify_predictions(records) == [{"decision_id":"A", "command":"snap", "predicted":1, "actual":2}]
+    with pytest.raises(ValueError, match="before observer prediction"):
+        verify_predictions([records[0], records[2], records[1], *records[3:]])
+
+
+def test_versioned_manual_preserves_historical_command_and_explains_new_scale():
+    from swarm.assembly_protocol import solo_manual
+
+    assert "`fit(source, target)`" in solo_manual(2)
+    assert "`inspect_edges(source, target)`" in solo_manual(3)
+    assert "0 = poorest match. 1 = closest match." in solo_manual(3)

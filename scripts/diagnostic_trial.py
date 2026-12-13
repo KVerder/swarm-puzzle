@@ -48,12 +48,12 @@ def run(root, private, out, host, config, *, solo_series=False):
     )
     goal["action_history_revision"] = 1
     if solo:
-        goal["cost_quote_revision"] = 1
+        goal.update(cost_quote_revision=1, inspection_action="inspect_edges")
     previous = [""] * config.agents
     if solo_series:
         if not solo or config.fit_noise != 0.1 or not 1 <= n <= 5:
             raise ValueError("The five-game manual applies to a single agent with 10% fit noise")
-        goal.update(solo_manual_revision=2, iteration=n,
+        goal.update(solo_manual_revision=3, iteration=n,
                     scoring="Five solo games. Only game five is scored by time to complete the vase.")
         if n > 1:
             previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
@@ -98,11 +98,11 @@ def run(root, private, out, host, config, *, solo_series=False):
             "fit_noise": config.fit_noise,
         }
         if solo:
-            manifest["cost_quote_revision"] = 1
+            manifest.update(cost_quote_revision=1, inspection_action="inspect_edges", inspection_intent=1, pre_action_prediction=True)
         if solo_series:
             from swarm.assembly_protocol import solo_manual
             manual = solo_manual()
-            manifest.update(solo_manual_revision=2, series_length=5,
+            manifest.update(solo_manual_revision=3, series_length=5,
                             manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
             if n == 1:
                 (out / "agent-README.md").write_text(manual)
@@ -145,11 +145,13 @@ def run(root, private, out, host, config, *, solo_series=False):
         record_skill(out, a, iteration, strategy[a], r["strategy"])
         record_game_reference(out, a, iteration, json.loads(r["request"]["messages"][1]["content"]))
     usage = {}
-    for phase, packets in (
-        ("planning", plans),
-        ("decision", [r["reply"]["_audit"] for r in events if r["type"] in ("decision", "cost_review") and "_audit" in r["reply"]]),
-        ("reflection", reflections),
-    ):
+    phases = {"planning": plans, "reflection": reflections}
+    phases["decision"] = [r["reply"]["_audit"] for r in events
+                          if r["type"] in ("decision", "cost_review") and "_audit" in r["reply"]]
+    if solo:
+        phases["prediction"] = [r["reply"]["_audit"] for r in events
+                                if r["type"] == "prediction" and "_audit" in r["reply"]]
+    for phase, packets in phases.items():
         for key, prop in (("input", "prompt_eval_count"), ("output", "eval_count")):
             usage[f"{phase}_{key}"] = sum(r["response"][prop] for r in packets)
     ledger = out / "scores.jsonl"

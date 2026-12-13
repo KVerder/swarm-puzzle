@@ -29,7 +29,9 @@ class ActionHistory:
             row = self.by_id[event["decision_id"]]
             # Only the chosen operands, returned feedback and publicly incurred costs.
             fields = ("kind", "pair", "shard", "request", "recipients", "result", "duration")
-            row["events"].append({k: event[k] for k in fields if k in event})
+            outcome = {k: event[k] for k in fields if k in event}
+            outcome["kind"] = event.get("agent_action", event["kind"])
+            row["events"].append(outcome)
         else:
             self.turns[agent][-1][1]["events"].append({"status": kind, "reason": event["reason"]})
 
@@ -52,7 +54,7 @@ class ActionHistory:
                 starts.append([turn, start])
             expected_start = start + max((e.get("duration", 0) for e in row["events"]), default=0)
             for e in row["events"]:
-                if e.get("kind") in ("fit", "accept_compare"):
+                if e.get("kind") in ("fit", "inspect_edges", "accept_compare"):
                     measured.add(tuple(sorted(e["pair"])))
                     fits += 1
                 if e.get("kind") == "snap":

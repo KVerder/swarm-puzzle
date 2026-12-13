@@ -1,0 +1,170 @@
+{
+  "condition": "prediction",
+  "requested_turns": 16,
+  "score": {
+    "trial": 5,
+    "correct": 0,
+    "total": 27,
+    "decisions": 16,
+    "work_seconds": 8.36,
+    "elapsed_sim_seconds": 8.36,
+    "wall_seconds": 101.681,
+    "stop": "sample_complete",
+    "solve_seconds": null
+  },
+  "end_condition": "sample complete",
+  "event_audit": {
+    "turns_with_incoming_requests": 0,
+    "decisions": 16,
+    "fits": 15,
+    "crossings": 0,
+    "snaps": 1,
+    "wrong": 1,
+    "returned": 1,
+    "completed_fit": 15,
+    "completed_snap": 1,
+    "initial_legal_snaps": 2235,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 11,
+    "requests_presented_to_recipient": 0,
+    "addressable_fit_pairs_across_turns": 377104,
+    "addressable_snap_pairs_across_turns": 35760
+  },
+  "cost_audit": {
+    "quotes": 16,
+    "approved": 16,
+    "cancelled": 0,
+    "review_errors": 0,
+    "distinct_paid_inspections": 11,
+    "repeat_paid_inspections": 4,
+    "peak_cost_review_input_tokens": 4017
+  },
+  "interviews": 16,
+  "tokens": {
+    "observer": {
+      "prompt_eval_count": 117964,
+      "eval_count": 1575
+    },
+    "game": {
+      "prompt_eval_count": 165693,
+      "eval_count": 648
+    },
+    "prediction": {
+      "prompt_eval_count": 118120,
+      "eval_count": 160
+    }
+  },
+  "replay_digest": "3f0fe67a46b919017c643f1c12e888a6f28d999f9cfe0290d4ae7de2d6fffa4c",
+  "fracture_sha256": "56ff8f043e9ecd523ac40eafaebd89ea4eb187f7e8409a690d092c48d5604143",
+  "model_id": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+  "action_counts": {
+    "fit": 15,
+    "snap": 1
+  },
+  "predictions": [
+    {
+      "decision_id": "4.0.1",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.2",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.3",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.4",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.5",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.6",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.7",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.8",
+      "command": "snap",
+      "predicted": 1,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.9",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.10",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.11",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.12",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.13",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.14",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.15",
+      "command": "inspect_edges",
+      "predicted": 1,
+      "actual": 0
+    },
+    {
+      "decision_id": "4.0.16",
+      "command": "inspect_edges",
+      "predicted": 0,
+      "actual": 0
+    }
+  ],
+  "motion_audit": {
+    "fit": 15,
+    "verified_comparison_returns": 15,
+    "snap": 1,
+    "verified_wrong_returns": 1,
+    "wrong_snap_pose_returns": 1
+  }
+}

@@ -204,15 +204,17 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.update(("single_attempt","fit_noise"))
                 if meta.get("cost_quote_revision") and not meta.get("solo_manual_revision"):
                     expected_fields.add("cost_quote_revision")
+                if meta.get("inspection_action"):
+                    expected_fields.add("inspection_action")
                 if meta.get("inspection_intent"):
                     expected_fields.add("inspection_intent")
                 if meta.get("action_history_revision"):
                     expected_fields.add("action_history")
-                if meta.get("solo_manual_revision") in (1, 2):
+                if meta.get("solo_manual_revision") in (1, 2, 3):
                     expected_fields.update(("solo_manual_revision", "your_turn"))
                 if meta.get("solo_diagnostic"):
                     expected_fields.add("solo_diagnostic")
-                    if set(observation["actions"]) != {"fit","snap","join","split","check"} or observation["neighbours"]:
+                    if set(observation["actions"]) != {meta.get("inspection_action","fit"),"snap","join","split","check"} or observation["neighbours"]:
                         raise ValueError("unexpected solo action or neighbour")
                 elif "wait" in observation["actions"] or not {
                     "fit",
@@ -254,7 +256,7 @@ def replay(log, asset, public, notes, previous_header):
             choices[row["agent"]].append(row)
             attempts["model_errors"] += 1
         elif row["type"] == "scheduled" and row["kind"] in ("fit", "snap"):
-            if nominations.pop(row["agent"], None) != (row["kind"], row["pair"]):
+            if nominations.pop(row["agent"], None) != (row.get("agent_action", row["kind"]), row["pair"]):
                 raise ValueError("action or operands differ from the agent's own reply")
         elif row["type"] == "completed" and row["kind"] == "wait":
             attempts["waits"] += 1
@@ -304,6 +306,14 @@ def replay(log, asset, public, notes, previous_header):
             raise ValueError("replayed cost review prompt differs")
         return saved
 
+    predictions = deque(r for r in original if r["type"] == "prediction")
+
+    def recorded_prediction(host, body):
+        saved = predictions.popleft()["reply"]
+        if "_audit" in saved and saved["_audit"]["request"] != body:
+            raise ValueError("replayed prediction prompt differs")
+        return saved
+
     detailed_digest = None
     if meta.get("full_actions"):
         coverage, detailed_digest = audit_full_events(header, original)
@@ -319,7 +329,7 @@ def replay(log, asset, public, notes, previous_header):
         text=True,
     ) as verifier:
         try:
-            with patch.object(pilot, "ask", recorded), patch.object(pilot, "review_quote", recorded_approval), ThreadPoolExecutor(len(notes)) as pool:
+            with patch.object(pilot, "ask", recorded), patch.object(pilot, "review_quote", recorded_approval), patch.object(pilot, "predict_attachments", recorded_prediction), ThreadPoolExecutor(len(notes)) as pool:
                 pilot.trial(
                     public,
                     geo,
@@ -341,7 +351,7 @@ def replay(log, asset, public, notes, previous_header):
     repeated = list(map(json.loads, output.getvalue().splitlines()))
     for replayed in (original, repeated):
         replayed[-1].pop("wall_seconds")
-    if original != repeated or any(choices) or approvals:
+    if original != repeated or any(choices) or approvals or predictions:
         raise ValueError(f"replay diverged: {log}")
     digest.update(json.dumps([sorted(placed), sorted(occupied), motions], sort_keys=True).encode())
     attempts["distinct_fit_readings"] = len(unique)

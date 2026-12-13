@@ -97,9 +97,11 @@ DISCOVERY_RULES = (
 
 
 @cache
-def solo_manual(revision=2):
+def solo_manual(revision=3):
     if revision == 1:
         return (Path(__file__).resolve().parents[1] / "results/v2/solo-five-readme/agent-README.md").read_text()
+    if revision == 2:
+        return (Path(__file__).resolve().parents[1] / "results/v2/solo-five-quoted/agent-README.md").read_text()
     return (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
 
 
@@ -111,7 +113,7 @@ HISTORY_GUIDE = (
 
 
 def rules_for(observation):
-    if observation.get("solo_manual_revision") in (1, 2):
+    if observation.get("solo_manual_revision") in (1, 2, 3):
         return solo_manual(observation["solo_manual_revision"])
     history_guide = HISTORY_GUIDE if "action_history" in observation else ""
     if observation.get("solo_diagnostic"):
@@ -119,7 +121,10 @@ def rules_for(observation):
         if "fit_noise" in observation:
             rules = rules.replace("0.10 noise", f"{observation['fit_noise']:.3g} noise")
         if observation.get("cost_quote_revision"):
-            rules += "\n" + solo_manual().split("## Calculate the cost before you act", 1)[1].split("## Choose your next move", 1)[0]
+            rules += "\n" + solo_manual(3 if observation.get("inspection_action") else 2).split("## Calculate the cost before you act", 1)[1].split("## Choose your next move", 1)[0]
+        if observation.get("inspection_action"):
+            rules = rules.replace(" fit(source,target)", " inspect_edges(source,target)")
+            rules += " Edge similarity is on a 0 to 1 scale: 0 is poorest, 1 is closest. Higher is better. Inspection alone attaches zero pieces."
         return rules + history_guide
     rules = RULES
     if "group_size" in observation:
@@ -217,7 +222,8 @@ def reply_schema(obs):
     variants = []
 
     def add(verb, names, extra=(), request_ids=None, target_values=None, source_values=None, intent=None):
-        props = {"action": {"const": verb}}
+        public_verb = obs.get("inspection_action", verb) if verb == "fit" else verb
+        props = {"action": {"const": public_verb}}
         if intent:
             props["inspection"] = {"const": intent}
         for key in (*names, *extra, *common):

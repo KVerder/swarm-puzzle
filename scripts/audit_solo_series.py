@@ -48,7 +48,7 @@ def examine(events):
         if raw.get("note"):
             notes.append(raw["note"])
         known = {frozenset((a, b)): v for a, b, v in obs["own_fit_readings"]}
-        if first_bench_to_vase is None and action in {"fit", "snap"}:
+        if first_bench_to_vase is None and action in {"fit", "inspect_edges", "snap"}:
             ranked = sorted((abs(math.log(max(.001, a) / max(.001, b)))
                              + abs(math.log(max(.001, p) / max(.001, q))), left, right)
                             for left, a, p in obs["held"] for right, b, q in obs["on_vase"])
@@ -57,7 +57,7 @@ def examine(events):
                 first_bench_to_vase = dict(pair=pair, public_size_mismatch_rank=rank,
                                            pairs=len(ranked), first_held=obs["held"][0][0],
                                            first_vase=obs["on_vase"][0][0])
-        if action == "fit":
+        if action in ("fit", "inspect_edges"):
             distinct.add(frozenset(pair))
             if frozenset(pair) in known:
                 prior_reads.append(known[frozenset(pair)])
@@ -117,6 +117,7 @@ def verify_history(events, planning, reflection, journal_path):
                                                "quoted_seconds": {k:v["seconds"] for k,v in ev["quote"].items()}})
         elif kind == "completed":
             public = {k: ev[k] for k in ("kind", "pair", "shard", "request", "recipients", "result", "duration") if k in ev}
+            public["kind"] = ev.get("agent_action", ev["kind"])
             origins[ev["decision_id"]].append(public)
         elif kind in ("message_rejected", "rejected"):
             expected[-1][2].append({"status": kind, "reason": ev["reason"]})
@@ -162,6 +163,47 @@ def verify_costs(events):
             "cancelled":len(reviews)-len(completed)-errors, "review_errors":errors,
             "distinct_paid_inspections":len(set(fit_pairs)), "repeat_paid_inspections":len(fit_pairs)-len(set(fit_pairs)),
             "peak_cost_review_input_tokens":max(price_context,default=0)}
+
+
+def verify_predictions(events):
+    """Check causal order and compare the pre-motion count with independent placement accounting."""
+    approved, pending, scheduled = set(), {}, set()
+    compared = []
+    attached = 0
+    for e in events:
+        kind = e["type"]
+        identity = e.get("decision_id")
+        if kind == "cost_review" and e["approved"]:
+            approved.add(identity)
+        elif kind == "prediction":
+            if identity not in approved or identity in pending or e["attached_before"] != attached:
+                raise ValueError("unexpected prediction or starting count")
+            approved.remove(identity)
+            prediction = e["reply"].get("attached_after")
+            if "_audit" in e["reply"]:
+                wire = e["reply"]["_audit"]
+                question = json.loads(wire["request"]["messages"][-1]["content"])
+                if (set(question) != {"attached_before", "cost_quote", "question"}
+                        or question["attached_before"] != attached
+                        or json.loads(wire["response"]["message"]["content"]).get("attached_after") != prediction
+                        or type(prediction) is not int or prediction < 0):
+                    raise ValueError("invalid pre-execution count or observer packet")
+            pending[identity] = prediction
+        elif kind == "scheduled":
+            if identity not in pending:
+                raise ValueError("motion scheduled before observer prediction")
+            scheduled.add(identity)
+        elif kind == "completed":
+            if identity not in scheduled:
+                raise ValueError("receipt without predicted motion")
+            scheduled.remove(identity)
+            if e["kind"] == "snap" and e["result"] is True:
+                attached += 1 + len(e.get("followers", {}))
+            compared.append({"decision_id": identity, "command": e.get("agent_action", e["kind"]),
+                             "predicted": pending.pop(identity), "actual": attached})
+    if approved or pending or scheduled or attached != events[-1]["correct"]:
+        raise ValueError("incomplete prediction or final count mismatch")
+    return compared
 
 
 def verify_mating_geometry(asset, faces):
@@ -234,6 +276,7 @@ def run(root, private, dest):
         if header["manifest"].get("cost_quote_revision"):
             geometry_check = verify_mating_geometry(private / f"fracture-{label}", json.loads(public_path.read_bytes())["faces"])
         ledger.append(dict(history_checks=history_checks, geometry_check=geometry_check,
+                           predictions=verify_predictions(events) if header["manifest"].get("pre_action_prediction") else [],
                            cost_review=verify_costs(events) if header["manifest"].get("cost_quote_revision") else {}, score=score, fracture=fracture, manual_sha256=digest, final_state=state_digest,
                            prior_notebook_chars=len(planning["your_prior_summary"]),
                            reflection_event_fields=sorted({k for e in reflection.get("your_observed_outcomes", []) for k in e}),
