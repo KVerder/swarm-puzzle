@@ -1,0 +1,12 @@
+{
+ "adjacency_accuracy": 1.0,
+ "placed_correct": 1.0,
+ "n_correct": 27,
+ "n_wrong": 0,
+ "n_free": 27,
+ "physical_correct": 27,
+ "physical_wrong": 0,
+ "seconds": 22.900000000000002,
+ "extensions": 0,
+ "max_track_err_mm": 0.0
+}

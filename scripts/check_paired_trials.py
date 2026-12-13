@@ -21,6 +21,116 @@ def rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
+def audit_opportunities(header, records, asset, public):
+    """Post-trial aggregate of available true placements. Never used to construct an observation."""
+    import networkx as nx
+
+    adjacency = json.loads((asset / "siblings.json").read_text())
+    pairs = {frozenset((f"{a}.{fa}",f"{b}.{fb}")) for a,fa,b,fb in adjacency}
+    graph = nx.Graph()
+    graph.add_nodes_from(range(public["shards"]))
+    graph.add_edges_from((a,b) for a,fa,b,fb in adjacency)
+    anchors = set(header["anchors"])
+    reachable = set().union(*(nx.node_connected_component(graph,s) for s in anchors))
+    if len(reachable) != public["shards"]:
+        raise ValueError("some pieces are unreachable from the anchors")
+    first = {}
+    for r in records:
+        if r["type"] == "decision":
+            first.setdefault(r["agent"],r["observation"])
+    legal, true = 0,0
+    for obs in first.values():
+        exposed = [f for f,*_ in obs["on_vase"]]
+        held = [f for f,*_ in obs["held"]]
+        legal += len(held)*len(exposed)
+        true += sum(frozenset((a,b)) in pairs for a in held for b in exposed)
+    tested = [r for r in records if r["type"]=="measurement"]
+    return {"initial_legal_snaps":legal, "initial_correct_snap_options":true,
+            "tested_sibling_measurements":sum(frozenset(r["pair"]) in pairs for r in tested)}
+
+
+def audit_full_events(header, records):
+    """Reconstruct ownership, poses, requests and resource locks independently of the scheduler."""
+    from swarm.full_actions import pose_list, pose_matrix
+    from swarm.motion import duration
+
+    owner = {int(s):a for s,a in header["ownership"].items()}
+    poses = {int(s):p for s,p in header["poses"].items()}
+    hands = dict(header["hands"])
+    placed = set(header["anchors"])
+    edges = {tuple(sorted(e)) for e in header["edges"]}
+    locks, busy = set(), set()
+    requests = {}
+    counts = Counter()
+    for e in records:
+        if e["type"] not in ("scheduled","completed"):
+            continue
+        agent, kind = e["agent"], e["kind"]
+        if kind == "message":
+            if any(tuple(sorted((agent,n))) not in edges for n in e["recipients"]):
+                raise ValueError("message delivered outside graph")
+            continue
+        if e["type"] == "scheduled":
+            if locks.intersection(e["locks"]) or busy.intersection(e["participants"]):
+                raise ValueError("overlapping reservation")
+            locks.update(e["locks"])
+            busy.update(e["participants"])
+            if kind in ("fit","snap","join","request_compare"):
+                source = int(e["pair"][0].split(".")[0])
+                if source in placed or owner[source] != agent:
+                    raise ValueError("actor does not hold the source")
+            if "recipient" in e and tuple(sorted((agent,e["recipient"]))) not in edges:
+                raise ValueError("request or transfer outside graph")
+            if kind in ("accept_transfer","accept_compare","decline"):
+                if requests.pop(e["request"], None) != agent:
+                    raise ValueError("request acted upon without consent of its recipient")
+            continue
+        counts[kind] += 1
+        locks.difference_update(e["locks"])
+        busy.difference_update(e["participants"])
+        if "request_kind" in e:
+            requests[e["request"]] = e["recipient"]
+        if "motion" not in e:
+            continue
+        motion = e["motion"]
+        if not np.isclose(sum(s["duration"] for s in motion["segments"]),e["duration"]):
+            raise ValueError("recorded motion duration disagrees with the action clock")
+        if "pair" in e and kind in ("snap","join") and motion["duration"] <= header["fit_s"]:
+            raise ValueError("movement did not cost more time than a remote reading")
+        source, mover = e["shard"], e.get("mover",agent)
+        previous = poses[source]
+        for seg in motion["segments"]:
+            points = np.asarray(seg["points"])
+            distance = np.linalg.norm(np.diff(points,axis=0),axis=1).sum()
+            angle = 0.
+            if "rotation" in seg:
+                from scipy.spatial.transform import Rotation
+                a,b = Rotation.from_quat(seg["rotation"])
+                angle = (a.inv()*b).magnitude()
+                poses[source] = [*seg["points"][-1], *seg["rotation"][-1]]
+            if duration(distance,angle) > seg["duration"]+1e-6:
+                raise ValueError("trajectory exceeded speed or acceleration limits")
+        hands[str(mover)] = motion["end_hand"]
+        members = {source}
+        for member,relative in e.get("followers",{}).items():
+            members.add(int(member))
+            poses[int(member)] = pose_list(pose_matrix(poses[source]) @ relative)
+        if kind in ("snap","join") and e["result"] is False:
+            if not np.allclose(pose_matrix(previous),pose_matrix(poses[source])):
+                raise ValueError("failed test changed the piece's position or orientation")
+        if kind == "snap" and e["result"] is True:
+            placed.update(members)
+        if kind in ("give","accept_transfer"):
+            for s in members:
+                if owner[s] != e["holder"] or s in placed:
+                    raise ValueError("attempted transfer of another agent's or locked vase shard")
+                owner[s] = e["receiver"]
+    if busy or locks or records[-1]["correct"] != len(placed)-len(header["anchors"]):
+        raise ValueError("unfinished motion or score mismatch")
+    state = [sorted(placed), owner, poses, hands, requests]
+    return dict(counts), hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+
+
 def replay(log, asset, public, notes, previous_header):
     original = rows(log)
     header = original[0]
@@ -33,6 +143,8 @@ def replay(log, asset, public, notes, previous_header):
     attempts = Counter()
     nominations = {}
     unique = set()
+    fit_counts, snap_counts = [], []
+    presented_requests = set()
     unresolved = Counter()
     placed = set(header["anchors"])
     occupied = set()
@@ -51,6 +163,16 @@ def replay(log, asset, public, notes, previous_header):
                 if "wait" in observation["actions"] or not {"fit","snap","request_compare","accept_compare",
                          "request_give","request_receive","accept_transfer","give","message"} <= set(observation["actions"]):
                     raise ValueError("incomplete action vocabulary")
+                presented_requests.update(q["request"] for q in observation["requests"])
+                attempts["turns_with_incoming_requests"] += bool(observation["requests"])
+                held = [f for f,_,_ in observation["held"]]
+                free = set(held).difference(f for pair in observation["seams"] for f in pair)
+                by_shard = Counter(f.split(".")[0] for f in held)
+                on_vase = len(observation["on_vase"])
+                snap_counts.append(len(free) * on_vase)
+                fit_counts.append(len(held) * (on_vase + len(held)) - sum(n*n for n in by_shard.values()))
+                if row["reply"].get("_audit",{}).get("response",{}).get("prompt_eval_count",0) == 8192:
+                    raise ValueError("context filled to its configured limit; omission cannot be ruled out")
             if set(observation) != expected_fields:
                 raise ValueError("unexpected field in the agent observation")
             if observation["strategy"] != notes[agent]:
@@ -102,6 +224,11 @@ def replay(log, asset, public, notes, previous_header):
         if old["observation"] != observation:
             raise ValueError("observations diverged during replay")
         return old["reply"]
+    detailed_digest = None
+    if meta.get("full_actions"):
+        coverage, detailed_digest = audit_full_events(header, original)
+        attempts.update({"completed_" + k:v for k,v in coverage.items()})
+        attempts.update(audit_opportunities(header,original,asset,public))
     output = io.StringIO()
     with np.load(asset/"puzzle.npz") as z:
         geo = {k:z[k] for k in z.files if k.endswith(("_pose","_V"))}
@@ -120,10 +247,14 @@ def replay(log, asset, public, notes, previous_header):
         raise ValueError(f"replay diverged: {log}")
     digest.update(json.dumps([sorted(placed), sorted(occupied), motions],sort_keys=True).encode())
     attempts["distinct_fit_readings"] = len(unique)
+    if fit_counts:
+        attempts["requests_presented_to_recipient"] = len(presented_requests)
+        attempts["addressable_fit_pairs_across_turns"] = sum(fit_counts)
+        attempts["addressable_snap_pairs_across_turns"] = sum(snap_counts)
     _, unfinished = audit_trial(log)
     if unfinished:
         raise ValueError("scheduled operations still outstanding")
-    return header, dict(attempts), digest.hexdigest()
+    return header, dict(attempts), detailed_digest or digest.hexdigest()
 
 
 def main(root, private):

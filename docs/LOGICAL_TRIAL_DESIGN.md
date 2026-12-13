@@ -1,4 +1,12 @@
-# Logical swarm trials, design draft
+# Logical swarm trials and decision log
+
+## Current v2 protocol
+
+Three local Mistral agents choose fully addressed actions on a ring. Each scored group receives ten fresh fractures. The strategy and no-memory groups solve the same fracture at each iteration, with the same ownership, positions, speeds and measurement seed. Both groups write individual strategies before and after every trial. The strategy group alone can read its prior post-trial summaries during the next planning phase.
+
+The model sees face inventories, reachable neighbours, pending requests and its own experience. It can compare any legal pair or repeat a comparison. It decides whether to snap. A physical placement check returns the exact answer for the particular pair attempted. A failed attempt returns the shard to its starting pose. An agent can also ask for or give a second opinion, request or perform transfers, exchange messages, and work on a bench assembly. See the full-action entry at the end for the complete action vocabulary and the decision-budget convention.
+
+The sections below preserve the successive proposals, changes and checks. The earlier 600-second ceiling, disjoint fit score bands and ranked face-pair lists belong to superseded experiments.
 
 ## Trial clock
 
@@ -116,4 +124,4 @@ The default paired runner now gives each agent the complete action vocabulary on
 
 Agents can request an independent comparison, accept it, decline it, offer a piece, ask to receive one, accept a transfer, give directly, or send arbitrary text to one neighbour or all neighbours. A message can accompany another action. The observer sees active proposals, the actor's own readings, received messages, and the turns remaining. Each agent chooses action arguments and recipients. The host enforces graph edges, possession, availability and consent. Waiting is absent from the vocabulary. An invalid or conflicting choice is logged and returned to the agent.
 
-Before each trial every agent writes its intended strategy. Afterward it summarises what it did and the feedback it received. The treatment passes that bounded post-trial strategy into the same agent's next planning call. The control starts each planning call with empty prior memory. Both arms retain all sixty pre/post records each for analysis. The historical limited-interface cohort can be reproduced with `--limited-interface`. The full-action cohort used fresh seed sequences starting with 71001 and a fixed twelve turns per agent. The decision cap and exact placement rule change the experimental task relative to the original 600-second physical baseline.
+Before each trial every agent writes its intended strategy. Afterward it summarises what it did and the feedback it received. The treatment passes that bounded post-trial strategy into the same agent's next planning call. The control starts each planning call with empty prior memory. Each arm retains thirty pre-trial and thirty post-trial summaries for analysis. The historical limited-interface cohort can be reproduced with `--limited-interface`. The full-action cohort used fresh seed sequences starting with 71001 and a fixed twelve turns per agent. The decision cap and exact placement rule change the experimental task relative to the original 600-second physical baseline.

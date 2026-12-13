@@ -25,3 +25,5 @@ packages = ["swarm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Box preserves superseded test modules as sync-conflict copies in this checkout.
+addopts = "--ignore-glob=*_Conflict.py"

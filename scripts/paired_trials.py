@@ -52,15 +52,34 @@ def reflect(host, agent, previous, score, events, show_budget=False, phase="afte
     return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note}
 
 
+def check_private_directory(private):
+    workspace = Path(__file__).resolve().parents[1]
+    if private.resolve().is_relative_to(workspace):
+        raise ValueError("choose a private asset directory outside the workspace")
+    if private.stat().st_uid != os.getuid() or private.stat().st_mode & 0o077:
+        raise ValueError("private asset directory must be owned by you and restricted to you")
+
+
+def record_model(host, root):
+    with urlopen(host + "/api/tags", timeout=15) as response:
+        installed = json.load(response)["models"]
+    model = next((m for m in installed if m["name"] == pilot.MODEL), None)
+    if not model or model["digest"] != pilot.MODEL_ID:
+        raise ValueError("installed model differs from the build recorded in trial headers")
+    with urlopen(Request(host + "/api/show", json.dumps({"model":pilot.MODEL}).encode(),
+                         {"Content-Type":"application/json"}), timeout=15) as response:
+        info = json.load(response)["model_info"]
+    metadata = {k:model[k] for k in ("name","digest","size","details")}
+    metadata["parameter_count"] = info["general.parameter_count"]
+    (root / "model.json").write_text(json.dumps(metadata, indent=2))
+
+
 def prepare_fractures(root, private, seed_base):
     import networkx as nx
     from swarm.asset import build_puzzle, load_vase, save_puzzle
 
-    if private.resolve().is_relative_to(Path.cwd().resolve()):
-        raise ValueError("choose a private asset directory outside the workspace")
     private.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if private.stat().st_uid != os.getuid() or private.stat().st_mode & 0o077:
-        raise ValueError("private asset directory must be owned by you and restricted to you")
+    check_private_directory(private)
     root.mkdir(parents=True, exist_ok=True)
     vase = load_vase("polyhaven-antique-ceramic-vase-01.glb")
     with (root / "fractures.jsonl").open("x") as manifest:
@@ -91,6 +110,8 @@ def run(root, private, host, decisions, show_budget=False, full=True):
     manifest = [json.loads(l) for l in (root / "fractures.jsonl").read_text().splitlines()]
     if len(manifest) != 10 or len({r["digest"] for r in manifest}) != 10:
         raise ValueError("ten unique validated fractures required")
+    check_private_directory(private)
+    record_model(host, root)
     start = time.monotonic()
     for condition in ("strategy", "no-memory"):
         out = root / condition

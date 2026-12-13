@@ -84,8 +84,8 @@ def plot_solve_times(folder, scores):
     solved = [row for row in scores if row["stop"] == "solved"]
     fig, panels = plt.subplots(2, 1, figsize=(8.2, 5.8), sharex=True, layout="constrained")
     for ax, key, label, color in [
-        (panels[0], "elapsed_sim_seconds", "Simulated solve time (s)", "#226b89"),
-        (panels[1], "wall_seconds", "Wall-clock solve time (s)", "#a65534"),
+        (panels[0], "elapsed_sim_seconds", "Simulated elapsed time (s)", "#226b89"),
+        (panels[1], "wall_seconds", "Trial wall time (s)", "#a65534"),
     ]:
         ax.plot([row["trial"] for row in solved], [row[key] for row in solved], "o-", color=color)
         unsolved = [row for row in scores if row["stop"] != "solved"]
@@ -96,7 +96,7 @@ def plot_solve_times(folder, scores):
         ax.set_ylabel(label)
         ax.grid(axis="y", alpha=.25)
     panels[-1].set(xlabel="Iteration", xticks=trials)
-    fig.suptitle("Mistral logical pilot · 3 agents · 27 loose shards")
+    fig.suptitle(f"Mistral · {folder.name} · {len(solved)} of {len(scores)} trials solved")
     fig.savefig(folder / "solve-times.png", dpi=200)
     plt.close(fig)
 

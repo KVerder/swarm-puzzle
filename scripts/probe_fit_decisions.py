@@ -32,7 +32,7 @@ def probe_inputs(root):
                         if reading[:2] == pair:
                             reading[2] = round(m["clean"], 4)
                     for event in clean["recent_events"]:
-                        if event.get("action") == "fit" and event.get("pair") == pair:
+                        if event.get("action", event.get("kind")) in ("fit", "accept_compare") and event.get("pair") == pair:
                             event["result"] = round(m["clean"], 4)
                     if observed != clean:
                         yield str(log.relative_to(root)), row, m, clean
@@ -42,10 +42,14 @@ def action(reply):
     return [reply.get(k) for k in ("action", "source", "target")]
 
 
-def run(root, host):
+def run(root, host, one_per_trial=False):
     n = reproducible = changed = 0
+    sampled_logs = set()
     with (root / "fit-decision-probes.jsonl").open("x") as out:
         for log, row, measurement, clean in probe_inputs(root):
+            if one_per_trial and log in sampled_logs:
+                continue
+            sampled_logs.add(log)
             noisy_reply = ask(host, row["observation"], 60)
             clean_reply = ask(host, clean, 60)
             same = action(noisy_reply) == action(row["reply"])
@@ -63,5 +67,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     parser.add_argument("--host", default="http://127.0.0.1:11435")
+    parser.add_argument("--one-per-trial", action="store_true", help="probe the first eligible measurement per arm and fracture")
     args = parser.parse_args()
-    run(args.root, args.host)
+    run(args.root, args.host, args.one_per_trial)
