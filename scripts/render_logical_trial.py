@@ -1,0 +1,127 @@
+"""Plot logical solve times and render the last trial in the standard 3D table scene."""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from swarm.full_actions import pose_matrix, pose_list
+from swarm.engine import count_tokens
+from swarm.physics import PhysicsConfig, _path_point, _slerp, minjerk_s
+from swarm.physrun import encode_snapshots
+
+
+def read_rows(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def snapshots(header, records, final, n_frames, speed, wall_total):
+    poses = {int(shard): np.array(pose) for shard, pose in header["poses"].items()}
+    hands = {int(agent): np.array(point) for agent, point in header["hands"].items()}
+    actions = sorted((row for row in records if row["type"] == "completed"), key=lambda row: row["start"])
+    motions = [row for row in actions if "motion" in row]
+    snaps = [row for row in actions if row["kind"] == "snap"]
+    messages = [row for row in actions if row["kind"] == "message"]
+    fits = [row for row in actions if row["kind"] == "fit"]
+    saved = []
+    last_event = max((row["end"] for row in actions), default=0)
+    for now in np.linspace(0, max(final["elapsed_sim_seconds"], last_event), n_frames):
+        frame_poses = {shard: pose.copy() for shard, pose in poses.items()}
+        frame_hands = hands.copy()
+        correct = 0
+        for row in motions:
+            if row["start"] > now:
+                break
+            shard = row["shard"] if "shard" in row else int(row["pair"][0].split(".")[0])
+            mover = row.get("mover", row["agent"])
+            offset = now - row["start"]
+            current = frame_poses[shard]
+            hand = frame_hands[mover]
+            for segment in row["motion"]["segments"]:
+                seconds = segment["duration"]
+                fraction = minjerk_s(offset / seconds) if seconds else 1.0
+                points = np.array(segment["points"])
+                hand = _path_point(points, fraction) if len(points) > 1 else points[0]
+                if "rotation" in segment:
+                    q0, q1 = segment["rotation"]
+                    current = np.concatenate((hand, _slerp(q0, q1, fraction)))
+                if offset < seconds:
+                    break
+                offset -= seconds
+            frame_poses[shard] = current
+            frame_hands[mover] = hand
+            for member, relative in row.get("followers", {}).items():
+                frame_poses[int(member)] = pose_list(pose_matrix(current) @ relative)
+            if row["kind"] == "snap" and row["end"] <= now and row["result"] is True:
+                correct += 1 + len(row.get("followers", {}))
+        delivered = [row for row in messages if row["end"] <= now]
+        beads = [(row["agent"], recipient, (now - row["end"]) / (0.4 * speed))
+                 for row in delivered if now - row["end"] <= 0.4 * speed for recipient in row["recipients"]]
+        for row in actions:
+            if "recipient" in row and row["kind"].startswith("request_") and 0 <= now-row["end"] <= .4*speed:
+                beads.append((row["agent"],row["recipient"],(now-row["end"])/(.4*speed)))
+        helped = sum(row["end"]<=now and row["kind"]=="accept_compare" for row in actions)
+        gifts = sum(row["end"]<=now and row["kind"] in ("give","accept_transfer") for row in actions)
+        lines = [
+            f"Mistral 7B | logical trial {header['trial']} ({speed:.2g}x playback)",
+            f"t = {now:5.1f} s  |  trial wall time {final['wall_seconds']:.1f} s  |  10 trials active wall {wall_total:.1f} s",
+            f"on the vase: {correct} correct, 0 wrong  (of {final['total']})",
+            f"fits {sum(row['end'] <= now for row in fits)}   second opinions {helped}   gives {gifts}",
+            f"messages {len(delivered)}  ({sum(count_tokens(row['text']) for row in delivered)} tokens)",
+        ]
+        saved.append({"poses": np.array([frame_poses[s] for s in sorted(frame_poses)], np.float32),
+                      "hands": np.array([frame_hands[a] for a in sorted(frame_hands)], np.float32),
+                      "lines": lines, "beads": beads})
+    return saved
+
+
+def plot_solve_times(folder, scores):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    trials = [row["trial"] for row in scores]
+    solved = [row for row in scores if row["stop"] == "solved"]
+    fig, panels = plt.subplots(2, 1, figsize=(8.2, 5.8), sharex=True, layout="constrained")
+    for ax, key, label, color in [
+        (panels[0], "elapsed_sim_seconds", "Simulated solve time (s)", "#226b89"),
+        (panels[1], "wall_seconds", "Wall-clock solve time (s)", "#a65534"),
+    ]:
+        ax.plot([row["trial"] for row in solved], [row[key] for row in solved], "o-", color=color)
+        unsolved = [row for row in scores if row["stop"] != "solved"]
+        if unsolved:
+            ax.scatter([row["trial"] for row in unsolved], [row[key] for row in unsolved],
+                       marker="x", color="#777777", label="Stopped before solving")
+            ax.legend()
+        ax.set_ylabel(label)
+        ax.grid(axis="y", alpha=.25)
+    panels[-1].set(xlabel="Iteration", xticks=trials)
+    fig.suptitle("Mistral logical pilot · 3 agents · 27 loose shards")
+    fig.savefig(folder / "solve-times.png", dpi=200)
+    plt.close(fig)
+
+
+def render(folder, asset, workers):
+    scores = read_rows(folder / "scores.jsonl")
+    plot_solve_times(folder, scores)
+    records = read_rows(folder / f'trial-{scores[-1]["trial"]:02}.jsonl')
+    header, final = records[0], records[-1]
+    fps = 60
+    seconds = final["elapsed_sim_seconds"]
+    n_frames = 30 * fps
+    speed = seconds / 30 if seconds else 1.0
+    scene = {"puzzle_dir": str(asset), "vase_path": "polyhaven-antique-ceramic-vase-01.glb",
+             "n_agents": header["agents"], "edges": header["edges"], "seed": header["trial"] - 1,
+             "ownership": {int(k): v for k, v in header["ownership"].items()},
+             "physics": vars(PhysicsConfig(seed=header["trial"] - 1)), "size": (960, 432)}
+    frames = snapshots(header, records, final, n_frames, speed, sum(row["wall_seconds"] for row in scores))
+    encode_snapshots(folder / "final-trial.mp4", scene, fps, workers, frames)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--asset", type=Path, default=Path("build/p30_h0_s1"))
+    parser.add_argument("--workers", type=int, default=5)
+    options = parser.parse_args()
+    render(options.folder, options.asset, options.workers)

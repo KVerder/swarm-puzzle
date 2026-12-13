@@ -1,4 +1,4 @@
-# Swarm puzzle — session summary (9 Dec 2026)
+====# Swarm puzzle — session summary (9 Dec 2026)
 
 Pick-up doc. Full design in `BUILD_PLAN.md` (same folder).
 

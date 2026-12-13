@@ -143,10 +143,16 @@ class LLMAgent:
 
     # ------------------------------------------------------------ decision
     def act(self, w: World, me: int):
-        obs = self.observation(w, me)
+        reply = self.query(self.observation(w, me))
+        return self.apply_reply(w, me, reply)
+
+    def query(self, obs: str):
+        return self.backend.chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": obs}],
+                                 tools=TOOLS, think=self.think)
+
+    def apply_reply(self, w: World, me: int, reply):
         self.inbox = []
-        msg, usage = self.backend.chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": obs}],
-                                       tools=TOOLS, think=self.think)
+        msg, usage = reply
         self.calls += 1
         w.record_cognition(me, phase="round", **usage)
         action = None
@@ -158,7 +164,11 @@ class LLMAgent:
                 try:
                     args = json.loads(args)
                 except json.JSONDecodeError:
-                    args = {}
+                    args = None
+            if not isinstance(args, dict):
+                self.invalid_calls += 1
+                self.results.append({"action": [name], "result": {"ok": False, "error": "arguments must be an object"}})
+                continue
             if name == "send_message" and not sent:
                 to = str(args.get("to", "all")).strip()
                 to = int(to) if to.lstrip("-").isdigit() else "all"

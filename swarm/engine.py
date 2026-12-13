@@ -136,6 +136,26 @@ def _sig2(x: float) -> float:
     return float(f"{x:.2g}") if x > 0 else 0.0
 
 
+def perceived_dimensions(seed, viewer, sid, face, area_cm2, perimeter_cm, noise):
+    """Round each visible dimension after applying the viewer's stable perception error."""
+    area = area_cm2 * np.exp(noise * _noise_key(seed, viewer, "area", sid, face))
+    perimeter = perimeter_cm * np.exp(noise * _noise_key(seed, viewer, "perim", sid, face))
+    return _sig2(area), _sig2(perimeter)
+
+
+def touching_faces(keys, centres, normals, tolerance):
+    """Index opposed faces of already placed pieces whose centres are within tolerance."""
+    contacts = {}
+    if keys:
+        tree = cKDTree(centres)
+        for i, j in sorted(tree.query_pairs(tolerance)):
+            a, b = keys[i], keys[j]
+            if a[0] != b[0] and np.dot(normals[i], normals[j]) < -0.99:
+                contacts.setdefault(a, []).append(b)
+                contacts.setdefault(b, []).append(a)
+    return contacts
+
+
 class World:
     def __init__(self, puzzle: Puzzle, graph: nx.Graph, cfg: EngineConfig | None = None,
                  ownership: dict[int, int] | None = None, fit_cache=None):
@@ -241,11 +261,9 @@ class World:
         per-(agent, face) log-normal error, 2 significant figures. Exact sizes would give the
         solution away: partner faces of a planar break are the same polygon (WORKLOG 2026-12-10)."""
         f = self.pz.shards[sid].faces[fi]
-        z = self.cfg.size_noise
-        a = f.area * 1e4 * np.exp(z * _noise_key(self.cfg.seed, viewer, "area", sid, fi))
-        per = float(np.linalg.norm(f.seg1 - f.seg0, axis=1).sum()) * 100
-        per *= np.exp(z * _noise_key(self.cfg.seed, viewer, "perim", sid, fi))
-        return _sig2(a), _sig2(per)
+        perimeter = float(np.linalg.norm(f.seg1 - f.seg0, axis=1).sum()) * 100
+        return perceived_dimensions(self.cfg.seed, viewer, sid, fi, f.area * 1e4,
+                                    perimeter, self.cfg.size_noise)
 
     def describe_shard(self, sid: int, viewer: int) -> dict:
         """Observable properties only (no pose, no truth), as seen by agent `viewer`."""
@@ -276,26 +294,15 @@ class World:
                     keys.append((sid, fi))
                     cents.append(G.apply(pose, f.centroid[None])[0])
                     nrms.append(G.apply_dir(pose, f.normal[None])[0])
-            tree = cKDTree(np.array(cents)) if cents else None
-            self._fidx = (keys, np.array(cents).reshape(-1, 3), np.array(nrms).reshape(-1, 3), tree)
+            self._fidx = touching_faces(keys, cents, nrms, self.cfg.mate_dist)
         return self._fidx
 
     def mated_faces(self, sid: int) -> dict[int, tuple[int, int]]:
-        """For a placed shard: face -> (other placed shard, face) that it touches (geometric:
-        centroids within mate_dist and normals opposed). Observable, not ground truth."""
-        st = self.shards[sid]
-        if not st.placed:
+        """Geometric contacts between this shard and other pieces already on the vase."""
+        if not self.shards[sid].placed:
             return {}
-        keys, cents, nrms, tree = self._face_index()
-        out = {}
-        for fi, f in enumerate(self.pz.shards[sid].faces):
-            c = G.apply(st.pose, f.centroid[None])[0]
-            n = G.apply_dir(st.pose, f.normal[None])[0]
-            for k in tree.query_ball_point(c, self.cfg.mate_dist):
-                oid, fj = keys[k]
-                if oid != sid and n @ nrms[k] < -0.99:
-                    out[fi] = (oid, fj)
-        return out
+        index = self._face_index()
+        return {fi: index[sid, fi][-1] for fi in range(self.n_faces(sid)) if (sid, fi) in index}
 
     def open_faces(self) -> list[tuple[int, int]]:
         """(placed shard, face) pairs with nothing snapped against them."""

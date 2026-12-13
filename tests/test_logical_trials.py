@@ -1,0 +1,174 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from scripts.audit_logical_trials import audit
+
+
+def test_wrong_snap_leaves_shard_available_and_missing_fit_coverage_is_reported(tmp_path):
+    wrong = {"kind": "snap", "pair": ["1.0", "0.1"], "start": 0, "end": 3, "duration": 3}
+    correct = {"kind": "snap", "pair": ["1.0", "0.0"], "start": 3, "end": 6, "duration": 3}
+    rows = [{"type": "header", "anchors": [0]},
+            {"type": "scheduled", **wrong}, {"type": "completed", **wrong, "result": False},
+            {"type": "scheduled", **correct}, {"type": "completed", **correct, "result": True},
+            {"type": "final", "correct": 1}]
+    trial = tmp_path / "trial-01.jsonl"
+    trial.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    result = audit(tmp_path)
+    assert result["snap_attempts"] == 2
+    assert result["snap_error_rate"] == 0.5
+    assert result["fit_attempts"] == 0
+    assert any("No exploratory fits" in warning for warning in result["warnings"])
+
+    rows[-1]["correct"] = 2
+    trial.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="terminal placement count"):
+        audit(tmp_path)
+
+
+def test_verifier_returns_only_exact_boolean_for_requested_snap(tmp_path):
+    path = tmp_path / "synthetic-map.json"
+    path.write_text("[[1, 0, 2, 0]]")
+    test_pairs = [("snap", "2.0"), ("snap", "3.0")]
+    rows = [{"action": action, "pair": ["1.0", target], "agent": 0, "trial": 0}
+            for action, target in test_pairs]
+    script = Path(__file__).resolve().parents[1] / "scripts" / "logical_pilot.py"
+    completed = subprocess.run([sys.executable, str(script), "verify", str(path)], check=True,
+                               input="".join(json.dumps(row) + "\n" for row in rows),
+                               text=True, capture_output=True)
+    correct, wrong = map(json.loads, completed.stdout.splitlines())
+    assert correct is True and wrong is False
+
+
+def test_live_trial_recovers_from_false_snap_and_waits_for_motion(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import io
+    import time
+
+    import numpy as np
+
+    from scripts import logical_pilot
+
+    descriptor = {"area_cm2": 1, "perimeter_cm": 1, "radius_quartiles_cm": [1, 1, 1],
+                  "spread_cm": [1, 1], "normal": [0, 1, 0], "centroid_m": [0, 0, 0]}
+    public = {"anchors": [0], "shards": 2, "faces": {f: descriptor for f in ("0.0", "0.1", "1.0")}}
+    geometry = {"s0_pose": np.eye(4), "s1_pose": np.eye(4), "s1_V": np.array([[0., 0., 0.]])}
+    requested = iter([("snap", "0.1"), ("fit", "0.0"), ("snap", "0.0")])
+
+    def choose(host, observation, timeout):
+        action, target = next(requested)
+        assert "options" not in observation
+        assert [row[0] for row in observation["held"]] == ["1.0"]
+        assert [row[0] for row in observation["on_vase"]] == ["0.0", "0.1"]
+        assert all(len(row) == 3 for row in observation["held"] + observation["on_vase"])
+        return {"action": action, "source": "1.0", "target": target, "message": ""}
+
+    monkeypatch.setattr(logical_pilot, "ask", choose)
+    private = tmp_path / "synthetic-map.json"
+    private.write_text("[[0, 0, 1, 0]]")
+    log = io.StringIO()
+    with subprocess.Popen([sys.executable, logical_pilot.__file__, "verify", str(private)],
+                          text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as verifier:
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                score = logical_pilot.trial(public, geometry, verifier, "", 0, 1, 4, pool, log, time.monotonic() + 10)
+        finally:
+            verifier.stdin.close()
+
+    events = [row for row in map(json.loads, log.getvalue().splitlines()) if row["type"] == "completed"]
+    missed, fit, placed = events
+    assert score["stop"] == "solved"
+    assert missed["result"] is False and placed["result"] is True
+    assert 0.9 <= fit["result"] <= 1
+    assert fit["start"] == missed["end"] and placed["start"] == fit["end"]
+    assert fit["duration"] == 0.20
+    for snap in (missed, placed):
+        assert snap["duration"] > fit["duration"]
+        assert snap["duration"] == pytest.approx(sum(segment["duration"] for segment in snap["motion"]["segments"]))
+    assert missed["motion"]["segments"][-1]["points"] == missed["motion"]["segments"][1]["points"]
+
+
+
+def test_noisy_reading_can_change_threshold_without_access_to_exact_verifier():
+    from scripts.logical_pilot import fit_reading
+
+    def face(area):
+        return {"area_cm2": area, "perimeter_cm": 1, "radius_quartiles_cm": [1, 1, 1],
+                "spread_cm": [1, 1]}
+
+    descriptors = {"1.0": face(1), "2.0": face(.8)}
+    readings = [fit_reading(descriptors, seed, 0, "1.0", "2.0") for seed in range(30)]
+    assert all(clean > .8 and abs(clean-noisy) <= .10005 for clean, noisy in readings)
+    assert min(noisy for _, noisy in readings) < .8 < max(noisy for _, noisy in readings)
+    assert fit_reading(descriptors, 0, 0, "2.0", "1.0") == readings[0]
+
+
+def test_only_agent_named_pairs_can_reach_verifier_and_fits_are_optional(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import io
+    import time
+    import numpy as np
+    from scripts import logical_pilot as pilot
+
+    descriptor = {"area_cm2": 1, "perimeter_cm": 1, "radius_quartiles_cm": [1, 1, 1],
+                  "spread_cm": [1, 1], "normal": [0, 1, 0], "centroid_m": [0, 0, 0]}
+    public = {"anchors": [0], "shards": 2, "faces": {f: descriptor for f in ("0.0", "1.0", "1.1")}}
+    poses = {"s0_pose": np.eye(4), "s1_pose": np.eye(4), "s1_V": np.zeros((1, 3))}
+    # A legacy choice index, a reversed placement, and a wait must never start a placement.
+    replies = iter([{"choice": 0}, {"action": "snap", "source": "0.0", "target": "1.0"},
+                    {"action": "wait", "source": "", "target": ""}])
+    monkeypatch.setattr(pilot, "ask", lambda *args: next(replies))
+    monkeypatch.setattr(pilot, "difference", lambda *args: pytest.fail("unrequested comparison"))
+    stream = io.StringIO()
+    with ThreadPoolExecutor(1) as pool:
+        pilot.trial(public, poses, None, "", 0, 1, 3, pool, stream, time.monotonic() + 20)
+    events = [json.loads(l) for l in stream.getvalue().splitlines()]
+    assert sum(r["type"] == "rejected" for r in events) == 2
+    assert [r["kind"] for r in events if r["type"] == "scheduled"] == ["wait"]
+
+
+def test_geometric_contact_closes_both_faces_without_touching_another_shard():
+    from swarm.engine import touching_faces
+
+    contacts = touching_faces([(1, 0), (2, 1), (3, 0)], [[0, 0, 0], [0, 0, .0001], [1, 0, 0]],
+                              [[0, 0, 1], [0, 0, -1], [0, 0, -1]], .0005)
+    assert contacts == {(1, 0): [(2, 1)], (2, 1): [(1, 0)]}
+
+
+def test_independent_policy_changes_action_on_noisy_measurement(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import io
+    import time
+    import numpy as np
+    from scripts import logical_pilot as pilot
+
+    face = {"area_cm2": 1, "perimeter_cm": 1, "radius_quartiles_cm": [1, 1, 1],
+            "spread_cm": [1, 1], "normal": [0, 1, 0], "centroid_m": [0, 0, 0]}
+    public = {"anchors": [0], "shards": 2, "faces": {"0.0": face, "1.0": {**face, "area_cm2": .8}}}
+    geometry = {"s0_pose": np.eye(4), "s1_pose": np.eye(4), "s1_V": np.zeros((1, 3))}
+    from types import SimpleNamespace
+    verifier = SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO("false\n" * 10))
+
+    def agent(host, observation, timeout):
+        source, target = observation["held"][0][0], observation["on_vase"][0][0]
+        readings = observation["own_fit_readings"]
+        action = "fit" if not readings else ("snap" if readings[0][2] >= .8 else "wait")
+        return {"action": action, "source": source, "target": target, "message": ""}
+
+    monkeypatch.setattr(pilot, "ask", agent)
+    outcomes = set()
+    with ThreadPoolExecutor(1) as pool:
+        for seed in range(10):
+            stream = io.StringIO()
+            pilot.trial(public, geometry, verifier, "", seed, 1, 2, pool, stream, time.monotonic()+10)
+            events = [json.loads(l) for l in stream.getvalue().splitlines()]
+            measurement, = [r for r in events if r["type"] == "measurement"]
+            actions = [r["kind"] for r in events if r["type"] == "scheduled"]
+            assert actions[0] == "fit"
+            assert measurement["clean"] > .8
+            assert actions[1] == ("snap" if measurement["noisy"] >= .8 else "wait")
+            outcomes.add(actions[1])
+    assert outcomes == {"snap", "wait"}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The swarm, assembling · [_]-re-un</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f7f2e2;--rule:#dcd2b9;--ink:#15203d;--ink-2:#565a60;--field:#24406b;--orange:#cc5500;
+--display:'Libre Caslon Display','Libre Caslon Text',Georgia,serif;--text:'Libre Caslon Text',Georgia,serif}
+html{background:var(--paper);color:var(--ink)}
+body{margin:0;font-family:var(--text);font-size:1.125rem;line-height:1.7}
+.card{position:relative;margin:3.2rem 0.6rem 1rem;min-height:430px;border:1px solid var(--field);outline:1px solid var(--field);outline-offset:4px;
+ background-image:radial-gradient(var(--rule) 1px,transparent 1.2px);background-size:22px 22px;background-position:11px 11px;
+ display:grid;grid-template-columns:minmax(15rem,0.9fr) 1.6fr;align-items:start;overflow:hidden}
+.left{padding:1.8rem 0 1.5rem 1.8rem;position:relative;z-index:2}
+.wordmark{font-family:var(--display);font-size:1rem;letter-spacing:.01em}
+.wordmark .br{color:var(--field)}
+h1{font-family:var(--display);font-weight:400;line-height:1.05;font-size:clamp(2.6rem,5vw,3.6rem);margin:1.6rem 0 1.2rem;text-wrap:balance}
+.dek{color:var(--ink-2);max-width:17rem;margin:0}
+.draw{position:relative;min-height:430px}
+svg#draw{width:100%;height:100%;max-height:560px;display:block}
+table.tb{position:absolute;right:.6rem;bottom:.6rem;border-collapse:collapse;background:var(--paper);font-size:.82rem;
+ border:1px solid var(--field);outline:1px solid var(--field);outline-offset:2px;z-index:3}
+.tb td,.tb th{border:1px solid var(--field);padding:.28rem .7rem;text-align:left;font-weight:400}
+.tb th{color:var(--ink-2)} .tb caption{display:none}
+.tb .hd td{color:var(--ink-2);font-size:.9rem;padding:.45rem .7rem}
+@media (max-width:760px){.card{grid-template-columns:1fr}.tb{position:static;margin:0 1rem 1rem auto}}
+</style></head><body>
+<header class="card">
+  <div class="left">
+    <div class="wordmark"><span class="br">[_]</span>-re-un</div>
+    <h1>The swarm, assembling</h1>
+    <p class="dek">Ten small language models, one broken vase, and what the shape of their conversation does to the result.</p>
+  </div>
+  <div class="draw">
+    <svg id="draw" viewBox="0 0 600 580" role="img" aria-label="A wireframe vase breaks into shards that drift out to ten agents on a ring, joined by a sparse scale-free network; orange dots carry messages along the links while the agents put the vase back together"></svg>
+  </div>
+  <table class="tb">
+    <tr class="hd"><td colspan="2">The swarm, assembling</td></tr>
+    <tr><th>Sheet</th><td>FN-08</td></tr>
+    <tr><th>Kind</th><td>experiment</td></tr>
+    <tr><th>Agents</th><td>10</td></tr>
+    <tr><th>Network</th><td>scale-free</td></tr>
+    <tr><th>Shards</th><td>50</td></tr>
+    <tr><th>t</th><td id="tt">0.0 s</td></tr>
+  </table>
+</header>
+<script>
+(() => {
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('draw');
+const C={ink:'#15203d',ink2:'#565a60',field:'#24406b',orange:'#cc5500'};
+const el=(tag,attrs,parent=svg)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;};
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const R=rng(7);
+
+// ---- geometry ----
+const CX=272, CY=286, H=250, SC=112, TILT=0.26, RING=226, PERIOD=16;
+const FREEZE=new URLSearchParams(location.search).get('t'); // e.g. ?t=1 holds the loop at 1 s
+const prof=[[0,.30],[.07,.38],[.30,.50],[.55,.43],[.74,.23],[.86,.18],[.95,.23],[1,.28]];
+function rad(y){for(let i=0;i<prof.length-1;i++){const[a,ra]=prof[i],[b,rb]=prof[i+1];
+  if(y<=b){const t=(y-a)/(b-a),w=(1-Math.cos(Math.PI*t))/2;return ra+(rb-ra)*w;}}return prof[prof.length-1][1];}
+function proj(th,y,phi){const r=rad(y)*SC,x=r*Math.cos(th+phi),z=r*Math.sin(th+phi),Y=(y-.5)*H;
+  return [CX+x, CY-Y*Math.cos(TILT)+z*Math.sin(TILT), z];}
+
+// shard grid: NB bands x NSEC sectors, jittered shared vertices, jagged shared edges
+const NB=5, NSEC=10, TAU=Math.PI*2;
+const V=[];for(let b=0;b<=NB;b++){V[b]=[];for(let s=0;s<NSEC;s++){
+  const edge=b===0||b===NB;
+  V[b][s]={th:TAU*s/NSEC+(R()-.5)*(edge?.25:.55)*TAU/NSEC, y:b/NB+(edge?0:(R()-.5)*.45/NB)};}}
+const vert=(b,s)=>{const v=V[b][s%NSEC];return {th:v.th+(s>=NSEC?TAU:0),y:v.y};};
+const edgeCache={};
+function edgePts(b1,s1,b2,s2){
+  const key=[b1,s1,b2,s2].join(','), rkey=[b2,s2,b1,s1].join(',');
+  if(edgeCache[rkey])return edgeCache[rkey].slice().reverse();
+  if(edgeCache[key])return edgeCache[key];
+  const a=vert(b1,s1),c=vert(b2,s2),K=.2,n=9,j1=(R()-.5)*.5,j2=(R()-.5)*.35,pts=[];
+  const dth=(c.th-a.th)*K, dy=c.y-a.y, L=Math.hypot(dth,dy)||1, nx=-dy/L, ny=dth/L;
+  const flat=(b1===b2)&&(b1===0||b1===NB);
+  for(let i=0;i<=n;i++){const t=i/n, off=flat?0:L*(j1*Math.sin(Math.PI*t)+j2*Math.sin(3*Math.PI*t))*.35;
+    pts.push({th:a.th+(c.th-a.th)*t+nx*off/K, y:a.y+dy*t+ny*off});}
+  edgeCache[key]=pts;return pts;}
+const shards=[];
+for(let b=0;b<NB;b++)for(let s=0;s<NSEC;s++){
+  const poly=[...edgePts(b,s,b,s+1),...edgePts(b,s+1,b+1,s+1).slice(1),...edgePts(b+1,s+1,b+1,s).slice(1),...edgePts(b+1,s,b,s).slice(1)];
+  const thc=(vert(b,s).th+vert(b,s+1).th)/2, yc=(b+.5)/NB;
+  shards.push({poly,thc,yc,owner:(s+3*b)%10,
+    jx:(R()-.5)*30,jy:(R()-.5)*30,rot:(R()-.5)*70,
+    dOut:R(),dIn:R()});}
+
+// agents + sparse scale-free network (hub + branches, mean degree 1.8)
+const edges=[[0,3],[0,5],[0,8],[0,1],[3,6],[5,2],[8,9],[1,4],[6,7]];
+const deg=Array(10).fill(0);edges.forEach(([a,b])=>{deg[a]++;deg[b]++;});
+const agents=[...Array(10)].map((_,i)=>{const a=-Math.PI/2+TAU*i/10;return {x:CX+RING*Math.cos(a),y:CY+RING*Math.sin(a),a};});
+
+// ---- static layers ----
+const gGuide=el('g',{stroke:C.ink2,'stroke-width':.8,'stroke-dasharray':'2 5',fill:'none'});
+el('circle',{cx:CX,cy:CY,r:RING},gGuide);
+el('path',{d:`M${CX} ${CY-H/2-40}V${CY+H/2+40}`},gGuide);
+// ghost silhouette of the vase
+let L='',Rr='';for(let i=0;i<=60;i++){const y=i/60,[xl,yl]=proj(Math.PI,y,0),[xr,yr]=proj(0,y,0);L+=(i?'L':'M')+xl.toFixed(1)+' '+yl.toFixed(1);Rr+=(i?'L':'M')+xr.toFixed(1)+' '+yr.toFixed(1);}
+el('path',{d:L},gGuide);el('path',{d:Rr},gGuide);
+const gNet=el('g',{stroke:C.field,'stroke-width':1,'stroke-opacity':.55,'stroke-dasharray':'1 4','stroke-linecap':'round',fill:'none'});
+edges.forEach(([a,b])=>el('path',{d:`M${agents[a].x} ${agents[a].y}L${agents[b].x} ${agents[b].y}`},gNet));
+const gMsg=el('g',{});
+const gVase=el('g',{fill:'none','stroke-linejoin':'round','stroke-linecap':'round'});
+shards.forEach(s=>{s.el=el('path',{},gVase);});
+const gAg=el('g',{});
+agents.forEach((p,i)=>{
+  el('circle',{cx:p.x,cy:p.y,r:6+2.2*deg[i],fill:'#f7f2e2',stroke:C.field,'stroke-width':1.5},gAg);
+  p.dot=el('circle',{cx:p.x,cy:p.y,r:2.6,fill:C.field},gAg);
+  const lx=CX+(RING+24+2*deg[i])*Math.cos(p.a), ly=CY+(RING+24+2*deg[i])*Math.sin(p.a)+5;
+  const t=el('text',{x:lx,y:ly,'text-anchor':'middle','font-family':'Libre Caslon Text, serif','font-style':'italic','font-size':13,fill:C.ink2},gAg);
+  t.textContent='a'+(i+1);});
+const lab=(x,y,s,size=16,fill=C.ink2)=>{const t=el('text',{x,y,'font-family':'Libre Caslon Text, serif','font-style':'italic','font-size':size,fill});t.textContent=s;};
+lab(28,40,'n = 10');lab(28,62,'⟨k⟩ = 1.8');lab(CX+10,CY-H/2-28,'φ',20,C.ink);
+
+// messages: deterministic schedule per loop (seamless)
+const MR=rng(21), msgs=[];
+for(let i=0;i<26;i++){const e=edges[Math.floor(MR()*edges.length)];msgs.push({e:MR()<.5?e:[e[1],e[0]],t0:4.3+MR()*8.0,dur:.75+MR()*.35});}
+const msgEls=msgs.map(()=>el('circle',{r:3.4,fill:C.orange,opacity:0},gMsg));
+
+// ---- animation ----
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, cl=t=>Math.max(0,Math.min(1,t));
+const tt=document.getElementById('tt');
+function frame(ms){
+  if(FREEZE!==null) ms=parseFloat(FREEZE)*1000;
+  const t=(ms/1000)%PERIOD, phi=TAU*t/PERIOD;
+  // explode 2.5-5.0 s, reassemble 7.4-12.6 s; one full turn per loop = seamless
+  const items=[];
+  for(const s of shards){
+    const out=ease(cl((t-2.5-s.dOut*1.0)/1.5)), back=ease(cl((t-7.4-s.dIn*3.8)/1.4)), e=out*(1-back);
+    let d='',sx=0,sy=0;
+    const P=s.poly.map(p=>proj(p.th,p.y,phi));
+    P.forEach((p,i)=>{d+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);sx+=p[0];sy+=p[1];});
+    sx/=P.length;sy/=P.length;
+    const z=Math.sin(s.thc+phi), A=agents[s.owner];
+    const tx=(A.x-sx)*.58+s.jx, ty=(A.y-sy)*.58+s.jy;
+    s.el.setAttribute('d',d+'Z');
+    s.el.setAttribute('transform',`translate(${(tx*e).toFixed(1)} ${(ty*e).toFixed(1)}) rotate(${(s.rot*e).toFixed(1)} ${sx.toFixed(1)} ${sy.toFixed(1)})`);
+    const front=z>0, op=front?1:.28;
+    const placing=t>7.4 && back>0.92 && t<7.4+s.dIn*3.8+1.4+0.5;
+    s.el.setAttribute('stroke',placing?C.orange:C.field);
+    s.el.setAttribute('stroke-width',placing?1.6:(front?1.2:.9));
+    s.el.setAttribute('stroke-opacity',(op+(1-op)*e*.7).toFixed(2));
+    s.el.setAttribute('stroke-dasharray',!front&&e<.5?'3 3':'none');
+    items.push([z+e*2,s.el]);}
+  items.sort((a,b)=>a[0]-b[0]).forEach(([,e])=>gVase.appendChild(e));
+  msgs.forEach((m,i)=>{const u=(t-m.t0)/m.dur,c=msgEls[i];
+    if(u<0||u>1){c.setAttribute('opacity',0);return;}
+    const a=agents[m.e[0]],b=agents[m.e[1]],k=ease(u);
+    c.setAttribute('cx',(a.x+(b.x-a.x)*k).toFixed(1));c.setAttribute('cy',(a.y+(b.y-a.y)*k).toFixed(1));
+    c.setAttribute('opacity',Math.min(1,Math.sin(Math.PI*u)*2.2).toFixed(2));});
+  tt.textContent=t.toFixed(1)+' s';
+  requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

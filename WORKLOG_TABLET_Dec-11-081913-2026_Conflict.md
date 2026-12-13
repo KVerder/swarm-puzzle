@@ -1,0 +1,215 @@
+# Work log
+
+Chronological log of what was built, tested and decided. Newest at the bottom.
+
+## 2026-12-09
+
+- Repo initialised. Python 3.13 via `uv`; deps: numpy, scipy, trimesh, manifold3d, networkx, pillow, pytest.
+- **Asset check.** The GLB in the folder is Poly Haven `antique_ceramic_vase_01` by James Ray Cock (blue floral transferware pattern, i.e. the vase the session summary means). License CC0, verified on [polyhaven.com/a/antique_ceramic_vase_01](https://polyhaven.com/a/antique_ceramic_vase_01) and [polyhaven.com/license](https://polyhaven.com/license), so committing it to a public repo is allowed. Mesh: 5024 verts / 9408 tris, one material, 2048² base-colour texture. Bounds 25.5 × 44.0 × 25.5 cm (Y up).
+  - Not watertight as loaded, because UV seams split vertices. After merging vertices ignoring UV/normals: 4706 verts, watertight, consistent winding, Euler 2, one component → a valid closed volume. **No Blender repair or solidify needed.**
+  - Hollow, open-top vessel. Wall thickness by ray cast from the axis: ~11 mm (y=5 cm), 15 mm (y=15, 25 cm), 13 mm (y=35 cm), 9 mm (rim). Floor ~27 mm thick.
+
+### Built: asset pipeline [A] (`swarm/asset.py`)
+- Load GLB, normalise (base at y=0, axis at x=z=0, metres), merge vertices for a watertight solid; keep the unmerged UV mesh + 2048² texture for colour lookups.
+- **Seeds** on the wall mid-surface: sample the surface, ray-cast inward, move halfway through the wall. Reason: seeds spread through the wall's thickness would split it into inner/outer layers; mid-surface seeds give through-wall cuts, i.e. sherd-like shards. Heterogeneity `h` = fraction of seeds drawn from Gaussian clusters (σ = 2 cm); min seed spacing 2 mm.
+- **Fracture**: Voronoi cell of seed *i* = vase trimmed by bisector half-spaces (`manifold3d.trim_by_plane`), for neighbours = Delaunay ∪ 24-NN (a superset is harmless: every bisector half-space contains the cell). Cells that come out disconnected are split into separate shards. Dust (< 5 % of median volume) is merged into the neighbour with the largest shared cut area.
+- **Faces**: fracture faces are planar (Voronoi). Each triangle on a cut plane is classified to that plane; connected regions → faces. Per face: outward normal, area centroid, boundary segments, 64 boundary samples (geometry), 256 boundary samples with RGB from the texture (NaN where the point is inside the wall, not on the glazed surface).
+- **Ground truth**: adjacency = faces on the same bisector with coincident centroids, equal area and opposed normals. True pose = world_from_local, local frame = shard centroid + **random rotation**; shard ids randomly permuted → neither ids nor local coordinates leak the solution.
+- **Anchors**: 3 shards nearest (2 %, 45 %, 97 % of height) at azimuth 0°/120°/240°, preferring substantial pieces.
+- Output: `build/p{n}_h{h}_s{seed}/puzzle.{npz,json}` + exploded preview PNG (`scripts/build_assets.py`).
+- 30 shards: 2–3 s. 300 shards: ~17 s.
+- Limitation [INFERENCE]: planar Voronoi cuts are cleaner than real ceramic fractures (rough, curved). Logged as v2 task.
+
+### Built: renderer (`swarm/render.py`)
+Numpy z-buffer rasteriser, orthographic, per-triangle colour + Lambert shading. Headless and deterministic. Colours are per triangle (texture sampled at the triangle centre), so the floral pattern shows as a coarse mosaic; good enough for scoring, not for pretty pictures.
+
+### Built: fit (`swarm/fit.py`, `swarm/geometry.py`)
+- `match_faces(A.face i, B.face j)`: put B's face against A's (normals opposed), then a 2D rigid alignment of the boundary curves: coarse search over 72 rotations about the area centroids, then symmetric point-to-polyline ICP. Returns the relative pose (used by `snap`), RMS residual, seam-colour difference, area ratio.
+- Score = exp(−rms/1 mm) · exp(−tex/0.08), texture optional (knob).
+- Measured on the 30-shard puzzle, 82 true pairs: residual ≤ 2.4 µm; recovered relative pose error ≤ 9 µm / 0.004°; true scores median 0.82 (with texture); random false pairs: max 0.31, 95th pct 0.06. ~10 ms per false pair, ~26 ms per true pair (cached in the engine).
+
+### Built: engine [B] (`swarm/engine.py`)
+Implements the rules from BUILD_PLAN. Synchronous ticks; actions: `fit`, `request_compare`/`accept_compare`/`decline_compare` (joint compare with a graph neighbour, both busy, each gets their own noisy score), `give` (neighbours only, ownership moves), `snap` (exact pose from geometry, collision check with manifold booleans, overlap > 1 % of the smaller volume rejects), `remove` (only the placer; never anchors), `wait`. Observations (free): `held`, `placed`, `open_faces` (geometric mates via KD-tree), `describe_shard` (volume, faces with area/perimeter, glazed area, mean glaze colour; no pose), inbox.
+- **Noise**: per agent, deterministic: N(0,σ) keyed on SHA-256 of (seed, agent, the two faces). Re-querying the same pair returns the same number, so an agent can't average noise away; different agents disagree → the diversity Lazer & Friedman's effect needs.
+- Simplifications [INFERENCE, revisit]: no movement time (snap includes moving); removing a shard leaves shards attached to it floating (no gravity); a decline costs no ticks.
+
+### Built: scoring [F] (`swarm/scoring.py`), logs [G] (`swarm/runlog.py`), baselines (`swarm/baselines.py`)
+- Scores: adjacency accuracy (true pairs with correct relative pose; anchor–anchor pairs excluded), placed correct/wrong (world pose within 1 mm / 2°; anchors fix the frame, so no alignment step is needed), silhouette IoU and SSIM over 5 fixed views vs the full vase.
+- Logs: JSONL with header (puzzle params, engine config, graph, ownership), every action + result, per-tick state digest (SHA-256 of ownership/placement/poses), optional score snapshots, final. `replay()` re-runs a log and checks every action result and every digest.
+- Baselines: Oracle (truth), Random (random snaps), Greedy (rule-based; fit held shards vs open faces one at a time; snap at once above 0.8, else best of scan above 0.5).
+
+### Results: smoke runs, 30 shards, 4 agents, complete graph
+| agent | noise σ | placed correct | wrong | adjacency acc. | sil. IoU | SSIM | ticks |
+|---|---|---|---|---|---|---|---|
+| oracle | 0 | 27/27 | 0 | 1.00 | 1.000 | 0.997 | 25 |
+| random | 0 | 0/27 | 27 | 0.00 | 0.50 | 0.41 | 55 |
+| greedy | 0 | 27/27 | 0 | 1.00 | – | – | 1524 |
+| greedy | 0.1 | 27/27 | 0 | 1.00 | – | – | 1524 |
+| greedy | 0.2 | 23/27 | 2 | 0.76 | – | – | 2028 |
+All three logged runs replay exactly. Observation: silhouette IoU is a weak metric at the floor (random still covers ~50 % of the silhouette because shards are piled near the vase); adjacency accuracy is the primary metric, as planned.
+
+### Bugs found by testing (and fixed)
+1. **Greedy never snapped in time**: it only snapped after scanning all 400 queued candidates (800 ticks); it had found a 0.92 match at tick 1073 and ran out of ticks at 3000. Fix: snap immediately above an accept threshold (0.8).
+2. **Dust merge dropped a real face**: when a dust fragment of cell 5 was merged into cell 13's shard, the (5,13) plane was deleted as "internal", but the big cell-5 shard still had a real face on that plane → that face had no partner. Fix: keep every plane (with both orientations); internal faces disappear geometrically anyway.
+3. **ICP converged poorly**: true-pair pose error up to 155 µm (found by a test that changes a shard's local frame). Fix: symmetric ICP (both correspondence directions), 60 iterations max. Error now ≤ 9 µm.
+4. **Score depended on argument order** by up to 0.007 (asymmetric seam-colour term). Fix: canonical face order in `true_score`; fit(A,B) == fit(B,A) exactly.
+5. **Collision check counted a shard against itself** if it was already placed. Fix: skip self.
+6. **Near-coplanar bisectors** (stress test, n=300, h=0.5, seed 0): a 0.09 mm² sliver went to face (51,234) on one side and (192,234) on the other → 4 unmatched faces. Fix: assign each triangle to the plane it fits best (smallest residual), and match partner faces with tolerance (centroid < 0.2 mm, area within 2 %).
+
+### Tests (`uv run pytest`): 54 passed, ~70 s
+Asset invariants (volume conserved to 1e-6, every face has exactly one partner, partners coincide in world, adjacency graph connected, anchors spread, local frames centred and randomly rotated, ids uncorrelated with height, deterministic, save/load roundtrip, heterogeneity widens size spread); fit (true pairs recover the pose, symmetry, AUC > 0.99, frame invariance, fit code never references truth); engine (every scope rule, tick costs, one action per tick, noise determinism/distribution/per-agent, snap/collision/remove/give/joint-compare rules, determinism, simultaneous-snap conflicts); scoring; baselines (oracle 100 % on complete, ring, empty and n=1 graphs; random < 10 %; greedy noise-free 100 %); replay (exact, and detects a tampered log).
+
+### Fit score revision (after 100-shard measurements)
+- Measured on 2500 random false pairs of the 100-shard puzzle: tiny faces scored high against any other small face (a 1.5 mm² face vs a 22 mm² one: 0.48), because the residual is absolute. Fix: score × area ratio, and faces whose areas differ by > 2× score 0 without alignment ("clearly different edge size, rejected at a glance"). The gate never rejects a true pair (true area ratios ≥ 0.99999).
+- Same data: many false pairs are long wall strips of similar width that align to 0.5–0.8 mm rms. That is genuine ambiguity, not a bug.
+- Seam colour: compare each sample with its 3 nearest on the other face and keep the best agreement. At sharp blue/white pattern edges the single nearest sample (~0.5 mm away) could land on the other colour; this had pulled true pairs down to 0.47.
+- Result, noise-free:
+
+| puzzle | texture | true min / median | false max / 99th pct | AUC |
+|---|---|---|---|---|
+| 30 shards | on | 0.88 / 0.97 | 0.34 / 0.15 | 1.0 |
+| 30 shards | off | 0.998 / – | 0.73 / 0.36 | 1.0 |
+| 100 shards | on | 0.51 / 0.99 | 0.38 / 0.25 | 1.0 |
+| 100 shards | off | 0.991 / – | 0.73 / 0.49 | 1.0 |
+
+  Texture off roughly doubles the best false scores, so as designed it is a strong ambiguity knob. Speed: ~4 ms per false comparison (57 % are rejected by the area gate), ~26 ms per true pair.
+
+### Stress sweep (`scripts/stress_assets.py`)
+- v1 (before fix 6): 48 builds, n ∈ {10, 30, 100, 300} × h ∈ {0, 0.5, 0.9} × 4 seeds: 2 failures, both n=300, h=0.5 (near-coplanar bisectors). Led to fix 6.
+- 1000 shards, fixed code: ~56 s per build, 3,050 adjacent pairs; first 4 builds clean.
+
+## 2026-12-10
+
+### Bug 7 (found at 1000 shards): oracle placed a shard flipped by 180°
+- Oracle at 1000 shards / 100 agents (Watts–Strogatz k=4, p=0.1): 995/997 correct, **1 wrong**. The oracle must be perfect, so this was an engine bug.
+- Cause: 4 of 3,056 true pairs have near-symmetric faces (4–7 boundary segments, roughly rectangular wall strips). The coarse rotation search landed in the basin ~180° away; ICP converged there with 7–41 µm residual (true orientation: ~1 µm).
+- Fix: refine up to 4 starting rotations (circular local minima of the coarse residual within 3× + 0.2 mm of the best), keep the lowest refined residual. Also fixed a related flaw: the ICP's starting residual was the half-resolution coarse value, which could stop refinement early.
+- After: all 3,056 true pairs recover the true pose (max error 1 µm / 0.004°). Regression test with a chamfered rectangle at 7 angles; stress check now also asserts alignment correctness for every true pair.
+- Oracle at 1000 shards / 100 agents: **997/997 correct in 42 ticks**, replay exact.
+
+### Performance
+- `held()`/`placed()` scanned all shards on every call (56 of 90 s in the 1000-shard oracle run). Now incremental sets; a randomized test checks them against a full recomputation after every tick (200 ticks of random snap/give/remove).
+- Collision broad phase vectorised (bounding spheres), narrow phase unchanged (manifold intersection volume).
+- 1000-shard oracle run: 90 s → 16.6 s, now dominated by the face alignment in `snap` (~15 ms each).
+
+### Stress sweep v2 (fixed code): 72/72 builds clean (n ∈ {10,30,100,300} × h ∈ {0,0.5,0.9} × 6 seeds), 1000 shards 6/6 clean.
+
+### Calibration, 30 shards, greedy agents, **no communication** (empty graph), 1500-tick limit, 2 seeds
+| agents | texture | σ=0 | σ=0.1 | σ=0.2 | σ=0.3 |
+|---|---|---|---|---|---|
+| 1 | on | 0.22, 0.37 | 0.22, 0.37 | 0.22, 0.37 | 0.11, 0.30 (1 wrong) |
+| 1 | off | 0.22, 0.37 | 0.22, 0.37 | 0.22, 0.37 | 0.07, 0.22 (2–3 wrong) |
+| 10 | on | 1.0, 1.0 | 1.0, 1.0 | 1.0, 1.0 | 0.48, 0.78 (14, 4 wrong) |
+| 10 | off | 1.0, 1.0 | 1.0, 1.0 | 1.0, 0.93 (1 wrong) | 0.48, 0.74 (12, 6 wrong) |
+(placed-correct fraction per seed)
+- A lone agent is **time-bound**: 1500 ticks = ~740 comparisons. Its few snaps are high-confidence ones, so noise up to 0.2 doesn't change them (checked in the logs: scores differ, decisions don't).
+- 10 silent agents solve 30 shards completely up to σ = 0.2. At σ = 0.3 wrong placements cascade (greedy never removes a wrong shard, and later shards snap onto wrong ones).
+- [INFERENCE] For 30 shards, the interesting regime for communication is σ ≈ 0.25–0.3, or bigger puzzles. A 100-shard calibration is next.
+
+### Engine hardening (fuzz + malformed input)
+- `tests/test_fuzz.py`: 4 settings (ring, star, complete, path; noise 0–0.3), 120 ticks each of random valid and invalid actions from every agent. After every tick it checks: anchors never move; every non-anchor shard has exactly one integer owner; placed ⇔ has pose; cached held/placed indices equal a full recomputation; **no two placed shards overlap**. Then the log must replay exactly. Passes.
+- Bugs found by feeding malformed arguments (what an LLM tool call could send):
+  8. `give(shard, 1.0)` was accepted, and the state would then hold `owner = 1.0` (a float), which breaks digests and replay.
+  9. `fit(True, ...)` was accepted as shard 1.
+  10. An empty action `()` crashed the engine (uncaught ValueError).
+  Fix: every argument must be an integer (numpy ints accepted and converted; bools, floats and strings rejected with an error). A rejected action costs no ticks [INFERENCE: the LLM harness will charge tokens for it anyway; revisit if agents spam invalid calls].
+- Logs now record the code version (git commit + whether `swarm/` had uncommitted changes). Replay of a log made by different code reports a note. Found because a calibration log written before the alignment fix no longer replayed: an expected divergence, now labelled as such instead of looking like nondeterminism.
+- `scripts/render_run.py`: replays a log and renders the final state (correct = glaze colours, wrong = red, anchors = green) to PNG + GLB. A 30-shard run, 10 agents, σ = 0.3 (`docs/example_run_noise0.3.png`): the 12 wrong shards visibly stick out at wrong angles, which confirms the placement metric matches what you see.
+
+### Calibration, 100 shards (98 free), greedy, no communication, 3000-tick limit, 2 seeds
+Cells: correct/wrong placements per seed.
+| agents | texture | σ=0.1 | σ=0.2 | σ=0.25 | σ=0.3 |
+|---|---|---|---|---|---|
+| 1 | on | 3/0, 0/0 | 2/3, 0/3 | 1/3, 0/3 | 2/7, 1/7 |
+| 1 | off | 5/6, 1/3 | 5/7, 1/4 | 0/9, 1/5 | 0/12, 0/8 |
+| 10 | on | 41/5, 21/6 | 21/16, 11/19 | 12/31, 11/22 | 2/57, 5/37 |
+| 10 | off | 24/14, 11/15 | 9/35, 15/27 | 10/51, 8/44 | 2/74, 6/61 |
+- 100 shards is already hard for silent rule-based agents, even at σ = 0.1: 10 agents place 21–41 shards correctly and 5–6 wrong in 3000 ticks.
+- The wrong placements come from greedy's fallback rule (snap the best of a ~400-candidate scan if it is ≥ 0.5). The maximum of hundreds of noisy false scores regularly clears 0.5: a multiple-comparisons effect, not a fit defect (noise-free AUC = 1.0). Each wrong shard adds open faces that invite further wrong snaps, so errors cascade.
+- Texture off: more wrong placements at every σ, as expected (false pairs score up to 0.73).
+- [INFERENCE] For the study: rule-based silent agents leave plenty of room below ceiling at 100 shards with σ ≈ 0.1–0.2. That's the regime where sharing information (and removing wrong shards) can show an effect. The greedy agent's thresholds are a baseline design choice, not part of the environment.
+
+### Leak found and fixed: face indices
+- Face order came from the fracture order (nearest-neighbour cut first), so partner faces shared an index **twice as often as chance**: P(i = j) 0.29–0.32 vs 0.14–0.15 expected, at 30, 100 and 1000 shards. An agent could have exploited "try face 0 against face 0 first".
+- Fix: per-shard random permutation of face order, plus triangle and vertex order (defence in depth). Regression test: P(i = j) within 3.5 SD of chance on a 100-shard build; face triangles still lie on their plane and are clay-coloured.
+- Added a test that agent-facing outputs (`describe_shard`, inbox) contain no poses, cell ids or plane keys. The plane key is identical for partner faces, so exposing it would give the solution away. It stays internal to the puzzle file.
+- Cached builds in `build/` were rebuilt. Calibration runs above used the pre-fix builds. The greedy agent shuffles its candidates, so face order did not affect it.
+
+### Review pass of the engine
+- Read through `engine.py`. Fixed: `submit()` with an unknown agent id crashed later inside `step()` (now a ValueError at submit time); a custom ownership map wasn't validated (a missing shard gave an unclear KeyError, and a float or out-of-range agent id was accepted). Both tested.
+- Checked and left as is (deterministic, intended): joint-compare acceptance depends on the seeded within-tick order (if the requester's own action resolves first, it is busy and the accept fails); requests can be accepted in ticks t+1 … t+ttl; snapping onto an already-mated face is caught by the collision check (tested).
+- **Cross-process determinism**: same build + 6-agent noisy greedy run under PYTHONHASHSEED 1, 2, 3 → identical puzzle hash, identical final state digest, identical score. Added as a test (subprocesses with different hash seeds).
+
+### Load test of give / joint compare (`ShareAgent`, 100 shards, 10 agents, σ = 0.1, 1500 ticks)
+- `ShareAgent` = greedy + accepts compare requests + occasionally requests one + gives away shards it failed to place in 2 full scans. It is a load test, not a research agent.
+- **Protocol flaw found**: accepting required the requester to be idle in that same tick. Requesters keep working, so 253–269 of ~340 accepts failed with "requester busy" (~76 %). Fix: an accepted compare starts when the requester finishes its current action (the acceptor waits), then both are busy for the cost. Accept success went from 24 % to 98 % (298/303). Test added.
+- With 400-candidate scans, a full scan takes ~800 ticks, so the "give after 2 failed scans" rule never fired in 1500 ticks. With 60-candidate scans, 8 gives happened on a ring. Gives are also covered by the fuzz test.
+- Remaining "busy" errors (~1 %): an agent's own action is pre-empted in the same tick by a neighbour accepting its compare request. Deterministic and intended.
+- All runs replay exactly.
+
+### Design gap (needs a decision, not fixed)
+Joint compare can establish that two **unplaced** shards fit, but `snap` needs a placed target, so they cannot be joined off the vase (no "glue two sherds into a sub-assembly"). Options: (a) keep as is; joint compare is then only information ("place Y right after X"); (b) add a pre-assembly action that fuses two held shards into one rigid group. (b) changes the puzzle (bottom-up assembly) and the scoring path. [INFERENCE] (a) is simpler and keeps the anchors meaningful; (b) is closer to how people actually reassemble pottery.
+
+### More checks
+- **P0 sanity check from BUILD_PLAN**: all shards at their true poses vs the unbroken vase, 5 views: silhouette IoU > 0.999 at each view. Test added.
+- **UV orientation**: my texel lookup (glTF v flipped) agrees with trimesh's own UV→colour conversion to a mean of 0.4/255 per channel; the unflipped alternative differs by 31/255. Test added.
+- **Oracle sweep** (`scripts/oracle_sweep.py`): 27 builds (n ∈ {30, 100, 300} × h ∈ {0, 0.5, 0.9} × 3 seeds), small-world graphs with 6–20 agents. Oracle 100 % on all 27, every log replays exactly. Ticks: 16–21 (n ≤ 100), 53 (n = 300).
+
+### Heterogeneity was confounded with shard count (fixed)
+- Found in the oracle sweep output: with h = 0.5, 30 seeds gave only 22–27 shards and 100 gave 92–93. Measured: at h = 0.5, 4–8 of 30 raw pieces fell under the dust cut (5 % of the *median* volume, which itself shrinks as h rises).
+- Root cause: a fixed cluster width (σ = 2 cm) for every n. At 30 seeds it packed ~13 seeds into a few cm (crumbs that then got merged); at 1000 seeds it was wider than the normal seed spacing (barely any clustering).
+- Fix: σ = 0.5 × uniform seed spacing, where spacing = √(mid-wall area / n). The dust cut is now 2 % of the *mean* shard volume (vase volume / n), a fixed reference.
+- After (3 seeds each): shard count within ~1 % of n at every (n, h), one exception (27 of 30). Size spread (CV) increases with h at every n: about 0.55 / 0.9 / 1.4 for h = 0 / 0.5 / 0.9. h now means the same thing at every shard count. Regression test added.
+- Cached builds rebuilt. Calibration results above were measured on h = 0 puzzles, so they are unaffected.
+
+### Process metrics from logs (`swarm/analysis.py`)
+- The logger now also writes analysis-only `eval` lines: every successful placement with whether it was correct, and every removal. These are ground truth, so they live only in the log; the engine's action results (what an agent could be shown) carry no correctness field (tested).
+- `timeline(log)` builds the correct/wrong curve per tick from the log alone (no replay), plus t50 / t90 / t100, total wrong placements, removals, gives, joint compares, failed actions and actions per agent. Tested against final scores for oracle, random and noisy greedy runs, including a place-then-remove sequence.
+
+### Re-sweeps on the new asset code
+- Oracle sweep v2 (27 builds, n ≤ 300, h ∈ {0, 0.5, 0.9}): **27/27 perfect**, every log replays exactly.
+
+### Scale: 1000 agents on 1000 shards (Barabási–Albert, m = 2)
+- Oracle: all 997 free shards correct in 12 ticks (t50 = 6, t90 = 9), 14.6 s wall time; peak memory 267 MB.
+- Greedy (σ = 0.1, 50-candidate scans): 2.3 s per tick, almost all of it fit computations (~500 new comparisons per tick at 4–10 ms each). Negligible next to LLM latency; for rule-based sweeps a fit cache shared across runs would help (task added).
+- Geometry unit tests added (Haar-uniform rotations, pose inverse, right-handed plane bases, face frames put faces against each other, point–segment distance).
+
+### Persistent fit cache (`swarm/fitcache.py`)
+- SQLite per puzzle (WAL, safe for several processes). Keys are directional (a, fa, b, fb) exactly as the engine asks, so cached runs are **bit-identical** to uncached ones (test compares full action histories and state digests: none / cold / warm). It stamps itself with a fingerprint of the puzzle files and of `fit.py` + `geometry.py`, and wipes itself on mismatch (tested).
+- Benchmark, 100 shards, 10 greedy agents, 800 ticks: no cache 31.4 s, cold cache 31.3 s, **warm 0.1 s**, same final digest. 4 concurrent processes with different seeds wrote one cache without errors; each already got ~60 % hits from the others' entries. Used by `scripts/calibrate.py`.
+
+### Built: communication layer [C] (in `swarm/engine.py`)
+- `submit_message(agent, to, text)`: `to` is a graph neighbour or `"all"` (every neighbour). Messages resolve in each tick before actions (seeded order), land in the recipients' inboxes, and are read next tick. They don't occupy the agent, so it can also take one physical action that tick.
+- Limits: shared token budget for all agents (`token_budget`), per-message cap (`msg_cap_tokens`, default 150 as in BUILD_PLAN), `max_msgs_per_tick` per agent (default 1). Broadcast cost is charged once by default (the text is generated once); `broadcast_charges_per_recipient=True` charges per recipient.
+- Tokenizer: placeholder `approx4` = ⌈UTF-8 bytes / 4⌉ [INFERENCE: rough for English BPE]. Must be swapped for the chosen model's tokenizer before real runs.
+- Logged as `action` lines with a `message` field and its result (tokens, cost, recipients). Replay re-sends them and compares results. The state digest includes tokens used. `timeline()` reports messages sent/failed, message tokens, messages per directed edge.
+- Tests (12): counter, neighbour-only delivery, broadcast cost both ways, cap, shared budget across agents (exact fit and overflow), rate limit, messages don't block actions, bad recipients (non-neighbour, "1", 1.0, None, True), bad text, replay + analysis with the budget running out. The fuzz test now mixes in random valid and invalid messages under a 3000-token budget (budget never exceeded, exact replay).
+- Open (unchanged, now just config values): budget size, cap, tokenizer, broadcast charging, messages per tick.
+
+### Bug 11 (stress, 1000 shards, h = 0.9, seed 1): exactly symmetric face flipped
+- 1 of 3,070 true pairs was snapped rotated 180° (7 mm off). Its face is a 10 × 0.8 mm strip (4 edges, 7.8 mm²) cut straight through the wall, where the mesh's inner and outer facets are parallel. That makes it an exact parallelogram: both orientations fit with ~10 nm residual. Geometry cannot decide; the multi-start fix (bug 7) only helps when the residuals differ.
+- First attempt: break ties (< 1 µm) by **surface continuity** (normal of the shard's own surface on both sides of the seam). That does not decide this case: flipping such a strip is the shard turned inside-out, and the local surface normals map onto each other exactly (both orientations score 1.0).
+- Fix: on ties, surface continuity first, then **seam colour** (glaze vs inner wall, which is what you would see). This affects only which pose `snap` picks among geometrically equivalent ones. The score agents see still follows the texture knob.
+- New per-sample data in faces: `snormals` (surface normal across each boundary sample). Builds were rebuilt; fit caches are invalidated automatically (fit code fingerprint).
+- After: all 3,070 + 3,056 true pairs in two 1000-shard builds align correctly. Synthetic regression test (symmetric strip in 6 random frames); negative control: with colours removed, 2 of 6 come out flipped, so the test catches the bug.
+- [INFERENCE] Residual risk: a symmetric strip whose two ends also have the same colour remains ambiguous, as it would be for a person. Collisions with already-placed neighbours often catch the wrong orientation; the stress sweep keeps checking every true pair.
+
+### Built: replay viewer [H] (`scripts/export_viewer.py`, `scripts/viewer_template.html`)
+- Replays a run log, records every placement/removal with its pose, and writes **one self-contained HTML file** (shard meshes and events embedded; three.js 0.160.0 from jsDelivr). Tick slider, play button, colour modes: glaze / correct–wrong (red wrong, green anchors) / placed-by-agent. Script errors are shown on the page. Example: `docs/viewer_example.html` (30 shards, 10 agents, σ = 0.3).
+- Verification:
+  - Headless Firefox: page and CDN imports load; no WebGL there, and the error is displayed as designed.
+  - The Chrome extension couldn't reach this machine's localhost, and there is no X display, so **actual WebGL pixels are not verified**. Open the file in a normal browser to check.
+  - Logic: `tests/viewer/harness.mjs` runs the page script under Node with the real three.js + jsdom (renderer stubbed) and checks, at **every one of 1,501 ticks**, that the correct/wrong counts and visible shards match `timeline()` from the log, and that every visible shard's matrix equals its logged pose.
+  - Found on the way: the exporter stamped events one tick later than the log's convention, which could show a placement one tick late. Fixed; the all-tick check passes.
+- End-to-end on the build that exposed bug 11 (1000 shards, h = 0.9, seed 1; 100 agents, small-world): oracle 997/997 correct in 41 ticks.
+
+### Stress sweep v5 (after bug 11 fix; checks every true pair's alignment)
+27 builds: n ∈ {100, 300, 1000} × h ∈ {0, 0.5, 0.9} × 3 seeds → **27/27 clean**. The 9 builds at 1000 shards hold 27,700+ true pairs, all aligned correctly (with the volume, partner, watertightness, connectivity and anchor checks).
+
+## Session summary (2026-12-09 → 12-10)
+- Built: asset pipeline [A], world engine [B], comms layer [C], scoring [F], logs + replay + process metrics [G], replay viewer [H], fit cache, baselines, calibration, stress/oracle sweeps.
+- 123 tests. Every bug found has a regression test.
+- **11 bugs found by testing and fixed**: greedy never snapping in time, dust merge dropping a real face, ICP under-converging, order-dependent score, self-collision, near-coplanar sliver mismatch, flipped near-symmetric faces, float/bool/empty actions, plus the exactly symmetric strip.
+- **Also fixed**: a joint-compare protocol flaw (76 % of accepts failing), two leaks (face index order; plane keys kept out of observations), and heterogeneity changing the shard count.
+- Not verified: the viewer's WebGL rendering in a real browser (its logic is verified tick by tick).
+- Open decisions are listed at the top of `TASKS.md`.

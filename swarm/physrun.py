@@ -37,7 +37,7 @@ def count_physical(world: World, table: PhysicalTable) -> tuple[int, int]:
 
 
 def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60.0, logger=None,
-                 recorder=None, stop_when_idle: int = 20):
+                 recorder=None, stop_when_idle: int = 20, decide=None):
     world.timer = table
     max_ticks = int(round(seconds / table.c.tick_s))
     policy = (lambda a: agents[a]) if isinstance(agents, dict) else (lambda a: agents)
@@ -60,12 +60,12 @@ def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60
                 hook(world, a)
         sent = len(world._pending_msgs)
         submitted = 0
-        for a in world.agents:
-            if world.is_idle(a) and a not in pending:
-                act = policy(a).act(world, a)
-                if act is not None:
-                    world.submit(a, act)
-                    submitted += 1
+        ready = [a for a in world.agents if world.is_idle(a) and a not in pending]
+        decisions = decide(world, ready) if decide else ((a, policy(a).act(world, a)) for a in ready)
+        for a, act in decisions:
+            if act is not None:
+                world.submit(a, act)
+                submitted += 1
         pending.update(world.step())
         n_ev = len(table.place_events)
         table.advance(world)
@@ -157,26 +157,32 @@ class Recorder:
 
     def close(self):
         """Render all snapshots in parallel and encode the video."""
-        from concurrent.futures import ProcessPoolExecutor
-        W, H = self.scene["size"]
-        proc = subprocess.Popen(
-            ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-             "-r", str(self.fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", self.path],
-            stdin=subprocess.PIPE)
-        try:
-            with ProcessPoolExecutor(self.workers, initializer=_render_init, initargs=(self.scene,)) as ex:
-                for img in ex.map(_render_frame, self.snaps, chunksize=4):
-                    proc.stdin.write(img)
-                    self.last = img
-        except BrokenPipeError:
-            raise RuntimeError(f"ffmpeg exited with code {proc.poll()} while encoding") from None
-        finally:
-            proc.stdin.close()
-            proc.wait()
-        if self.last is not None:
-            self.last = np.frombuffer(self.last, np.uint8).reshape(H, W, 3)
+        self.last = encode_snapshots(self.path, self.scene, self.fps, self.workers, self.snaps)
         self.n_frames = len(self.snaps)
         self.snaps = []
+
+
+def encode_snapshots(path, scene, fps, workers, snapshots):
+    """Render recorded poses in the standard table and vase views."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    width, height = scene["size"]
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
+         f"{width}x{height}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-crf", "23", str(path)], stdin=subprocess.PIPE)
+    last = None
+    try:
+        with ProcessPoolExecutor(workers, initializer=_render_init, initargs=(scene,)) as pool:
+            for frame in pool.map(_render_frame, snapshots, chunksize=4):
+                proc.stdin.write(frame)
+                last = frame
+    finally:
+        proc.stdin.close()
+        code = proc.wait()
+    if code:
+        raise RuntimeError(f"ffmpeg exited with code {code} while encoding")
+    return np.frombuffer(last, np.uint8).reshape(height, width, 3) if last is not None else None
 
 
 # ---- render workers (one scene per process)
@@ -195,7 +201,7 @@ def _render_init(scene):
     g = nx.Graph()
     g.add_nodes_from(range(scene["n_agents"]))
     g.add_edges_from(tuple(e) for e in scene["edges"])
-    w = World(pz, g, EngineConfig(seed=scene["seed"]))
+    w = World(pz, g, EngineConfig(seed=scene["seed"]), ownership=scene.get("ownership"))
     vase = load_vase(scene["vase_path"]) if scene["vase_path"] else None
     tb = PhysicalTable(w, PhysicsConfig(**scene["physics"]), vase=vase)
     W, H = scene["size"]
@@ -231,8 +237,15 @@ def _render_frame(snap) -> bytes:
         img = pb.getCameraImage(w, R["H"], view, proj, renderer=pb.ER_TINY_RENDERER,
                                 lightDirection=[0.6, -0.8, 1.6], shadow=1, physicsClientId=cid)[2]
         return np.reshape(np.asarray(img, np.uint8), (R["H"], w, 4))[:, :, :3]
-    im = Image.fromarray(np.concatenate([shot(R["w1"], R["view"], R["proj"]),
-                                         shot(R["W"] - R["w1"], R["view2"], R["proj2"])], axis=1))
+    # When every hand and shard is stationary the camera image stays identical.
+    # Keep the pristine image separate from per-frame messages and HUD overlays.
+    scene_key = (snap["poses"].tobytes(), snap["hands"].tobytes())
+    if scene_key != R.get("camera_key"):
+        R["camera_image"] = Image.fromarray(np.concatenate([
+            shot(R["w1"], R["view"], R["proj"]),
+            shot(R["W"] - R["w1"], R["view2"], R["proj2"])], axis=1))
+        R["camera_key"] = scene_key
+    im = R["camera_image"].copy()
     d = ImageDraw.Draw(im)
     d.line([(R["w1"], 0), (R["w1"], R["H"])], fill=(255, 255, 255), width=2)
     st = R["st"]

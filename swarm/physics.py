@@ -34,6 +34,7 @@ import pybullet as pb
 from scipy.spatial.transform import Rotation as Rot
 
 from .engine import World
+from .motion import HAND_ACCEL, HAND_SPEED, ROT_SPEED, SPEED_FACTOR, duration
 
 # vase frame (y up) -> world (z up): rotate +90 deg about x
 R_WV = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
@@ -53,10 +54,10 @@ class PhysicsConfig:
     table_radius: float = 0.95
     station_radius: float = 0.58
     spot_spacing: float = 0.10
-    hand_speed: float = 0.6        # m/s peak, human baseline [INFERENCE: unhurried reaching]
-    hand_accel: float = 2.5        # m/s^2 peak, human baseline
-    rot_speed: float = 6.0         # rad/s peak (wrist), human baseline
-    speed_factor: float = 2.0      # hands move this many times faster than the human baseline
+    hand_speed: float = HAND_SPEED # m/s peak, human baseline [INFERENCE: unhurried reaching]
+    hand_accel: float = HAND_ACCEL # m/s^2 peak, human baseline
+    rot_speed: float = ROT_SPEED   # rad/s peak (wrist), human baseline
+    speed_factor: float = SPEED_FACTOR  # hands move this many times faster than the human baseline
                                    # (user, 2026-12-10: 2x). Speeds scale by f, accelerations by
                                    # f^2, so every motion takes 1/f of the human time.
     t_grasp: float = 0.3           # s to pick a shard up
@@ -77,11 +78,8 @@ class PhysicsConfig:
 def minjerk_duration(dist: float, angle: float, c: PhysicsConfig) -> float:
     """Shortest min-jerk duration with peak speed <= hand_speed (peak = 1.875 L/T), peak
     acceleration <= hand_accel (peak = 5.774 L/T^2) and peak rotation speed <= rot_speed."""
-    if dist <= 1e-9 and angle <= 1e-9:
-        return 0.0
     f = c.speed_factor
-    return max(1.875 * dist / (c.hand_speed * f), math.sqrt(5.774 * dist / (c.hand_accel * f * f)),
-               1.875 * angle / (c.rot_speed * f), 0.05)
+    return duration(dist, angle, c.hand_speed * f, c.hand_accel * f * f, c.rot_speed * f)
 
 
 def minjerk_s(tau: float) -> float:
