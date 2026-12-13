@@ -48,10 +48,15 @@ def run(root, private, out, host, config, *, solo_series=False):
     )
     # Pin the interface across all five games, including a series started on an earlier revision.
     contract = {"action_contract_revision": 1, "inspection_action": "inspect_edges"}
+    series_manual = 4
     if solo_series and n > 1:
         with (out / "trial-01.jsonl").open() as first:
-            if not json.loads(first.readline())["manifest"].get("action_contract_revision"):
+            first_manifest = json.loads(first.readline())["manifest"]
+            series_manual = first_manifest["solo_manual_revision"]
+            if not first_manifest.get("action_contract_revision"):
                 contract = {}
+    if solo and not solo_series:
+        contract["solo_guidance_revision"] = 4
     goal.update(contract)
     goal["action_history_revision"] = 1
     if solo:
@@ -60,7 +65,7 @@ def run(root, private, out, host, config, *, solo_series=False):
     if solo_series:
         if not solo or config.fit_noise != 0.1 or not 1 <= n <= 5:
             raise ValueError("The five-game manual applies to a single agent with 10% fit noise")
-        goal.update(solo_manual_revision=3, iteration=n,
+        goal.update(solo_manual_revision=series_manual, iteration=n,
                     scoring="Five solo games. Only game five is scored by time to complete the vase.")
         if n > 1:
             previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
@@ -110,7 +115,7 @@ def run(root, private, out, host, config, *, solo_series=False):
         if solo_series:
             from swarm.assembly_protocol import rules_for
             manual = rules_for(goal)
-            manifest.update(solo_manual_revision=3, series_length=5,
+            manifest.update(solo_manual_revision=series_manual, series_length=5,
                             manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
             if n == 1:
                 (out / "agent-README.md").write_text(manual)

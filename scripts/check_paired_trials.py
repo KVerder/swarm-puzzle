@@ -202,6 +202,8 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.add("inventory_reports")
                 if meta.get("single_attempt"):
                     expected_fields.update(("single_attempt","fit_noise"))
+                if meta.get("solo_guidance_revision"):
+                    expected_fields.add("solo_guidance_revision")
                 if meta.get("cost_quote_revision") and not meta.get("solo_manual_revision"):
                     expected_fields.add("cost_quote_revision")
                 if meta.get("action_contract_revision"):
@@ -212,7 +214,7 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.add("inspection_intent")
                 if meta.get("action_history_revision"):
                     expected_fields.add("action_history")
-                if meta.get("solo_manual_revision") in (1, 2, 3):
+                if meta.get("solo_manual_revision") in (1, 2, 3, 4):
                     expected_fields.update(("solo_manual_revision", "your_turn"))
                 if meta.get("solo_diagnostic"):
                     expected_fields.add("solo_diagnostic")

@@ -30,7 +30,7 @@ def run(args):
             wire = deepcopy(exchange["decision"])
             request = wire["request"]
             request["format"] = relabel(request["format"], name)
-            request["messages"][0]["content"] = solo_manual().replace("inspect_edges", name)
+            request["messages"][0]["content"] = solo_manual(3).replace("inspect_edges", name)
             request["messages"][1]["content"] = json.dumps(relabel(prior, name), separators=(",", ":"))
             cmd = relabel(price_view["selected_command"], name)
             wire["response"]["message"]["content"] = json.dumps(cmd, separators=(",", ":"))

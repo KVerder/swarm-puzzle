@@ -98,11 +98,13 @@ DISCOVERY_RULES = (
 
 
 @cache
-def solo_manual(revision=3):
+def solo_manual(revision=4):
     if revision == 1:
         return (Path(__file__).resolve().parents[1] / "results/v2/solo-five-readme/agent-README.md").read_text()
     if revision == 2:
         return (Path(__file__).resolve().parents[1] / "results/v2/solo-five-quoted/agent-README.md").read_text()
+    if revision == 3:
+        return (Path(__file__).resolve().parents[1] / "results/v2/solo-five-inspect/agent-README.md").read_text()
     return (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
 
 
@@ -114,7 +116,7 @@ HISTORY_GUIDE = (
 
 
 def _base_rules(observation):
-    if observation.get("solo_manual_revision") in (1, 2, 3):
+    if observation.get("solo_manual_revision") in (1, 2, 3, 4):
         return solo_manual(observation["solo_manual_revision"])
     history_guide = HISTORY_GUIDE if "action_history" in observation else ""
     if observation.get("solo_diagnostic"):
@@ -122,7 +124,7 @@ def _base_rules(observation):
         if "fit_noise" in observation:
             rules = rules.replace("0.10 noise", f"{observation['fit_noise']:.3g} noise")
         if observation.get("cost_quote_revision"):
-            rules += "\n" + solo_manual(3 if observation.get("inspection_action") else 2).split("## Calculate the cost before you act", 1)[1].split("## Choose your next move", 1)[0]
+            rules += "\n" + solo_manual(observation.get("solo_guidance_revision", 3) if observation.get("inspection_action") else 2).split("## Calculate the cost before you act", 1)[1].split("## Choose your next move", 1)[0]
         if observation.get("inspection_action"):
             rules = rules.replace(" fit(source,target)", " inspect_edges(source,target)")
             rules += " Edge similarity is on a 0 to 1 scale: 0 is poorest, 1 is closest. Higher is better. Inspection alone attaches zero pieces."

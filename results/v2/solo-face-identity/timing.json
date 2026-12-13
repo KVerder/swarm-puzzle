@@ -1,0 +1,45 @@
+{
+  "comparison_ms": {
+    "all": {
+      "n": 723,
+      "mean": 10.205055102351315,
+      "median": 0.002966,
+      "p95": 47.887349099999994
+    },
+    "aligned": {
+      "n": 222,
+      "mean": 33.229261018018015,
+      "median": 29.424314000000003,
+      "p95": 72.17890174999997
+    },
+    "cached": {
+      "n": 84,
+      "mean": 0.002395345238095238,
+      "median": 0.0023344999999999998,
+      "p95": 0.003663999999999999
+    },
+    "area_rejected": {
+      "n": 417,
+      "mean": 0.002776220623501199,
+      "median": 0.002244,
+      "p95": 0.0043208
+    }
+  },
+  "archived_ollama_mean_seconds": {
+    "decision": {
+      "total_duration": 2.556476469107884,
+      "prompt_eval_duration": 2.151028012427386,
+      "eval_duration": 0.32483254770954356
+    },
+    "cost_review": {
+      "total_duration": 0.9770492102489626,
+      "prompt_eval_duration": 0.8294833236265561,
+      "eval_duration": 0.08513325307468879
+    },
+    "prediction": {
+      "total_duration": 2.4923242690954357,
+      "prompt_eval_duration": 2.3433171327634854,
+      "eval_duration": 0.09635409543568466
+    }
+  }
+}

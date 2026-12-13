@@ -47,8 +47,19 @@ def test_five_game_solo_manual_is_the_model_facing_contract():
     from swarm.assembly_protocol import solo_manual
 
     manual = (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
-    assert rules_for({"solo_diagnostic": True, "solo_manual_revision": 3}) == manual
+    assert rules_for({"solo_diagnostic": True, "solo_manual_revision": 4}) == manual
     assert solo_manual() == manual
     assert "Game 5 determines your score" in manual
     assert "same pair returns the same reading" in manual
     assert "single attempt is scored" in rules_for({"solo_diagnostic": True})
+
+
+def test_solo_instructions_distinguish_exact_rejection_from_command_cancellation():
+    from swarm.assembly_protocol import solo_manual
+    once = rules_for({"solo_diagnostic": True, "inspection_action": "inspect_edges",
+                      "cost_quote_revision": 1, "solo_guidance_revision": 4})
+    for text in (once, solo_manual(4)):
+        assert "Both edges on the bench" in text and "join(source, target)" in text
+        assert "permanently rules out that exact pair of faces" in text
+        assert "rejection before testing gives no verdict" in text
+    assert "Choose the exact test" not in solo_manual(3)

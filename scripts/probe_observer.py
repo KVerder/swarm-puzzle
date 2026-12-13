@@ -46,7 +46,7 @@ def run(args):
     if args.condition == "prediction":
         from swarm.assembly_protocol import solo_manual
         manifest.update(pre_action_prediction=True, inspection_action="inspect_edges", solo_manual_revision=3,
-                        manual_sha256=hashlib.sha256(solo_manual().encode()).hexdigest())
+                        manual_sha256=hashlib.sha256(solo_manual(3).encode()).hexdigest())
     data = (root / "observations-05.json").read_bytes()
     assert hashlib.sha256(data).hexdigest() == manifest["digest"]
     public = json.loads(data)

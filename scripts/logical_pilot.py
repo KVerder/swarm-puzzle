@@ -483,11 +483,13 @@ def trial(
                 observation.update(solo_diagnostic=True, actions=list(assembly_protocol.SOLO_ACTIONS),
                                    scoring=assembly_protocol.SOLO_GOAL,
                                    memory_condition="Single trial with your own current plan and notes.")
+            if moving and manifest.get("solo_guidance_revision"):
+                observation["solo_guidance_revision"] = manifest["solo_guidance_revision"]
             if moving and manifest.get("cost_quote_revision") and not manifest.get("solo_manual_revision"):
                 observation["cost_quote_revision"] = manifest["cost_quote_revision"]
             if history is not None:
                 observation["action_history"] = history.view(agent)
-            if moving and manifest.get("solo_manual_revision") in (1, 2, 3):
+            if moving and manifest.get("solo_manual_revision") in (1, 2, 3, 4):
                 observation.update(
                     solo_manual_revision=manifest["solo_manual_revision"],
                     scoring="Five solo games. Only game five is scored by time to complete the vase.",
