@@ -39,6 +39,14 @@ a private note. Use actual IDs from your observation. There is no wait action.""
 OPERATIONS = (*ACTIONS, "request_collaboration", "accept_collaboration", "end_collaboration")
 
 
+def rules_for(observation):
+    if "outgoing_requests" in observation:
+        return RULES + (" The requests list is incoming. outgoing_requests lists your own pending proposals."
+                        " Re-sending one reminds its recipient using the same ID. When helping with an open"
+                        " request, choose a face on a different available piece for that particular request.")
+    return RULES
+
+
 def reply_schema(obs):
     """Constrain argument types and request addresses, without suggesting a pair."""
     fields = {
@@ -88,7 +96,7 @@ def reply_schema(obs):
     common = ["message", "to", "note"]
     variants = []
 
-    def add(verb, names, extra=(), request_ids=None):
+    def add(verb, names, extra=(), request_ids=None, target_values=None):
         props = {"action": {"const": verb}}
         for key in (*names, *extra, *common):
             props[key] = {"type": "integer", "enum": request_ids} if key == "request" else fields[key]
@@ -98,7 +106,7 @@ def reply_schema(obs):
                 return
             props["source"] = {"type": "string", "enum": list(dict.fromkeys(values))}
         if "target" in props:
-            values = targets.get(verb, held + vase)
+            values = targets.get(verb, held + vase) if target_values is None else target_values
             if not values and "target" in names:
                 return
             if values:
@@ -119,6 +127,22 @@ def reply_schema(obs):
             continue
         add(verb, names, ["target"] if verb == "request_compare" else [])
     for verb in ("accept_compare", "accept_transfer", "accept_collaboration", "decline"):
+        if verb == "accept_compare" and "outgoing_requests" in obs:
+            for request in obs["requests"]:
+                if request["accept_action"] != verb:
+                    continue
+                if len(request["pair"]) == 2:
+                    add(verb, ["request"], request_ids=[request["request"]])
+                    continue
+                sender_faces = obs["neighbour_faces"][str(request["requester"])]
+                if request["pair"][0] not in sender_faces:
+                    continue
+                shown_group = set(request["shown_shards"])
+                candidates = [
+                    f for f in held + vase + sender_faces if int(f.split(".")[0]) not in shown_group
+                ]
+                add(verb, ["request", "target"], request_ids=[request["request"]], target_values=candidates)
+            continue
         for needs_target in (False, True):
             ids = [
                 r["request"]
@@ -134,6 +158,7 @@ def reply_schema(obs):
 class AssemblyTable(TableActions):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.request_ledger = False
         self.agreements = {}
         self.now = 0.0
 
@@ -150,7 +175,14 @@ class AssemblyTable(TableActions):
         obs["actions"] = list(OPERATIONS)
         obs["collaboration"] = self.partner(agent)
         obs["requests"] = [dict(q) for q in obs["requests"]]
+        if self.request_ledger:
+            obs["outgoing_requests"] = [
+                dict(q, status="pending") for q in self.requests.values() if q["requester"] == agent
+            ]
         for q in obs["requests"]:
+            if self.request_ledger and q["kind"] == "request_compare":
+                q["shown_shards"] = self.group(int(q["pair"][0].split(".")[0]))
+
             q["accept_action"] = {
                 "request_compare": "accept_compare",
                 "request_collaboration": "accept_collaboration",
@@ -219,14 +251,21 @@ class AssemblyTable(TableActions):
                 if type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds <= 0:
                     raise ValueError("supply a positive duration")
                 event["seconds"] = seconds
-            if any(
-                r["kind"] == kind
-                and r["requester"] == agent
-                and r["recipient"] == n
-                and r.get("pair") == event.get("pair")
-                for r in self.requests.values()
-            ):
-                raise ValueError("same request already pending with this neighbour")
+            for pending in self.requests.values():
+                if (pending["kind"], pending["requester"], pending["recipient"], pending.get("pair")) != (
+                    kind,
+                    agent,
+                    n,
+                    event.get("pair"),
+                ):
+                    continue
+                if not self.request_ledger:
+                    raise ValueError("same request already pending with this neighbour")
+                if pending.get("seconds") != event.get("seconds"):
+                    continue
+                event.pop("request_kind")
+                event.update(request=pending["request"], reminder=True)
+                return event, True
             self.next_request += 1
             return event, True
         if kind in ("accept_compare", "accept_collaboration"):
@@ -260,7 +299,14 @@ class AssemblyTable(TableActions):
 
     def complete(self, e, result, evidence, inbox, failures, occupied, measure):
         value = super().complete(e, result, evidence, inbox, failures, occupied, measure)
-        if "request_kind" in e:
+        if e.get("reminder"):
+            pending = self.requests.get(e["request"])
+            if pending is not None:
+                inbox[e["recipient"]].append(dict(pending, reminder=True))
+            inbox[e["agent"]][-1]["status"] = (
+                "reminder delivered" if pending is not None else "already resolved"
+            )
+        elif "request_kind" in e:
             q = self.requests[e["request"]]
             q.update({k: e[k] for k in ("shown_edge", "seconds") if k in e})
             inbox[e["agent"]][-1]["status"] = "delivered; awaiting recipient decision"

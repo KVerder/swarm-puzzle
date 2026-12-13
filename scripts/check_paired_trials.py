@@ -172,6 +172,7 @@ def replay(log, asset, public, notes, previous_header):
             }
             if meta.get("motion_revision",1) >= 3:
                 expected_fields.update(("collaboration","iteration","memory_condition"))
+                if meta.get("request_revision",1)>=2: expected_fields.add("outgoing_requests")
                 packet=row["reply"]["_audit"]["request"]
                 if json.loads(packet["messages"][-1]["content"]) != observation or "tools" in packet:
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
@@ -216,6 +217,9 @@ def replay(log, asset, public, notes, previous_header):
             nominations[agent] = (reply.get("action"), [reply.get("source"), reply.get("target")])
             attempts["decisions"] += 1
             choices[agent].append(row)
+        elif row["type"] == "model_error":
+            choices[row["agent"]].append(row)
+            attempts["model_errors"] += 1
         elif row["type"] == "scheduled" and row["kind"] in ("fit", "snap"):
             if nominations.pop(row["agent"], None) != (row["kind"], row["pair"]):
                 raise ValueError("action or operands differ from the agent's own reply")
@@ -253,6 +257,8 @@ def replay(log, asset, public, notes, previous_header):
 
     def recorded(host, observation, timeout):
         old = choices[observation["agent"]].popleft()
+        if old["type"]=="model_error":
+            raise OSError(old["error"])
         if old["observation"] != observation:
             raise ValueError("observations diverged during replay")
         return old["reply"]

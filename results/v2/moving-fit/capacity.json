@@ -1,0 +1,344 @@
+{
+  "gpu": "RTX 3080",
+  "vram_mib": 10240,
+  "ram_kib": 31935172,
+  "method": "One synchronized group of archived real puzzle requests per configuration; includes cold model load. Not a steady-state throughput benchmark.",
+  "benchmarks": [
+    {
+      "cache": "F16",
+      "slots": 4,
+      "active_slot_ids": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "context_per_slot": 8192,
+      "gpu_layers": 33,
+      "layers": 33,
+      "allocated_bytes": 8721562336,
+      "gpu_bytes": 8721562336,
+      "batch_seconds": 3.688369376992341,
+      "worker_measurements": [
+        {
+          "worker": 0,
+          "seconds": 3.4945037459838204,
+          "tokens": 33
+        },
+        {
+          "worker": 1,
+          "seconds": 3.688369376992341,
+          "tokens": 44
+        },
+        {
+          "worker": 2,
+          "seconds": 3.6226412830292247,
+          "tokens": 44
+        },
+        {
+          "worker": 3,
+          "seconds": 3.552016655972693,
+          "tokens": 44
+        }
+      ]
+    },
+    {
+      "cache": "F16",
+      "slots": 5,
+      "active_slot_ids": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "context_per_slot": 8192,
+      "gpu_layers": 30,
+      "layers": 33,
+      "allocated_bytes": 9648660807,
+      "gpu_bytes": 8963552706,
+      "batch_seconds": 5.67010880401358,
+      "worker_measurements": [
+        {
+          "worker": 0,
+          "seconds": 5.526507861970458,
+          "tokens": 44
+        },
+        {
+          "worker": 1,
+          "seconds": 5.437092082982417,
+          "tokens": 44
+        },
+        {
+          "worker": 2,
+          "seconds": 5.332743623992428,
+          "tokens": 44
+        },
+        {
+          "worker": 3,
+          "seconds": 5.67010880401358,
+          "tokens": 44
+        },
+        {
+          "worker": 4,
+          "seconds": 5.60338928794954,
+          "tokens": 44
+        }
+      ]
+    },
+    {
+      "cache": "F16",
+      "slots": 6,
+      "active_slot_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "context_per_slot": 8192,
+      "gpu_layers": 27,
+      "layers": 33,
+      "allocated_bytes": 10756261149,
+      "gpu_bytes": 8981923757,
+      "batch_seconds": 8.459763942984864,
+      "worker_measurements": [
+        {
+          "worker": 0,
+          "seconds": 7.635044439986814,
+          "tokens": 33
+        },
+        {
+          "worker": 1,
+          "seconds": 8.459763942984864,
+          "tokens": 44
+        },
+        {
+          "worker": 2,
+          "seconds": 7.801480773021467,
+          "tokens": 44
+        },
+        {
+          "worker": 3,
+          "seconds": 8.338678435015026,
+          "tokens": 44
+        },
+        {
+          "worker": 4,
+          "seconds": 7.996468299999833,
+          "tokens": 44
+        },
+        {
+          "worker": 5,
+          "seconds": 7.855814162001479,
+          "tokens": 33
+        }
+      ]
+    },
+    {
+      "cache": "Q8_0",
+      "slots": 8,
+      "active_slot_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "context_per_slot": 8192,
+      "gpu_layers": 31,
+      "layers": 33,
+      "allocated_bytes": 9456708484,
+      "gpu_bytes": 8775029227,
+      "batch_seconds": 12.237700555997435,
+      "worker_measurements": [
+        {
+          "worker": 0,
+          "seconds": 11.786758786009159,
+          "tokens": 44
+        },
+        {
+          "worker": 1,
+          "seconds": 12.237700555997435,
+          "tokens": 44
+        },
+        {
+          "worker": 2,
+          "seconds": 12.017852430988569,
+          "tokens": 44
+        },
+        {
+          "worker": 3,
+          "seconds": 11.294457559008151,
+          "tokens": 33
+        },
+        {
+          "worker": 4,
+          "seconds": 12.177273134991992,
+          "tokens": 44
+        },
+        {
+          "worker": 5,
+          "seconds": 11.140444203047082,
+          "tokens": 33
+        },
+        {
+          "worker": 6,
+          "seconds": 11.906816864036955,
+          "tokens": 44
+        },
+        {
+          "worker": 7,
+          "seconds": 11.846733446000144,
+          "tokens": 33
+        }
+      ]
+    },
+    {
+      "cache": "Q8_0",
+      "slots": 9,
+      "active_slot_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "context_per_slot": 8192,
+      "gpu_layers": 29,
+      "layers": 33,
+      "allocated_bytes": 9725479482,
+      "gpu_bytes": 8763662662,
+      "batch_seconds": 10.245017267996445,
+      "worker_measurements": [
+        {
+          "worker": 0,
+          "seconds": 9.192554281966295,
+          "tokens": 33
+        },
+        {
+          "worker": 1,
+          "seconds": 8.360028273949865,
+          "tokens": 33
+        },
+        {
+          "worker": 2,
+          "seconds": 10.245017267996445,
+          "tokens": 44
+        },
+        {
+          "worker": 3,
+          "seconds": 9.586870002967771,
+          "tokens": 44
+        },
+        {
+          "worker": 4,
+          "seconds": 9.783070642035455,
+          "tokens": 33
+        },
+        {
+          "worker": 5,
+          "seconds": 9.427401007036678,
+          "tokens": 33
+        },
+        {
+          "worker": 6,
+          "seconds": 9.66208507498959,
+          "tokens": 33
+        },
+        {
+          "worker": 7,
+          "seconds": 8.736259927973151,
+          "tokens": 33
+        },
+        {
+          "worker": 8,
+          "seconds": 10.159212080994621,
+          "tokens": 44
+        }
+      ]
+    },
+    {
+      "cache": "Q8_0",
+      "slots": 10,
+      "active_slot_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "context_per_slot": 8192,
+      "gpu_layers": 27,
+      "layers": 33,
+      "allocated_bytes": 10348910344,
+      "gpu_bytes": 8712051752,
+      "batch_seconds": 13.778098153998144,
+      "worker_measurements": [
+        {
+          "worker": 0,
+          "seconds": 10.704884362989105,
+          "tokens": 33
+        },
+        {
+          "worker": 1,
+          "seconds": 13.778098153998144,
+          "tokens": 44
+        },
+        {
+          "worker": 2,
+          "seconds": 13.372831261018291,
+          "tokens": 44
+        },
+        {
+          "worker": 3,
+          "seconds": 13.209967828996014,
+          "tokens": 33
+        },
+        {
+          "worker": 4,
+          "seconds": 12.326491252984852,
+          "tokens": 44
+        },
+        {
+          "worker": 5,
+          "seconds": 12.863966697012074,
+          "tokens": 44
+        },
+        {
+          "worker": 6,
+          "seconds": 11.702101872011553,
+          "tokens": 33
+        },
+        {
+          "worker": 7,
+          "seconds": 13.567328315984923,
+          "tokens": 44
+        },
+        {
+          "worker": 8,
+          "seconds": 11.616614578990266,
+          "tokens": 44
+        },
+        {
+          "worker": 9,
+          "seconds": 13.157948940992355,
+          "tokens": 44
+        }
+      ]
+    }
+  ]
+}

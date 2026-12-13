@@ -35,6 +35,7 @@ def publish(root, dest):
         counts = Counter()
         checks = []
         traffic = Counter()
+        completion_reasons = {phase: Counter() for phase in ("decisions", "plans", "reflections")}
         for trial, score in zip(audit[name], scores, strict=True):
             counts.update(trial["counts"])
             checks.extend(trial["paired_comparison_snap_seconds"])
@@ -44,9 +45,15 @@ def publish(root, dest):
             for r in records:
                 if r["type"] == "completed" and r["kind"] == "message":
                     traffic["directed_message_deliveries"] += len(r["recipients"])
+            for phase, prefix in (("plans", "before"), ("reflections", "strategy")):
+                for packet in json.loads((group / f"{prefix}-{score['trial']:02}.json").read_text()):
+                    completion_reasons[phase][packet["response"].get("done_reason", "unknown")] += 1
             incoming = 0
             for r in records:
                 if r["type"] == "decision":
+                    completion_reasons["decisions"][
+                        r["reply"]["_audit"]["response"].get("done_reason", "unknown")
+                    ] += 1
                     incoming += any(q["kind"] == "request_compare" for q in r["observation"]["requests"])
             row = {k: v for k, v in score.items() if k != "tokens"}
             row.update(
@@ -69,13 +76,16 @@ def publish(root, dest):
         usage = Counter()
         for s in scores:
             usage.update(s["tokens"])
+        n_agents = last[0]["agents"]
+        max_edges = n_agents * (n_agents - 1) // 2
         summary[name] = dict(
             agents=last[0]["agents"],
             edges=len(last[0]["edges"]),
-            density=2 * len(last[0]["edges"]) / (last[0]["agents"] * (last[0]["agents"] - 1)),
+            density=len(last[0]["edges"]) / max_edges if max_edges else 0.0,
             decisions=sum(s["decisions"] for s in scores),
             counts=dict(counts),
             traffic=dict(traffic),
+            model_completion_reasons=completion_reasons,
             trials_solved=sum(s["solve_seconds"] is not None for s in scores),
             max_trial_compute_seconds=max(s["compute_seconds"] for s in scores),
             final_score=scores[-1],
@@ -92,7 +102,7 @@ def publish(root, dest):
         shutil.copy2(group / "final-trial.mp4", dest / f"{name}-trial-10.mp4")
         shutil.copy2(group / "solve-times.png", dest / f"{name}-times.png")
     with (dest / "scores.csv").open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=ledger[0])
+        writer = csv.DictWriter(f, lineterminator="\n", fieldnames=dict.fromkeys(key for row in ledger for key in row))
         writer.writeheader()
         writer.writerows(ledger)
     write(dest / "summary.json", summary)

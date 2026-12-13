@@ -190,3 +190,33 @@ def test_schema_addresses_existing_requests_and_keeps_faces_unranked(assembly):
     accept = variants["accept_compare"]
     assert accept["properties"]["request"]["enum"] == [q["request"]] and "target" in accept["required"]
     assert set(variants["message"]["properties"]["to"]["enum"]) == {"0", "2", "all"}
+
+
+def test_duplicate_reminder_is_delivered_once_and_cannot_reopen_a_resolved_request(assembly):
+    t = assembly
+    t.request_ledger = True
+    ask = {"action": "request_compare", "source": "1.1", "neighbour": 1}
+    q, *_ = exercise(t, 0, ask)
+    assert t.observed(0, set(), set(), [])["outgoing_requests"][0]["request"] == q["request"]
+    reminder, _, inboxes, _ = exercise(t, 0, ask)
+    assert reminder["reminder"] and inboxes[1][0]["request"] == q["request"] and len(t.requests) == 1
+    late, _ = t.plan(0, ask, ["1.1"], [], set(), set(), [], None, False)
+    exercise(t, 1, {"action": "decline", "request": q["request"]})
+    inboxes = defaultdict(list)
+    t.complete(late, True, {}, inboxes, {}, set(), None)
+    assert not t.requests and not inboxes[1] and inboxes[0][-1]["status"] == "already resolved"
+
+
+def test_open_request_schema_excludes_shown_piece_and_unrelated_neighbours(assembly):
+    from swarm.assembly_protocol import reply_schema
+
+    t = assembly
+    t.request_ledger = True
+    q, *_ = exercise(t, 0, {"action": "request_compare", "source": "1.1", "neighbour": 1})
+    obs = t.observed(1, set(), set(), [])
+    obs.update(held=[["3.0", 1, 2], ["3.1", 1, 2]], on_vase=[["0.0", 1, 2]], neighbours=[0, 2])
+    accept = next(
+        s for s in reply_schema(obs)["anyOf"] if s["properties"]["action"]["const"] == "accept_compare"
+    )
+    assert accept["properties"]["request"]["enum"] == [q["request"]]
+    assert set(accept["properties"]["target"]["enum"]) == {"0.0", "2.0", "2.1", "3.0", "3.1"}

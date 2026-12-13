@@ -1,0 +1,17 @@
+{
+  "pid_namespace_isolated": true,
+  "mount_namespace_isolated": true,
+  "model_store_visible": true,
+  "project_visible": false,
+  "answer_file_visible": false,
+  "evidence_mounts": [
+    "/dev",
+    "/etc",
+    "/models",
+    "/proc",
+    "/sys",
+    "/tmp",
+    "/usr"
+  ],
+  "endpoint": "loopback; no tools in chat requests; cloud disabled"
+}

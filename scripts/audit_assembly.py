@@ -10,7 +10,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from scripts.check_paired_trials import audit_full_events, rows
-from swarm.assembly_protocol import RULES, reply_schema
+from swarm.assembly_protocol import rules_for, reply_schema
 from swarm.full_actions import TableActions, pose_matrix
 
 
@@ -155,7 +155,7 @@ def verify_calls(records, plans, reflections, score, previous_total):
         obs = json.loads(req["messages"][1]["content"])
         if (
             obs != r["observation"]
-            or req["messages"][0]["content"] != RULES
+            or req["messages"][0]["content"] != rules_for(obs)
             or req["format"] != reply_schema(obs)
             or "tools" in req
         ):

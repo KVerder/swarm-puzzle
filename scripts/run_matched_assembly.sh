@@ -27,4 +27,4 @@ done
 test "$ready" -eq 1
 timeout --kill-after=2s 1797s .venv/bin/python scripts/paired_trials.py \
     "$results_dir" "$private_assets" --host "http://$OLLAMA_HOST" --agents 10 \
-    --graph ring --trial-seconds 32 --final-seconds 180
+    --graph ring --trial-seconds 32 --final-seconds 180 --summary-mode "${SWARM_SUMMARY_MODE:-natural}" --request-revision "${SWARM_REQUEST_REVISION:-2}"

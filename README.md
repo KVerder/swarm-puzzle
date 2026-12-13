@@ -24,10 +24,12 @@ export PYTHONPATH=.
 RESULTS=runs/llm/my-iterated-study
 PRIVATE=$(mktemp -d /var/tmp/swarm-assembly-XXXXXX)
 .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --prepare --seed-base 71000
-scripts/run_matched_assembly.sh "$RESULTS" "$PRIVATE"
+SWARM_SUMMARY_MODE=archived-65 SWARM_REQUEST_REVISION=1 scripts/run_matched_assembly.sh "$RESULTS" "$PRIVATE"
 .venv/bin/python scripts/check_paired_trials.py "$RESULTS" "$PRIVATE"
 .venv/bin/python scripts/audit_assembly.py "$RESULTS" "$PRIVATE"
 ```
+
+The command above reproduces the scored request and summary settings. Omit the two inline environment overrides to use the subsequent outgoing-request ledger, reminder handling and natural-ending summaries.
 
 For controlled density experiments the paired runner also accepts `--graph-file` with an explicit `agents` count and an undirected `edges` list. The same graph is used by both groups, including any isolated nodes. Named graph families accept `--graph-seed`.
 

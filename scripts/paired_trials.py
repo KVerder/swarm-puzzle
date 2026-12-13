@@ -22,7 +22,9 @@ from scripts import logical_pilot as pilot
 from scripts.audit_logical_trials import audit
 
 
-def reflect(host, agent, previous, score, events, phase="after", full=False, moving=False):
+def reflect(
+    host, agent, previous, score, events, phase="after", full=False, moving=False, natural_summary=False
+):
     outcomes = Counter(
         (r["kind"], str(r.get("result", "")))
         for r in events
@@ -66,13 +68,19 @@ def reflect(host, agent, previous, score, events, phase="after", full=False, mov
         ]
         request["options"].update(seed=42, num_predict=140)
         if moving:
-            request["options"].update(num_ctx=8192, num_predict=65)
+            request["options"].update(num_ctx=8192, num_predict=-1 if natural_summary else 65)
+            if natural_summary:
+                request["messages"][0]["content"] = (
+                    system + " Use one compact, complete sentence. Omit shard and face IDs."
+                )
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
         timeout=60,
     ) as response:
         packet = json.load(response)
-    note = re.sub(r"\b\d+\.\d+\b", "[number]", packet["message"]["content"])[:600]
+    note = re.sub(r"\b\d+\.\d+\b", "[number]", packet["message"]["content"])
+    if not natural_summary:
+        note = note[:600]
     return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note}
 
 
@@ -158,6 +166,8 @@ def run(
     final_seconds=180,
     graph_file=None,
     graph_seed=0,
+    summary_mode="natural",
+    request_revision=2,
 ):
     if not (1 <= agents and 0 < trial_seconds <= 450 and 0 < final_seconds <= 450):
         raise ValueError("invalid group size or compute allocation")
@@ -198,7 +208,9 @@ def run(
                 if full:
                     pre = list(
                         pool.map(
-                            lambda a: reflect(host, a, notes[a], goal, [], "before", True, True),
+                            lambda a: reflect(
+                                host, a, notes[a], goal, [], "before", True, True, summary_mode == "natural"
+                            ),
                             range(agents),
                         )
                     )
@@ -233,6 +245,8 @@ def run(
                                     "decision_window_s": window,
                                     "full_actions": full,
                                     "motion_revision": 3,
+                                    "summary_mode": summary_mode,
+                                    "request_revision": request_revision,
                                     **network,
                                 },
                             )
@@ -242,7 +256,15 @@ def run(
                 reflections = list(
                     pool.map(
                         lambda a: reflect(
-                            host, a, current[a], {**score, **goal}, events, "after", full, full
+                            host,
+                            a,
+                            current[a],
+                            {**score, **goal},
+                            events,
+                            "after",
+                            full,
+                            full,
+                            summary_mode == "natural",
                         ),
                         range(agents),
                     )
@@ -294,6 +316,8 @@ if __name__ == "__main__":
     graphs.add_argument("--graph", choices=GRAPHS, default="ring")
     graphs.add_argument("--graph-file", type=Path, help="JSON object with agents and undirected edges")
     parser.add_argument("--graph-seed", type=int, default=0)
+    parser.add_argument("--summary-mode", choices=("natural", "archived-65"), default="natural")
+    parser.add_argument("--request-revision", type=int, choices=(1, 2), default=2)
     parser.add_argument("--final-seconds", type=float, default=180)
     parser.add_argument("--prepare", action="store_true", help="generate 10 assets and exit")
     parser.add_argument("--seed-base", type=int, default=60000)
@@ -315,4 +339,6 @@ if __name__ == "__main__":
             args.final_seconds,
             args.graph_file,
             args.graph_seed,
+            args.summary_mode,
+            args.request_revision,
         )

@@ -1,0 +1,82 @@
+[
+  {
+    "trial": 1,
+    "pairs": 1824,
+    "median_comparison_s": 0.6207448603134328,
+    "median_snap_s": 3.1609239140034866,
+    "max_ratio": 0.35211967739980204,
+    "min_saving_s": 1.2687919601601063
+  },
+  {
+    "trial": 2,
+    "pairs": 2464,
+    "median_comparison_s": 0.631666786744309,
+    "median_snap_s": 3.1369871916816567,
+    "max_ratio": 0.34194704718983204,
+    "min_saving_s": 1.1944568188023388
+  },
+  {
+    "trial": 3,
+    "pairs": 2737,
+    "median_comparison_s": 0.631509060904738,
+    "median_snap_s": 3.1469746607811033,
+    "max_ratio": 0.33957230019215,
+    "min_saving_s": 1.2580946236570958
+  },
+  {
+    "trial": 4,
+    "pairs": 2015,
+    "median_comparison_s": 0.6228239397741699,
+    "median_snap_s": 3.154997384452164,
+    "max_ratio": 0.33660850827899197,
+    "min_saving_s": 1.2144419137427138
+  },
+  {
+    "trial": 5,
+    "pairs": 3171,
+    "median_comparison_s": 0.6376981892187813,
+    "median_snap_s": 3.198570521693955,
+    "max_ratio": 0.35159156982737366,
+    "min_saving_s": 1.2179174876588403
+  },
+  {
+    "trial": 6,
+    "pairs": 2700,
+    "median_comparison_s": 0.6320762970284213,
+    "median_snap_s": 3.15946846106771,
+    "max_ratio": 0.3436775024956933,
+    "min_saving_s": 1.2373569540672178
+  },
+  {
+    "trial": 7,
+    "pairs": 2700,
+    "median_comparison_s": 0.6348342084108308,
+    "median_snap_s": 3.2216387719949813,
+    "max_ratio": 0.343902310435851,
+    "min_saving_s": 1.1847814419588092
+  },
+  {
+    "trial": 8,
+    "pairs": 2235,
+    "median_comparison_s": 0.6340173342658454,
+    "median_snap_s": 3.1792502545651127,
+    "max_ratio": 0.3401256563019942,
+    "min_saving_s": 1.2246585453366807
+  },
+  {
+    "trial": 9,
+    "pairs": 2325,
+    "median_comparison_s": 0.6269780086856916,
+    "median_snap_s": 3.1776818262890756,
+    "max_ratio": 0.349239868923093,
+    "min_saving_s": 1.2023744631318876
+  },
+  {
+    "trial": 10,
+    "pairs": 2235,
+    "median_comparison_s": 0.629782557946729,
+    "median_snap_s": 3.181646680376922,
+    "max_ratio": 0.340968812956474,
+    "min_saving_s": 1.2107604942896344
+  }
+]

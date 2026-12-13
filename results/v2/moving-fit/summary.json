@@ -1,0 +1,155 @@
+{
+  "paired_compute_seconds": 1486.9697987220134,
+  "strategy": {
+    "agents": 10,
+    "edges": 10,
+    "density": 0.2222222222222222,
+    "decisions": 429,
+    "counts": {
+      "message": 332,
+      "communicate": 98,
+      "request_compare": 148,
+      "request_collaboration": 11,
+      "fit": 1,
+      "verified_comparison_returns": 1
+    },
+    "traffic": {
+      "directed_message_deliveries": 586
+    },
+    "model_completion_reasons": {
+      "decisions": {
+        "stop": 425,
+        "length": 4
+      },
+      "plans": {
+        "length": 100
+      },
+      "reflections": {
+        "length": 100
+      }
+    },
+    "trials_solved": 0,
+    "max_trial_compute_seconds": 207.118,
+    "final_score": {
+      "trial": 10,
+      "correct": 0,
+      "total": 27,
+      "decisions": 140,
+      "work_seconds": 2.4,
+      "elapsed_sim_seconds": 0.7,
+      "wall_seconds": 185.134,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 8770,
+        "planning_output": 650,
+        "decision_input": 300384,
+        "decision_output": 9209,
+        "reflection_input": 20060,
+        "reflection_output": 650
+      },
+      "total_tokens": 339723,
+      "cumulative_tokens": 1025228,
+      "compute_seconds": 207.118,
+      "scored": true
+    },
+    "tokens": {
+      "planning_input": 86266,
+      "planning_output": 6500,
+      "decision_input": 774210,
+      "decision_output": 26155,
+      "reflection_input": 125597,
+      "reflection_output": 6500
+    },
+    "total_tokens": 1025228,
+    "wrong_snaps": 0,
+    "snap_error_rate": null,
+    "final_raw_choices": {
+      "request_compare": 112,
+      "message": 17,
+      "request_collaboration": 11
+    },
+    "final_rejections": {
+      "same request already pending with this neighbour": 92
+    },
+    "valid_same_state_comparison_snap_pairs": 1,
+    "median_comparison_seconds": 0.6414132584424346,
+    "median_equivalent_snap_seconds": 3.126626179735238
+  },
+  "no-memory": {
+    "agents": 10,
+    "edges": 10,
+    "density": 0.2222222222222222,
+    "decisions": 444,
+    "counts": {
+      "message": 348,
+      "communicate": 78,
+      "request_compare": 142,
+      "request_collaboration": 10,
+      "fit": 1,
+      "verified_comparison_returns": 1
+    },
+    "traffic": {
+      "directed_message_deliveries": 624
+    },
+    "model_completion_reasons": {
+      "decisions": {
+        "stop": 441,
+        "length": 3
+      },
+      "plans": {
+        "length": 100
+      },
+      "reflections": {
+        "length": 100
+      }
+    },
+    "trials_solved": 0,
+    "max_trial_compute_seconds": 214.499,
+    "final_score": {
+      "trial": 10,
+      "correct": 0,
+      "total": 27,
+      "decisions": 154,
+      "work_seconds": 1.927,
+      "elapsed_sim_seconds": 1.127,
+      "wall_seconds": 192.192,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 7450,
+        "planning_output": 650,
+        "decision_input": 319457,
+        "decision_output": 8820,
+        "reflection_input": 19682,
+        "reflection_output": 650
+      },
+      "total_tokens": 356709,
+      "cumulative_tokens": 1031597,
+      "compute_seconds": 214.499,
+      "scored": true
+    },
+    "tokens": {
+      "planning_input": 74410,
+      "planning_output": 6500,
+      "decision_input": 793541,
+      "decision_output": 25428,
+      "reflection_input": 125218,
+      "reflection_output": 6500
+    },
+    "total_tokens": 1031597,
+    "wrong_snaps": 0,
+    "snap_error_rate": null,
+    "final_raw_choices": {
+      "request_compare": 149,
+      "message": 4,
+      "fit": 1
+    },
+    "final_rejections": {
+      "same request already pending with this neighbour": 128
+    },
+    "valid_same_state_comparison_snap_pairs": 1,
+    "median_comparison_seconds": 0.677331488528756,
+    "median_equivalent_snap_seconds": 3.4013506441253676
+  }
+}

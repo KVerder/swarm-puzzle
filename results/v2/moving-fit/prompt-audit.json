@@ -1,0 +1,107 @@
+{
+  "strategy": {
+    "counts": {
+      "prompts": 429,
+      "with_remaining_turns": 0,
+      "fixed_turn_system_rule": 0,
+      "prompts_with_snap_schema": 429,
+      "recipient_turns": 213,
+      "with_accept_rule_and_schema": 213,
+      "validly_addressed_held_to_vase_fits": 1,
+      "source_among_first_three_rows": 1,
+      "both_first_inventory_rows": 0,
+      "distinct_delivered_requests": 148,
+      "distinct_requests_seen": 114
+    },
+    "raw_actions": {
+      "message": 98,
+      "request_compare": 308,
+      "fit": 1,
+      "request_collaboration": 18,
+      "unparsed": 4
+    },
+    "total_prompt_tokens": 774210,
+    "largest_decision_prompt_tokens": 2865,
+    "total_reply_tokens": 26155,
+    "raw_actions_when_request_visible": {
+      "message": 20,
+      "request_compare": 185,
+      "unparsed": 1,
+      "request_collaboration": 7
+    },
+    "rejections": [
+      {
+        "action": "request_compare",
+        "reason": "same request already pending with this neighbour",
+        "count": 160
+      },
+      {
+        "action": "request_collaboration",
+        "reason": "same request already pending with this neighbour",
+        "count": 7
+      },
+      {
+        "action": "unparsed",
+        "reason": "select a listed action; waiting is unavailable",
+        "count": 4
+      }
+    ]
+  },
+  "no-memory": {
+    "counts": {
+      "prompts": 444,
+      "with_remaining_turns": 0,
+      "fixed_turn_system_rule": 0,
+      "prompts_with_snap_schema": 444,
+      "recipient_turns": 251,
+      "with_accept_rule_and_schema": 251,
+      "distinct_delivered_requests": 142,
+      "distinct_requests_seen": 105,
+      "accept_replies_when_request_visible": 1,
+      "accept_replies_naming_visible_id": 1,
+      "validly_addressed_held_to_vase_fits": 1,
+      "source_among_first_three_rows": 1,
+      "both_first_inventory_rows": 0
+    },
+    "raw_actions": {
+      "message": 78,
+      "request_compare": 350,
+      "request_collaboration": 11,
+      "unparsed": 3,
+      "accept_compare": 1,
+      "fit": 1
+    },
+    "total_prompt_tokens": 793541,
+    "largest_decision_prompt_tokens": 2506,
+    "total_reply_tokens": 25428,
+    "raw_actions_when_request_visible": {
+      "request_compare": 237,
+      "request_collaboration": 5,
+      "message": 7,
+      "accept_compare": 1,
+      "fit": 1
+    },
+    "rejections": [
+      {
+        "action": "request_compare",
+        "reason": "same request already pending with this neighbour",
+        "count": 208
+      },
+      {
+        "action": "unparsed",
+        "reason": "select a listed action; waiting is unavailable",
+        "count": 3
+      },
+      {
+        "action": "accept_compare",
+        "reason": "choose faces on two separate pieces or assemblies",
+        "count": 1
+      },
+      {
+        "action": "request_collaboration",
+        "reason": "same request already pending with this neighbour",
+        "count": 1
+      }
+    ]
+  }
+}

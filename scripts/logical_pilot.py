@@ -130,7 +130,7 @@ def ask(host, observation, timeout):
         body["format"] = SCHEMA
         body["options"].update(num_ctx=8192, num_predict=160)
     if "iteration" in observation:
-        body["messages"][0]["content"] = assembly_protocol.RULES
+        body["messages"][0]["content"] = assembly_protocol.rules_for(observation)
         body["format"] = assembly_protocol.reply_schema(observation)
     return request_action(host, body, timeout)
 
@@ -288,6 +288,7 @@ def trial(
 
     if moving:
         table.inventory = inventories
+        table.request_ledger = manifest.get("request_revision", 1) >= 2
     write(
         "header",
         model=None if manifest and manifest.get("policy") else MODEL,

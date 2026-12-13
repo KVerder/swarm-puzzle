@@ -258,14 +258,45 @@ def test_remote_fit_replay_marks_faces_and_delays_reading_without_moving_shards(
     import numpy as np
     from scripts.render_logical_trial import snapshots
 
-    header = {"poses": {"0":[0,0,0,0,0,0,1], "1":[1,0,0,0,0,0,1]},
-              "hands":{"0":[1,0,1]}, "trial":1}
-    event = {"type":"completed", "start":0, "end":.2, "agent":0, "kind":"fit",
-             "pair":["1.0","0.0"], "result":.955}
-    final = {"elapsed_sim_seconds":.2, "total":1, "wall_seconds":1.}
-    frames = snapshots(header, [event], final, 3, 1., 1.)
-    assert frames[0]["comparing"] == [(0, ["1.0","0.0"])]
+    header = {
+        "poses": {"0": [0, 0, 0, 0, 0, 0, 1], "1": [1, 0, 0, 0, 0, 0, 1]},
+        "hands": {"0": [1, 0, 1]},
+        "trial": 1,
+    }
+    event = {
+        "type": "completed",
+        "start": 0,
+        "end": 0.2,
+        "agent": 0,
+        "kind": "fit",
+        "pair": ["1.0", "0.0"],
+        "result": 0.955,
+    }
+    final = {"elapsed_sim_seconds": 0.2, "total": 1, "wall_seconds": 1.0}
+    frames = snapshots(header, [event], final, 3, 1.0, 1.0)
+    assert frames[0]["comparing"] == [(0, ["1.0", "0.0"])]
     assert not any("0.955" in line for line in frames[0]["lines"])
     assert frames[-1]["comparing"] == []
     assert any("0.955" in line for line in frames[-1]["lines"])
-    np.testing.assert_equal(frames[0]["poses"],frames[-1]["poses"])
+    np.testing.assert_equal(frames[0]["poses"], frames[-1]["poses"])
+
+
+def test_natural_reflection_preserves_the_response_and_archived_profile(monkeypatch):
+    import io
+    import json
+    from scripts import paired_trials
+
+    body = "I will describe the available edge to a neighbour and use independent evidence. " * 9
+
+    def response(*args, **kwargs):
+        return io.BytesIO(json.dumps({"message": {"content": body}}).encode())
+
+    monkeypatch.setattr(paired_trials, "urlopen", response)
+    current = paired_trials.reflect(
+        "http://localhost", 0, "", {}, [], "after", True, True, natural_summary=True
+    )
+    archived = paired_trials.reflect(
+        "http://localhost", 0, "", {}, [], "after", True, True, natural_summary=False
+    )
+    assert current["request"]["options"]["num_predict"] == -1 and current["strategy"] == body
+    assert archived["request"]["options"]["num_predict"] == 65 and archived["strategy"] == body[:600]
