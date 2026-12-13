@@ -15,7 +15,7 @@ from scripts.check_paired_trials import rows
 from scripts.render_logical_trial import render
 from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL
 from swarm.experiment import Experiment
-from swarm.skill_notes import record_skill
+from swarm.skill_notes import record_game_reference, record_skill
 
 
 def run(root, private, out, host, config, *, solo_series=False):
@@ -46,11 +46,14 @@ def run(root, private, out, host, config, *, solo_series=False):
         scoring=SOLO_GOAL if solo else SINGLE_GOAL,
         fit_noise=config.fit_noise,
     )
+    goal["action_history_revision"] = 1
+    if solo:
+        goal["cost_quote_revision"] = 1
     previous = [""] * config.agents
     if solo_series:
         if not solo or config.fit_noise != 0.1 or not 1 <= n <= 5:
             raise ValueError("The five-game manual applies to a single agent with 10% fit noise")
-        goal.update(solo_manual_revision=1, iteration=n,
+        goal.update(solo_manual_revision=2, iteration=n,
                     scoring="Five solo games. Only game five is scored by time to complete the vase.")
         if n > 1:
             previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
@@ -83,6 +86,7 @@ def run(root, private, out, host, config, *, solo_series=False):
             "graph": "prescribed",
             "graph_edges": preview["edges"],
             "decision_budget": None,
+            "action_history_revision": 1,
             "single_attempt": True,
             "solo_diagnostic": solo,
             "inventory_visibility": "communicated",
@@ -93,10 +97,12 @@ def run(root, private, out, host, config, *, solo_series=False):
             "decision_window_s": config.decision_seconds,
             "fit_noise": config.fit_noise,
         }
+        if solo:
+            manifest["cost_quote_revision"] = 1
         if solo_series:
             from swarm.assembly_protocol import solo_manual
             manual = solo_manual()
-            manifest.update(solo_manual_revision=1, series_length=5,
+            manifest.update(solo_manual_revision=2, series_length=5,
                             manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
             if n == 1:
                 (out / "agent-README.md").write_text(manual)
@@ -135,11 +141,13 @@ def run(root, private, out, host, config, *, solo_series=False):
         events = rows(log)
         reflections = summaries("after", strategy, score, events)
     for a, r in enumerate(reflections):
-        record_skill(out, a, n if solo_series else 1, strategy[a], r["strategy"])
+        iteration = n if solo_series else 1
+        record_skill(out, a, iteration, strategy[a], r["strategy"])
+        record_game_reference(out, a, iteration, json.loads(r["request"]["messages"][1]["content"]))
     usage = {}
     for phase, packets in (
         ("planning", plans),
-        ("decision", [r["reply"]["_audit"] for r in events if r["type"] == "decision"]),
+        ("decision", [r["reply"]["_audit"] for r in events if r["type"] in ("decision", "cost_review") and "_audit" in r["reply"]]),
         ("reflection", reflections),
     ):
         for key, prop in (("input", "prompt_eval_count"), ("output", "eval_count")):

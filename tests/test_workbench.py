@@ -47,8 +47,8 @@ def test_five_game_solo_manual_is_the_model_facing_contract():
     from swarm.assembly_protocol import solo_manual
 
     manual = (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
-    assert rules_for({"solo_diagnostic": True, "solo_manual_revision": 1}) == manual
+    assert rules_for({"solo_diagnostic": True, "solo_manual_revision": 2}) == manual
     assert solo_manual() == manual
-    assert "fifth is scored" in manual
+    assert "Game 5 determines your score" in manual
     assert "same pair returns the same reading" in manual
     assert "single attempt is scored" in rules_for({"solo_diagnostic": True})

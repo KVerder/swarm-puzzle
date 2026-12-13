@@ -15,12 +15,14 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
+from swarm.action_history import ActionHistory
 from swarm.full_actions import RULES
 from swarm import assembly_protocol
-from swarm.skill_notes import record_skill
+from swarm.skill_notes import record_game_reference, record_skill
 from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
 from scripts.audit_logical_trials import audit
+
 
 
 def reflect(
@@ -92,6 +94,10 @@ def reflect(
                 "Write your personal vase-repair plan for this solo attempt." if phase == "before" else
                 "Record what you tried and learned from this solo attempt in your private vase repair notebook.")
             request["options"]["num_ctx"] = 16384
+        request["messages"][1]["content"] = json.dumps(feedback)
+    if score.get("action_history_revision"):
+        feedback["action_history"] = ActionHistory.from_events(events).view(agent)
+        feedback.pop("your_observed_outcomes", None)
         request["messages"][1]["content"] = json.dumps(feedback)
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
@@ -227,6 +233,8 @@ def run(
                 trial_start = time.monotonic()
                 window = final_seconds if i == 9 else trial_seconds
                 goal = {"iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
+                if full:
+                    goal["action_history_revision"] = 1
                 current = notes
                 if full:
                     pre = list(
@@ -267,6 +275,7 @@ def run(
                                     "show_budget": False,
                                     "decision_window_s": window,
                                     "full_actions": full,
+                                    "action_history_revision": int(full),
                                     "motion_revision": 3,
                                     "assembly_revision": 2 if full else 1,
                                     "inventory_visibility": "communicated" if full else "legacy",
@@ -300,6 +309,9 @@ def run(
                         if condition == "strategy":
                             notes[a] = reflection["strategy"]
                         continue
+                    feedback = json.loads(reflection["request"]["messages"][1]["content"])
+                    if "action_history" in feedback:
+                        record_game_reference(out, a, i + 1, feedback)
                     notebook = record_skill(out, a, i + 1, current[a], reflection["strategy"])
                     if condition == "strategy":
                         notes[a] = notebook

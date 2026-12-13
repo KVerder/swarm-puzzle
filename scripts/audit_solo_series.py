@@ -10,6 +10,11 @@ from pathlib import Path
 import shutil
 import tarfile
 
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from swarm.motion import aligned_face_pose, placed_pose
+
 from scripts.audit_assembly import check_motion, verify_calls
 from scripts.check_paired_trials import replay, rows
 from swarm.skill_notes import skill_entry
@@ -69,6 +74,114 @@ def examine(events):
                 snap_choices=snap_history)
 
 
+def verify_history(events, planning, reflection, journal_path):
+    """Expand each model-facing history and compare every turn to earlier raw events."""
+    expected = []
+    origins = {}
+    events_by_id = {}
+    checked = 0
+
+    def compare(view):
+        sequence = [view["records"][i] for i, count in view["order"] for _ in range(count)]
+        if len(sequence) != view["turns"] or len(sequence) != len(expected):
+            raise ValueError("missing or extra turns in the private history")
+        starts = dict(view["start_exceptions_s"])
+        clock = 0.0
+        for turn, (received, (start, command, outcomes)) in enumerate(zip(sequence, expected), 1):
+            clock = starts.get(turn, clock)
+            if clock != start or received != {"command": command, "events": outcomes}:
+                raise ValueError(f"private history differs from observed turn {turn}")
+            clock += max((e.get("duration", 0) for e in outcomes), default=0)
+        return len(sequence)
+
+    compare(planning["action_history"])
+    for ev in events:
+        kind = ev["type"]
+        if kind in ("decision", "model_error"):
+            packet = ev.get("reply", {}).get("_audit")
+            if packet:
+                seen = json.loads(packet["request"]["messages"][1]["content"])
+                checked += compare(seen["action_history"])
+            cmd = {k: v for k, v in ev.get("reply", {}).items() if k != "_audit"}
+            outcomes = [] if packet else [{"status": "model_error", "reason": ev["error"]}]
+            expected.append((ev["time"], cmd, outcomes))
+            origins[ev["decision_id"]] = outcomes
+            events_by_id[ev["decision_id"]] = ev["observation"]
+        elif kind == "cost_review":
+            reply = ev["reply"]
+            if "_audit" in reply:
+                reviewed = json.loads(reply["_audit"]["request"]["messages"][1]["content"])
+                if reviewed["action_history"] != events_by_id[ev["decision_id"]]["action_history"]:
+                    raise ValueError("cost decision omitted prior history")
+            origins[ev["decision_id"]].append({"status": "approved" if ev["approved"] else "cancelled",
+                                               "quoted_seconds": {k:v["seconds"] for k,v in ev["quote"].items()}})
+        elif kind == "completed":
+            public = {k: ev[k] for k in ("kind", "pair", "shard", "request", "recipients", "result", "duration") if k in ev}
+            origins[ev["decision_id"]].append(public)
+        elif kind in ("message_rejected", "rejected"):
+            expected[-1][2].append({"status": kind, "reason": ev["reason"]})
+    last_turn = compare(reflection["action_history"])
+    journal_path.parent.mkdir(parents=True, exist_ok=True)
+    with journal_path.open("w") as journal:
+        for turn, (start, command, outcomes) in enumerate(expected, 1):
+            journal.write(json.dumps(dict(turn=turn, start_s=start, command=command, events=outcomes)) + "\n")
+    return {"prior_turns_verified_across_decisions": checked, "turns_verified_in_reflection": last_turn}
+
+
+def verify_costs(events):
+    """No physical movement before consent. The final receipt uses the applicable quoted price."""
+    reviews, completed = {}, {}
+    by_id = {e["decision_id"]: e for e in events if e["type"] == "decision"}
+    for e in events:
+        if e["type"] == "cost_review":
+            identity = e["decision_id"]
+            if identity in reviews or identity not in by_id:
+                raise ValueError("unattributed or duplicate quote")
+            reviews[identity] = e
+            if "_audit" in e["reply"]:
+                view = json.loads(e["reply"]["_audit"]["request"]["messages"][1]["content"])
+                proposed = {k:v for k,v in by_id[identity]["reply"].items() if k != "_audit"}
+                if (set(view) != {"action_history","strategy","selected_command","cost_quote","decision"}
+                        or view["cost_quote"] != e["quote"] or view["selected_command"] != proposed):
+                    raise ValueError("model did not receive the quote for its own command")
+        if e["type"] == "scheduled" and not reviews.get(e["decision_id"], {}).get("approved"):
+            raise ValueError("motion without a prior affirmative cost decision")
+        if e["type"] == "completed":
+            identity = e["decision_id"]
+            prices = reviews[identity]["quote"]
+            branch = "fixed" if "fixed" in prices else ("if_correct" if e["result"] else "if_wrong")
+            if abs(e["duration"] - prices[branch]["seconds"]) > 1e-12:
+                raise ValueError("paid duration differs from prior quote")
+            completed[identity] = e
+    if {k for k,v in reviews.items() if v["approved"]} != set(completed):
+        raise ValueError("approved actions missing receipts")
+    errors = sum("_audit" not in e["reply"] for e in reviews.values())
+    fit_pairs = [tuple(sorted(e["pair"])) for e in completed.values() if e["kind"] == "fit"]
+    price_context = [e["reply"]["_audit"]["response"]["prompt_eval_count"] for e in reviews.values() if "_audit" in e["reply"]]
+    return {"quotes":len(reviews), "approved":len(completed),
+            "cancelled":len(reviews)-len(completed)-errors, "review_errors":errors,
+            "distinct_paid_inspections":len(set(fit_pairs)), "repeat_paid_inspections":len(fit_pairs)-len(set(fit_pairs)),
+            "peak_cost_review_input_tokens":max(price_context,default=0)}
+
+
+def verify_mating_geometry(asset, faces):
+    """Observer-only check of the public alignment used for conditional success prices."""
+    pairs = json.loads((asset / "siblings.json").read_text())
+    distance = angle = 0.0
+    with np.load(asset / "puzzle.npz") as archive:
+        geo = {k: archive[k] for k in archive.files if k.endswith(("_pose","_seg0","_seg1"))}
+    contours = {k:v for k,v in geo.items() if not k.endswith("_pose")}
+    for source, edge, target, mate in pairs:
+        pair = [f"{source}.{edge}", f"{target}.{mate}"]
+        predicted = aligned_face_pose(contours, faces, pair, placed_pose(geo, target))
+        actual = placed_pose(geo, source)
+        distance = max(distance, float(np.linalg.norm(np.subtract(actual[:3], predicted[:3]))))
+        angle = max(angle, (Rotation.from_quat(actual[3:]).inv() * Rotation.from_quat(predicted[3:])).magnitude())
+    if distance > 1e-5 or angle > 1e-4:
+        raise ValueError("public contour alignment diverges from the mating pose")
+    return {"physical_sibling_pairs_checked":len(pairs), "max_position_error_m":distance, "max_angle_error_rad":angle}
+
+
 def run(root, private, dest):
     group = root / "model-games"
     manual = (group / "agent-README.md").read_text()
@@ -114,9 +227,16 @@ def run(root, private, dest):
             raise ValueError("fracture reset did not produce distinct verified observations")
         _, counts, state_digest = replay(log, private / f"fracture-{label}", json.loads(public_path.read_bytes()), [plan], None)
         motion = check_motion(root, private, label, events)
-        ledger.append(dict(score=score, fracture=fracture, manual_sha256=digest, final_state=state_digest,
+        history_checks = {}
+        if header["manifest"].get("action_history_revision"):
+            history_checks = verify_history(events, planning, reflection, dest / "agent-history" / f"game-{label}.jsonl")
+        geometry_check = {}
+        if header["manifest"].get("cost_quote_revision"):
+            geometry_check = verify_mating_geometry(private / f"fracture-{label}", json.loads(public_path.read_bytes())["faces"])
+        ledger.append(dict(history_checks=history_checks, geometry_check=geometry_check,
+                           cost_review=verify_costs(events) if header["manifest"].get("cost_quote_revision") else {}, score=score, fracture=fracture, manual_sha256=digest, final_state=state_digest,
                            prior_notebook_chars=len(planning["your_prior_summary"]),
-                           reflection_event_fields=sorted({k for e in reflection["your_observed_outcomes"] for k in e}),
+                           reflection_event_fields=sorted({k for e in reflection.get("your_observed_outcomes", []) for k in e}),
                            reflection_last_note=reflection["last_private_note"],
                            plan_similarity_to_previous=plan_similarity,
                            replay=counts, motion=motion["counts"], wrong_snaps=motion["wrong_snaps"],
@@ -136,6 +256,8 @@ def run(root, private, dest):
         server_log = (root / "ollama.log").read_text()
         limits = [line for line in server_log.splitlines() if "truncating input" in line or "slot context shift," in line]
         (dest / "context.json").write_text(json.dumps({"truncation_or_context_shift_records": limits}, indent=2))
+        if limits and any(r["history_checks"] for r in ledger):
+            raise ValueError("server reported shortened input or shifted context during the full-history series")
         with tarfile.open(dest / "model-records.tar.gz", "w:gz") as archive:
             for p in sorted(group.glob("*.json*")):
                 archive.add(p, arcname=p.name)

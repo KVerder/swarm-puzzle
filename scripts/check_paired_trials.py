@@ -202,7 +202,11 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.add("inventory_reports")
                 if meta.get("single_attempt"):
                     expected_fields.update(("single_attempt","fit_noise"))
-                if meta.get("solo_manual_revision") == 1:
+                if meta.get("cost_quote_revision") and not meta.get("solo_manual_revision"):
+                    expected_fields.add("cost_quote_revision")
+                if meta.get("action_history_revision"):
+                    expected_fields.add("action_history")
+                if meta.get("solo_manual_revision") in (1, 2):
                     expected_fields.update(("solo_manual_revision", "your_turn"))
                 if meta.get("solo_diagnostic"):
                     expected_fields.add("solo_diagnostic")
@@ -290,6 +294,14 @@ def replay(log, asset, public, notes, previous_header):
             raise ValueError("observations diverged during replay")
         return old["reply"]
 
+    approvals = deque(r for r in original if r["type"] == "cost_review")
+
+    def recorded_approval(host, body):
+        saved = approvals.popleft()["reply"]
+        if "_audit" in saved and saved["_audit"]["request"] != body:
+            raise ValueError("replayed cost review prompt differs")
+        return saved
+
     detailed_digest = None
     if meta.get("full_actions"):
         coverage, detailed_digest = audit_full_events(header, original)
@@ -305,7 +317,7 @@ def replay(log, asset, public, notes, previous_header):
         text=True,
     ) as verifier:
         try:
-            with patch.object(pilot, "ask", recorded), ThreadPoolExecutor(len(notes)) as pool:
+            with patch.object(pilot, "ask", recorded), patch.object(pilot, "review_quote", recorded_approval), ThreadPoolExecutor(len(notes)) as pool:
                 pilot.trial(
                     public,
                     geo,
@@ -326,7 +338,7 @@ def replay(log, asset, public, notes, previous_header):
     repeated = list(map(json.loads, output.getvalue().splitlines()))
     for replayed in (original, repeated):
         replayed[-1].pop("wall_seconds")
-    if original != repeated or any(choices):
+    if original != repeated or any(choices) or approvals:
         raise ValueError(f"replay diverged: {log}")
     digest.update(json.dumps([sorted(placed), sorted(occupied), motions], sort_keys=True).encode())
     attempts["distinct_fit_readings"] = len(unique)

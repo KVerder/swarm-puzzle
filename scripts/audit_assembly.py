@@ -148,6 +148,12 @@ def verify_calls(records, plans, reflections, score, previous_total):
     usage = Counter()
     decisions = []
     for r in records:
+        if r["type"] == "cost_review" and "_audit" in r["reply"]:
+            packet = r["reply"]["_audit"]
+            if (json.loads(packet["request"]["messages"][1]["content"])["cost_quote"] != r["quote"]
+                    or json.loads(packet["response"]["message"]["content"]).get("execute") is not r["approved"]):
+                raise ValueError("recorded cost approval differs from the model exchange")
+            decisions.append(packet)
         if r["type"] != "decision":
             continue
         packet = r["reply"]["_audit"]
@@ -174,7 +180,7 @@ def verify_calls(records, plans, reflections, score, previous_total):
     ):
         raise ValueError("per-phase or cumulative token ledger differs from original Ollama responses")
     scored = (records[0].get("manifest") or {}).get("single_attempt", False) or score["trial"] == 10
-    if (records[0].get("manifest") or {}).get("solo_manual_revision") == 1:
+    if (records[0].get("manifest") or {}).get("solo_manual_revision") in (1, 2):
         scored = score["trial"] == 5
     if score["compute_seconds"] > 600 or score["scored"] != scored:
         raise ValueError("compute limit or scoring designation violated")

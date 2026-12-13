@@ -1,27 +1,32 @@
-# Your solo vase-repair game
+# Solo vase repair
 
-You are the only player. Rebuild one vase from the loose pieces on your bench. Three anchor pieces are already in place. You finish when every loose piece is attached to the vase. A complete vase is scored by the simulated time of its last correct placement. An unfinished vase has no solve time. Your five games use different fractures. The first four are practice and the fifth is scored. Write down anything that will help you play the next game. There is no token budget. Real compute time is limited, so each decision is an opportunity to advance the assembly.
+## Minimize time to a complete vase
 
-## Read your bench
+- Attach all 27 loose pieces to the three anchors. The score is the simulated second when the final piece attaches. An unfinished vase has no solve time.
+- Games 1–4 are practice on different fractures. Game 5 determines your score. Your private strategy notebook carries forward. Each new bench starts with an empty action history.
+- Inference, planning and writing notes add zero simulated seconds. Each game allows 285 real seconds to start decisions. There is no token budget. Use your decisions to find and place pieces.
+- Travel costs depend on distance, rotation and the position of your hand. Peak limits are 1.2 m/s translation, 10 m/s² acceleration and 12 rad/s rotation. Your history gives the actual cost of each action in simulated seconds.
 
-A row in `held` or `on_vase` contains a face ID, estimated area in square centimetres and estimated perimeter in centimetres. The part of the ID before the dot identifies the shard. The ID is a label. Numerical proximity between IDs tells you nothing about geometry. The order of the rows tells you nothing about fit.
+## Calculate the cost before you act
 
-Look for the mating surface left by the same break. Its dimensions should be close and its outline should mate when the outward normals oppose. Opposite nonzero `outline_handedness` signs can help. Zero gives no directional information. Size and handedness are clues, never proof.
+- For one moving segment, let **d** be its full travel path in centimetres and **a** its rotation in radians. Time in seconds is **max(0.015625 × d, √(0.005774 × d), 0.15625 × |a|, 0.05)**. A stationary segment takes zero travel time. Translation and rotation happen together.
+- For a straight move without rotation, 1 cm takes 0.076 s, 10 cm takes 0.240 s, and 100 cm takes 1.563 s. The long-distance term is **0.015625 s/cm**. Acceleration dominates short moves. Add the fixed pickup, inspection, test or release times below.
+- Propose any command. Before it moves a piece, you see its current **price in seconds** and can execute or cancel for zero simulated cost. A snap or join shows two prices, `if_correct` and `if_wrong`. Only execution tests the pair. A fit quote shows its cost; the reading arrives after execution.
+- Your next history shows the quote, your decision, the actual outcome and the seconds charged. An invalid proposal is rejected at zero simulated cost.
 
-## Choose an action
+## Your five actions
 
-Return one JSON command. Select the verb and both face IDs yourself from the current observation. A source face belongs to a piece on your bench. All available pairs remain yours to consider.
+1. **Fit** — `fit(source, target)`. Choose a held face and a face on another held piece or on the vase. Cost = reach + lift/tilt + 0.12 s inspection + return. Measured in five earlier games: 0.36–0.95 s. The piece returns to its original pose.
+2. **Snap** — `snap(source, target)`. Choose a held face and an open vase face. Cost = reach + 0.30 s pickup + carry/rotate + 0.20 s exact test + 0.20 s release. A failed snap also pays for the return carry. Earlier failures took 2.33–2.94 s. A successful snap is permanent and can expose new faces. You may snap directly.
+3. **Join** — `join(source, target)`. Choose faces on two separate loose assemblies. Uses the snap timing formula with the target on your bench. Success joins them; a later snap must still attach the group to the vase.
+4. **Split** — `split(source)`. Name a shard in a joined bench group. Reach + 0.30 s pickup + travel to a free bench spot + 0.20 s release. This lets you move a joined piece independently again.
+5. **Check** — `check(source, target)`. Name the two faces of a listed seam. Reach + 0.20 s inspection. Use this to inspect an existing attachment.
 
-- `fit` takes a source and a target on the vase or on another loose piece. You lift, inspect, and return the piece. A reading near one favours a match. A reading near zero favours a mismatch. Compare is cheaper than placement. Visual error is bounded by 0.10. Your repeated inspection of the same pair returns the same reading. It costs time and adds no new evidence.
-- `snap` takes a source and an open `on_vase` target. This physically moves the piece and tests exactly the pair you name. A true result attaches it permanently and can expose new faces. A false result returns it to the bench. You may snap directly or after a comparison.
-- `join` tests two faces on different loose assemblies. Success connects them on the bench. Attaching the group still requires a snap to the vase.
-- `split` separates a joined loose shard. `check` inspects an existing seam. The reply schema gives the operands for the available operations.
-- You may include a private `note` in any command. Your next decision receives that note. You have no neighbours in these games.
+## Choose your next move
 
-## Use the result of your last action
-
-Read `own_fit_readings`, `own_failed_snaps`, and the latest completed event before selecting your next pair. A zero reading is evidence to move your search elsewhere. A high reading against an open vase face is an opportunity to try a placement. Only placement builds the vase. You choose how much evidence is worth the extra inspection time.
-
-One search you can try is to choose an open vase face and look down your bench for untested faces with close area and perimeter. Check their shapes. Use the feedback to choose between testing another candidate and placing a piece. You can use any other search strategy you prefer. A private note can record which part of the bench you are searching.
-
-Before each game, write a plan for yourself. After each game, use the recorded score and action counts to describe what you actually tried, what happened, and what you would change. Carry general search lessons across games. Piece and face IDs are local to one fracture.
+- Return one JSON command. You select the verb and operands. You can add a private `note` to any command. You have no neighbours.
+- Bench rows give face ID, estimated area (cm²) and perimeter (cm). IDs and row order carry no fit information. Seek mating outlines of similar dimensions with opposed outward normals. Opposite nonzero handedness signs are a clue; zero is uninformative.
+- Fit is visual. Its reading ranges from 0 to 1 with error up to 0.10. The same pair returns the same reading for you. A low reading supports testing a different candidate. A high reading on an open vase face supports attempting placement.
+- Snap is exact. Once a pair fails, repeating that exact test on the same faces spends more time for the same answer.
+- Read `action_history` before choosing. Its records contain your commands, exact operands, feedback and costs. Each `order` entry gives [zero-based record index, consecutive repetitions]. Turns start at 1. Clock gaps are listed in `start_exceptions_s`. Compare total inspections with distinct pairs to spot repeated work.
+- Before a game, write your plan. After it, use the full history to record what worked, what cost time and one concrete change for the next fracture. Carry the search lesson; face IDs change with each fracture.

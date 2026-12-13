@@ -1,6 +1,7 @@
 """Agent-facing contract and physical actions for the iterated assembly experiment."""
 
 import math
+from copy import copy
 from functools import cache
 from pathlib import Path
 
@@ -96,15 +97,30 @@ DISCOVERY_RULES = (
 
 
 @cache
-def solo_manual():
+def solo_manual(revision=2):
+    if revision == 1:
+        return (Path(__file__).resolve().parents[1] / "results/v2/solo-five-readme/agent-README.md").read_text()
     return (Path(__file__).resolve().parents[1] / "agents/solo/README.md").read_text()
 
 
+HISTORY_GUIDE = (
+    " action_history is your complete private record for this game. Each order entry is"
+    " [record index, consecutive repetitions]. Records give your chosen command, its operands,"
+    " public results and simulated duration in seconds. Use counts to identify repeated work."
+)
+
+
 def rules_for(observation):
-    if observation.get("solo_manual_revision") == 1:
-        return solo_manual()
+    if observation.get("solo_manual_revision") in (1, 2):
+        return solo_manual(observation["solo_manual_revision"])
+    history_guide = HISTORY_GUIDE if "action_history" in observation else ""
     if observation.get("solo_diagnostic"):
-        return SOLO_RULES.replace("0.10 noise", f"{observation.get('fit_noise', .1):.3g} noise") if "fit_noise" in observation else SOLO_RULES
+        rules = SOLO_RULES
+        if "fit_noise" in observation:
+            rules = rules.replace("0.10 noise", f"{observation['fit_noise']:.3g} noise")
+        if observation.get("cost_quote_revision"):
+            rules += "\n" + solo_manual().split("## Calculate the cost before you act", 1)[1].split("## Choose your next move", 1)[0]
+        return rules + history_guide
     rules = RULES
     if "group_size" in observation:
         rules = RULES.replace("similarity scale", "complementarity scale") + CURRENT_RULES
@@ -112,6 +128,7 @@ def rules_for(observation):
         rules = rules.replace(GOAL, SINGLE_GOAL).replace("by up to 0.10", f"by up to {observation['fit_noise']:.3g}")
     if "inventory_reports" in observation:
         rules += DISCOVERY_RULES
+    rules += history_guide
     if "outgoing_requests" in observation:
         return rules + (" The requests list is incoming. outgoing_requests lists your own pending proposals."
                         " Re-sending one reminds its recipient using the same ID. When helping with an open"
@@ -279,6 +296,24 @@ class AssemblyTable(TableActions):
                 "request_collaboration": "accept_collaboration",
             }.get(q["kind"], "accept_transfer")
         return obs
+
+    def quote_solo(self, agent, command, held, exposed, reserved, busy, contacts):
+        """Run the physical planner on both possible verdicts without consulting the verifier."""
+        if command.get("action") not in SOLO_ACTIONS:
+            raise ValueError("choose a solo action")
+        conditional = command["action"] in ("snap", "join")
+        prices = {}
+        for verdict in ((True, False) if conditional else (True,)):
+            draft = copy(self)
+            draft.reserved_spots = self.reserved_spots.copy()
+            record, _ = draft.plan(agent, command, held, exposed, reserved, busy, contacts,
+                                   lambda *_: verdict, False)
+            motion = record["motion"]
+            label = ("if_correct" if verdict else "if_wrong") if conditional else "fixed"
+            prices[label] = {"seconds": record["duration"], "reach_cm": 100 * motion["reach_m"],
+                             "carry_cm_one_way_or_inspection_round_trip": 100 * motion["carry_m"],
+                             "rotation_rad": motion["rotation_rad"]}
+        return prices
 
     def comparison(self, agent, a, b, mover, reserved, busy, joint=False):
         x, y = (int(v.split(".")[0]) for v in (a, b))

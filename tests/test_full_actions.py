@@ -283,3 +283,38 @@ def test_solo_model_packet_has_only_physical_actions(assembly):
         assert not {"to", "neighbour", "message", "request"} & set(props)
     assert verbs == set(SOLO_ACTIONS)
     assert rules_for(obs).startswith(SOLO_GOAL)
+
+
+def test_solo_quote_and_actual_charge_agree_for_all_verbs_without_mutating_table(assembly):
+    from copy import deepcopy
+
+    t = assembly
+    t.public_cost_quotes = True
+    vertices = np.array([[.01, 0, .01], [-.02, 0, .01], [.01, 0, -.03]])
+    for face in t.faces:
+        shard, index = face.split(".")
+        t.geometry[f"s{shard}_f{index}_seg0"] = vertices
+        t.geometry[f"s{shard}_f{index}_seg1"] = np.roll(vertices, 1, axis=0)
+    # The quote is computable without the solved pose of either loose piece.
+    for shard in t.owner:
+        del t.geometry[f"s{shard}_pose"]
+    held = [f for f in t.faces if f.split(".")[0] in {"1","2"}]
+    open_faces = [f for f in t.faces if f.startswith("0.")]
+    def quote(table, command):
+        before = deepcopy(table.poses)
+        quoted = table.quote_solo(0, command, held, open_faces, set(), set(), [])
+        assert before == table.poses and not table.reserved_spots
+        return quoted
+    for verb, target in [("fit","0.0"), ("snap","0.0"), ("join","2.1")]:
+        command = {"action": verb, "source":"1.0", "target":target}
+        prices = quote(t, command)
+        for truth in (True, False):
+            event, *_ = exercise(deepcopy(t), 0, command, truth=truth)
+            key = "fixed" if verb == "fit" else ("if_correct" if truth else "if_wrong")
+            assert event["duration"] == prices[key]["seconds"]
+    exercise(t, 0, {"action":"join", "source":"1.0", "target":"2.1"})
+    for command in ({"action":"check", "source":"1.0", "target":"2.1"},
+                    {"action":"split", "source":"1"}):
+        price = quote(t, command)["fixed"]["seconds"]
+        event, *_ = exercise(deepcopy(t), 0, command)
+        assert price == event["duration"]

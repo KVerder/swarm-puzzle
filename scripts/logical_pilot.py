@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 
 from swarm import assembly_protocol, events as action_events
+from swarm.action_history import ActionHistory
 from swarm.disclosures import inventory_reports, validate_references
 from swarm.fit import boundary_score, outline_handedness
 from swarm.graphs import make_graph, prescribed_graph
@@ -141,6 +142,27 @@ def ask(host, observation, timeout):
     return request_action(host, body, timeout)
 
 
+def cost_review_request(observation, command, quote):
+    return {
+        "model": MODEL, "stream": False,
+        "options": {"num_ctx": 16384, "num_predict": -1, "temperature": 0, "seed": 42},
+        "format": {"type": "object", "properties": {"execute": {"type": "boolean"}},
+                   "required": ["execute"], "additionalProperties": False},
+        "messages": [
+            {"role": "system", "content": assembly_protocol.rules_for(observation)},
+            {"role": "user", "content": json.dumps({
+                "action_history": observation["action_history"], "strategy": observation["strategy"],
+                "selected_command": command, "cost_quote": quote,
+                "decision": "Execute this exact command for the quoted seconds, or cancel it and choose again. No fit result is available yet."
+            }, separators=(",", ":"))}
+        ]
+    }
+
+
+def review_quote(host, body):
+    return request_action(host, body, 35)
+
+
 def request_action(host, body, timeout):
     request = Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urlopen(request, timeout=timeout) as response:
@@ -239,6 +261,8 @@ def trial(
         if full
         else None
     )
+    if manifest and manifest.get("cost_quote_revision"):
+        table.public_cost_quotes = True
     contacts = []
     occupied, reserved, busy = set(), set(), set()
     evidence = [{} for _ in range(count)]
@@ -254,7 +278,11 @@ def trial(
     admitting = True
     start = time.monotonic()
 
+    history = ActionHistory() if (manifest or {}).get("action_history_revision") else None
+
     def write(record_type, **fields):
+        if history is not None:
+            history.record(record_type, fields)
         print(json.dumps({"type": record_type, **fields}), file=log, flush=True)
 
     def schedule(at, record):
@@ -412,9 +440,13 @@ def trial(
                 observation.update(solo_diagnostic=True, actions=list(assembly_protocol.SOLO_ACTIONS),
                                    scoring=assembly_protocol.SOLO_GOAL,
                                    memory_condition="Single trial with your own current plan and notes.")
-            if moving and manifest.get("solo_manual_revision") == 1:
+            if moving and manifest.get("cost_quote_revision") and not manifest.get("solo_manual_revision"):
+                observation["cost_quote_revision"] = manifest["cost_quote_revision"]
+            if history is not None:
+                observation["action_history"] = history.view(agent)
+            if moving and manifest.get("solo_manual_revision") in (1, 2):
                 observation.update(
-                    solo_manual_revision=1,
+                    solo_manual_revision=manifest["solo_manual_revision"],
                     scoring="Five solo games. Only game five is scored by time to complete the vase.",
                     memory_condition="You can carry your private strategy notebook across games.",
                     your_turn="Choose your next action now. Use the latest result and current inventory. Return only your command.",
@@ -481,9 +513,27 @@ def trial(
                         raise ValueError("agent participating in a simultaneous transfer")
                     if moving and table.private_benches:
                         validate_references(reply, observation)
+                    prices = None
+                    if getattr(table, "public_cost_quotes", False):
+                        command = {k: v for k, v in reply.items() if k != "_audit"}
+                        prices = table.quote_solo(agent, command, held, exposed, reserved, busy, contacts)
+                        body = cost_review_request(observation, command, prices)
+                        try:
+                            approval = review_quote(host, body)
+                        except (OSError, ValueError) as error:
+                            approval = {"error": str(error)}
+                        approved = approval.get("execute") is True
+                        write("cost_review", agent=agent, decision_id=f"{seed}.{agent}.{turns[agent]}",
+                              time=clock, quote=prices, approved=approved, reply=approval)
+                        if not approved:
+                            continue
                     record, outcome = table.plan(
                         agent, reply, held, exposed, reserved, busy, contacts, verify_pair, sent
                     )
+                    if prices is not None:
+                        branch = "fixed" if "fixed" in prices else ("if_correct" if outcome else "if_wrong")
+                        if not math.isclose(record["duration"], prices[branch]["seconds"], rel_tol=0, abs_tol=1e-12):
+                            raise RuntimeError("quoted and charged simulated time differ")
                 except ValueError as err:
                     write("rejected", agent=agent, time=clock, reason=str(err))
                     inbox[agent].append(

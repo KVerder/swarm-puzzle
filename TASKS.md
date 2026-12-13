@@ -91,3 +91,6 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] Give the solo agent a readable task manual and log its exact delivery and checksum separately from the changing strategy notebook.
 - [ ] In a separately labelled solo study, give the reflection the agent's actual distinct-pair count, repeated comparisons, prior exact failures, and event operands. Verify that the resulting plan names a concrete change and that subsequent decisions carry it out.
 - [ ] Test an agent-operated search worksheet over its own visible face dimensions and previous readings. Keep every legal direct pair selection and exact placement available. Compare on the same fracture seeds and decision windows before resuming topology trials.
+
+- [x] Give solo Mistral an exact pre-execution cost quote from visible geometry, require approval and verify every charge against its quote.
+- [x] Preserve the full private turn sequence, operands, failures and timings for decisions and reflection. Audit decoded prompts against the original event stream.

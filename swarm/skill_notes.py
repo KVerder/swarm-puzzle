@@ -19,3 +19,16 @@ def record_skill(group, agent, iteration, plan, reflection):
     temp.write_text(content)
     temp.replace(path)
     return content
+
+
+def record_game_reference(group, agent, iteration, reflection_feedback):
+    """Keep the delivered manual and the player's own closed journal beside its notebook."""
+    import json
+
+    folder = skill_path(group, agent).parent
+    history = folder / "history"
+    history.mkdir(parents=True, exist_ok=True)
+    (folder / "README.md").write_text(reflection_feedback["mechanics"])
+    (history / f"game-{iteration:02}.json").write_text(
+        json.dumps(reflection_feedback["action_history"], indent=2) + "\n"
+    )

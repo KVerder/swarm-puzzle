@@ -54,16 +54,39 @@ def placed_pose(geometry, shard):
     return [*(R_WV @ pose[:3, 3]), *Rotation.from_matrix(R_WV @ pose[:3, :3]).as_quat()]
 
 
-def snap_motion(geometry, descriptors, pair, initial, hand, match, check_seconds):
+def aligned_face_pose(geometry, descriptors, pair, target_pose):
+    """Hypothetical mating pose from just the two local contours and the visible target pose."""
+    def frame(face, sign):
+        shard, index = face.split(".")
+        desc = descriptors[face]
+        centre = np.asarray(desc["centroid_m"])
+        normal = sign * np.asarray(desc["normal"])
+        prefix = f"s{shard}_f{index}_"
+        vertices = np.vstack([geometry[prefix + "seg0"], geometry[prefix + "seg1"]]) - centre
+        tangent = vertices[np.argmax(np.linalg.norm(vertices, axis=1))]
+        tangent = tangent - np.dot(tangent, normal) * normal
+        tangent /= np.linalg.norm(tangent)
+        return centre, np.column_stack([tangent, np.cross(normal, tangent), normal])
+
+    a, source_frame = frame(pair[0], 1)
+    b, target_frame = frame(pair[1], -1)
+    target_rotation = Rotation.from_quat(target_pose[3:])
+    rotation = target_rotation * Rotation.from_matrix(target_frame @ source_frame.T)
+    centre = np.asarray(target_pose[:3]) + target_rotation.apply(b) - rotation.apply(a)
+    return [*centre, *rotation.as_quat()]
+
+
+def snap_motion(geometry, descriptors, pair, initial, hand, match, check_seconds, *, visible_target=None):
     a, b = pair
     source, target = (int(face.split(".")[0]) for face in pair)
     start = np.asarray(initial[source][:3])
     start_rot = Rotation.from_quat(initial[source][3:])
-    target_pose = placed_pose(geometry, target)
+    target_pose = placed_pose(geometry, target) if visible_target is None else visible_target
     target_rot = Rotation.from_quat(target_pose[3:])
     normal = target_rot.apply(descriptors[b]["normal"])
     if match:
-        final = placed_pose(geometry, source)
+        final = (placed_pose(geometry, source) if visible_target is None else
+                 aligned_face_pose(geometry, descriptors, pair, target_pose))
         end, end_rot = np.asarray(final[:3]), Rotation.from_quat(final[3:])
     else:
         align, _ = Rotation.align_vectors([-normal], [start_rot.apply(descriptors[a]["normal"])])

@@ -147,6 +147,11 @@ class TableActions:
     def placement(self, a, b, agent, result, bench):
         source, target = (int(f.split(".")[0]) for f in (a, b))
         geometry = self.geometry
+        if getattr(self, "public_cost_quotes", False):
+            target_pose = self.poses[target] if bench else placed_pose(geometry, target)
+            motion = snap_motion(geometry, self.faces, [a, b], self.poses, self.hands[agent],
+                                 result, 0.2, visible_target=target_pose)
+            return self.with_followers(source, motion)
         if bench:
             # Express the actual target bench pose in the vase frame expected by snap_motion.
             frame = pose_matrix(placed_pose(geometry, target)) @ np.linalg.inv(geometry[f"s{target}_pose"])

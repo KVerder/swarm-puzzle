@@ -120,3 +120,5 @@ Agent rules: each agent holds shards and acts only on its own. Comparing two edg
 *30 shards, 10 greedy agents with no communication, noise σ = 0.3: 14 correct, 12 wrong (red), anchors green.*
 
 The [solo player manual](agents/solo/README.md) is also the exact system message for the five-game solo study. The [five-game report, notebook and final replay](results/v2/solo-five-readme/README.md) include the raw model responses and independently verified action outcomes.
+
+The updated [solo player manual](agents/solo/README.md) lists all five physical actions and the centimetre-based timing formula. New five-game solo runs return a cost quote for each legal proposal before Mistral approves movement. Placement quotes contain both possible charges. After execution the agent receives the measured result and actual cost in its private action history. The prior five-game manual remains in its original result archive for replay.
