@@ -1,0 +1,525 @@
+{
+ "strategy": [
+  {
+   "iteration": 1,
+   "counts": {
+    "turns_with_incoming_requests": 70,
+    "decisions": 79,
+    "rejected": 37,
+    "fits": 15,
+    "crossings": 0,
+    "completed_request_compare": 27,
+    "completed_fit": 14,
+    "completed_accept_compare": 1,
+    "initial_legal_snaps": 1824,
+    "initial_correct_snap_options": 12,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 5,
+    "requests_presented_to_recipient": 27,
+    "addressable_fit_pairs_across_turns": 226224,
+    "addressable_snap_pairs_across_turns": 47856
+   },
+   "terminal_digest": "d0ea0b4f6481f98f82885492a94a3d3db9826bd6197ba0866a6ca49f568e358e",
+   "initial_state_sha256": "853e42bbe4e644a76ed6a3b4299df81d6847388eae315edd88ff3b474e592b69",
+   "log_sha256": {
+    "trial-01.jsonl": "46cd0ca3d3a46958bdaf0676bdb678e2f8df3da95394f7e509987d26b8e7a868",
+    "strategy-01.json": "1d3289b974943c548d686e4ee09783e4d2ef290e91ebb242583fb68f595c81fc",
+    "before-01.json": "d975c21d0287b1f0b7cec46bbc6f8247229f34dafb2859b75ac7ca0c09a392d6"
+   }
+  },
+  {
+   "iteration": 2,
+   "counts": {
+    "turns_with_incoming_requests": 48,
+    "decisions": 83,
+    "fits": 23,
+    "crossings": 0,
+    "rejected": 38,
+    "completed_request_compare": 22,
+    "completed_fit": 23,
+    "initial_legal_snaps": 2464,
+    "initial_correct_snap_options": 16,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 5,
+    "requests_presented_to_recipient": 22,
+    "addressable_fit_pairs_across_turns": 260332,
+    "addressable_snap_pairs_across_turns": 68048
+   },
+   "terminal_digest": "4333df3417befbc03c6874eb205e38d993bca055f198130f6472a9554c754362",
+   "initial_state_sha256": "be291aaf29a2a236df68638c3a619ca766ce611912b28b085ec6cb8e958733f6",
+   "log_sha256": {
+    "trial-02.jsonl": "6a65d6f7e3412bb758b08e02cfc56f734e58565d057e369eecfae747eaf94df4",
+    "strategy-02.json": "99a63a7d4efdc77a099c84ad9a0638937dc389dc6287ea10e68c44414d7fa109",
+    "before-02.json": "3e23cfa657ff6bb2b02b824dee0c1f3b5d58ececc620b6e53ee136b4fc59ec64"
+   }
+  },
+  {
+   "iteration": 3,
+   "counts": {
+    "turns_with_incoming_requests": 11,
+    "decisions": 76,
+    "fits": 21,
+    "crossings": 0,
+    "completed_request_compare": 55,
+    "completed_fit": 21,
+    "initial_legal_snaps": 2737,
+    "initial_correct_snap_options": 17,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 3,
+    "requests_presented_to_recipient": 52,
+    "addressable_fit_pairs_across_turns": 255732,
+    "addressable_snap_pairs_across_turns": 67932
+   },
+   "terminal_digest": "63c3c997b6ef616832007f7be6213a2d8e6f6517ed351124fcf00dfb27fa723e",
+   "initial_state_sha256": "49c221cd8c23316f4d099633c2933838deac8d38342b97a256a1ce0f87922ecb",
+   "log_sha256": {
+    "trial-03.jsonl": "0b67fda209d25b7cc05b236b4359d216e6939758d5ca49cea06ffbcfda39048c",
+    "strategy-03.json": "28dae9e97e1e48f1d80de919c71a68c1fe9baf4c43c1f92f7e43a65b960f8e77",
+    "before-03.json": "1e38e2cb605e93ff8fd1d86f39be02aea6d1e1f56e3646d427240284aebe13ef"
+   }
+  },
+  {
+   "iteration": 4,
+   "counts": {
+    "turns_with_incoming_requests": 49,
+    "decisions": 82,
+    "fits": 13,
+    "crossings": 0,
+    "rejected": 15,
+    "completed_request_compare": 54,
+    "completed_fit": 13,
+    "initial_legal_snaps": 2015,
+    "initial_correct_snap_options": 13,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 4,
+    "requests_presented_to_recipient": 54,
+    "addressable_fit_pairs_across_turns": 249872,
+    "addressable_snap_pairs_across_turns": 55198
+   },
+   "terminal_digest": "6b99a3babb818749365692f4aefc4fca373e05d6237a7c183528def12ce6cf36",
+   "initial_state_sha256": "ef600a90e0a48e1452d065f04f28c2145d4c3a33722db85aa26cc6721d3121e8",
+   "log_sha256": {
+    "trial-04.jsonl": "1851f1cf06fb53ed910684da2a47637e110c01edf28ef4e9dc1a460afb6c203a",
+    "strategy-04.json": "4f333dc93ea5826159dfcfc2bf3ecfe6e0c6f8e0b66360cea7f5de4806b424a9",
+    "before-04.json": "9ed44345926987def9496cc12fa7f5aca69c59bef505a74a2770fe246949c6ef"
+   }
+  },
+  {
+   "iteration": 5,
+   "counts": {
+    "turns_with_incoming_requests": 63,
+    "decisions": 83,
+    "rejected": 35,
+    "fits": 32,
+    "crossings": 0,
+    "completed_request_compare": 16,
+    "completed_fit": 32,
+    "initial_legal_snaps": 3171,
+    "initial_correct_snap_options": 21,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 2,
+    "requests_presented_to_recipient": 15,
+    "addressable_fit_pairs_across_turns": 271342,
+    "addressable_snap_pairs_across_turns": 87318
+   },
+   "terminal_digest": "ded4b9a87a058121589c6d1f6489195959289878e4aa43a7c55498975a1a0e73",
+   "initial_state_sha256": "ee7659416bc306399bbb94dbf410ae6ecb020ce80c0d0dd46d583fe7cd9f80bb",
+   "log_sha256": {
+    "trial-05.jsonl": "33977aa1c6e2d4091887af75b1ea2eb20f42c9e31ace33672753f97693363dbf",
+    "strategy-05.json": "dab55aa321a8470f3509cab345925bbffabd346ede2db4c590f6c31684fa154b",
+    "before-05.json": "00d567ff14be4d1e711eedd7099852aba8dfe1d1a6b964cae2bcaf1b964edd98"
+   }
+  },
+  {
+   "iteration": 6,
+   "counts": {
+    "turns_with_incoming_requests": 38,
+    "decisions": 82,
+    "rejected": 38,
+    "fits": 21,
+    "crossings": 0,
+    "completed_fit": 21,
+    "completed_request_compare": 23,
+    "initial_legal_snaps": 2700,
+    "initial_correct_snap_options": 18,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 2,
+    "requests_presented_to_recipient": 22,
+    "addressable_fit_pairs_across_turns": 249812,
+    "addressable_snap_pairs_across_turns": 72738
+   },
+   "terminal_digest": "1828044544fca7c214540157da36e8ff9613e1101d20ea73eee31f9cc5e5fe6b",
+   "initial_state_sha256": "609aa984b637f9c2b5ec137792e25a6c40296d8c86f4b942ce3e48193d2b2990",
+   "log_sha256": {
+    "trial-06.jsonl": "6cfb47289c1b35b271b21fb0b330bc50d81b9a151f6e1046ebac99d483bf6fef",
+    "strategy-06.json": "2f028712250d08bde8f0fca77d2e939835f216006efa6b3893d71f5666818a2d",
+    "before-06.json": "f35a1ca9d682a227112451cb8ec9f4fc244e4dd2f93b73290672c8a8ec92f0e6"
+   }
+  },
+  {
+   "iteration": 7,
+   "counts": {
+    "turns_with_incoming_requests": 67,
+    "decisions": 94,
+    "rejected": 43,
+    "fits": 38,
+    "crossings": 0,
+    "completed_request_compare": 13,
+    "completed_fit": 38,
+    "initial_legal_snaps": 2700,
+    "initial_correct_snap_options": 18,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 5,
+    "requests_presented_to_recipient": 11,
+    "addressable_fit_pairs_across_turns": 294960,
+    "addressable_snap_pairs_across_turns": 84762
+   },
+   "terminal_digest": "eea3b06358c5bd1ec7e47e37a3e25eddead38f33492416f99f2b71770bb5baf3",
+   "initial_state_sha256": "5c03fb563588df97aa07e04f4b81577ea883433afe83c83cdf9bb58b944e8e5b",
+   "log_sha256": {
+    "trial-07.jsonl": "0d1a258e84c1e38a6b2e5fce6dc1665cc6390d37baa095b140e9fd25fb281f75",
+    "strategy-07.json": "d517fa265b40e53b325c9eb3dfe3b23328a914b53ba45e04a679c30942fae92e",
+    "before-07.json": "fbe3bd174d6ecbdf40dba1641069f75ddead4b46eb2cb40eaa63d7aee75430a4"
+   }
+  },
+  {
+   "iteration": 8,
+   "counts": {
+    "turns_with_incoming_requests": 42,
+    "decisions": 78,
+    "fits": 26,
+    "crossings": 0,
+    "completed_request_compare": 52,
+    "completed_fit": 26,
+    "initial_legal_snaps": 2235,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 7,
+    "requests_presented_to_recipient": 49,
+    "addressable_fit_pairs_across_turns": 231362,
+    "addressable_snap_pairs_across_turns": 58650
+   },
+   "terminal_digest": "c60a01df44b295fd8b1e2e69291b3828c4067b7356d3bf9d47ddd7afa620021c",
+   "initial_state_sha256": "29b6761d6a43affc454ec34ec8202935cedb01f7d8c47467962f77c0bfd4958a",
+   "log_sha256": {
+    "trial-08.jsonl": "1f6897926cf9923f80675b6f0b51cf931b55c1b89e2a2f7baa3e08bbb156a29a",
+    "strategy-08.json": "801f8d93cb9e99a6a768fd8fdccd951e63d010d1238e3b4991045099ea449bf3",
+    "before-08.json": "fc441e54f8120b7ec8e97c1abcfef75d12ab842849e978708f8787b726ee1ec6"
+   }
+  },
+  {
+   "iteration": 9,
+   "counts": {
+    "turns_with_incoming_requests": 53,
+    "decisions": 81,
+    "fits": 61,
+    "crossings": 0,
+    "rejected": 1,
+    "completed_request_compare": 19,
+    "completed_fit": 61,
+    "initial_legal_snaps": 2325,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 6,
+    "requests_presented_to_recipient": 18,
+    "addressable_fit_pairs_across_turns": 255753,
+    "addressable_snap_pairs_across_turns": 62925
+   },
+   "terminal_digest": "37fb27eedd237c64ffdebe52a4215c934290cf607e06f1e3a53a045823e30cd6",
+   "initial_state_sha256": "d1eee327aba0d45760b1a016bd06fcceaa2cf8e9968ae07520b919ed0f06e401",
+   "log_sha256": {
+    "trial-09.jsonl": "b8661a40856ced8e892d9181d7f1ec0b558c25422fb9080132ac5e278c8fa50d",
+    "strategy-09.json": "794bf937463a2bea365546cbd266f4f9323fcd574dd96dfdd8253346ee2e181b",
+    "before-09.json": "63f8a2335a7f564637957b187c3dd8570913544d4f26afe0576761f39a2341a9"
+   }
+  },
+  {
+   "iteration": 10,
+   "counts": {
+    "turns_with_incoming_requests": 47,
+    "decisions": 84,
+    "rejected": 44,
+    "fits": 15,
+    "crossings": 0,
+    "completed_request_compare": 25,
+    "completed_fit": 15,
+    "initial_legal_snaps": 2235,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 3,
+    "requests_presented_to_recipient": 23,
+    "addressable_fit_pairs_across_turns": 240742,
+    "addressable_snap_pairs_across_turns": 61890
+   },
+   "terminal_digest": "a731faf5dfa059110d6512678d67923d9fb4ffc124fd7cd58d5dedde9c558594",
+   "initial_state_sha256": "282ec62de79f9c70421c26c2fe8f3229a94d88e5b36eab5021939afaf705d18d",
+   "log_sha256": {
+    "trial-10.jsonl": "bed79ce98eb47349a97ab340ef290549bd008cd6659e9c0477d8bf806a388fe4",
+    "strategy-10.json": "5b3045fc39446eca88882102262185322a4b885a527b85619a6e2913ca67a0d2",
+    "before-10.json": "493bec79ad5d239a4fbd38a8572ef8f59214f66380c0ec7c6e717de2c238d82a"
+   }
+  }
+ ],
+ "no-memory": [
+  {
+   "iteration": 1,
+   "counts": {
+    "turns_with_incoming_requests": 22,
+    "decisions": 79,
+    "fits": 34,
+    "crossings": 0,
+    "rejected": 11,
+    "completed_request_compare": 34,
+    "completed_fit": 34,
+    "initial_legal_snaps": 1824,
+    "initial_correct_snap_options": 12,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 4,
+    "requests_presented_to_recipient": 31,
+    "addressable_fit_pairs_across_turns": 229020,
+    "addressable_snap_pairs_across_turns": 48192
+   },
+   "terminal_digest": "5e1a642261f50c7d3e6cef865b04d141ad372724eec0101c20ca2dabe77a865b",
+   "initial_state_sha256": "853e42bbe4e644a76ed6a3b4299df81d6847388eae315edd88ff3b474e592b69",
+   "log_sha256": {
+    "trial-01.jsonl": "47f9b4093bdd56eb88d66ae5b49d57a13b2c611bd107ef78080965e5f135d1a1",
+    "strategy-01.json": "d377875698333cf3a2ff93a8d6e7ac5ce48983f001f041a854800aa5bcfa4d5b",
+    "before-01.json": "2864ac0388d7a457182026b89c4238c1cabb05120b5638e043dcd131db5dfd8e"
+   }
+  },
+  {
+   "iteration": 2,
+   "counts": {
+    "turns_with_incoming_requests": 55,
+    "decisions": 80,
+    "fits": 30,
+    "crossings": 0,
+    "rejected": 11,
+    "completed_fit": 30,
+    "completed_request_compare": 39,
+    "initial_legal_snaps": 2464,
+    "initial_correct_snap_options": 16,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 4,
+    "requests_presented_to_recipient": 36,
+    "addressable_fit_pairs_across_turns": 257848,
+    "addressable_snap_pairs_across_turns": 66640
+   },
+   "terminal_digest": "2b4e53747a9db4d1519dd0d8462103c878388b0faccb45e15b058e422abba21e",
+   "initial_state_sha256": "be291aaf29a2a236df68638c3a619ca766ce611912b28b085ec6cb8e958733f6",
+   "log_sha256": {
+    "trial-02.jsonl": "3c0b265bd010b62482d4db9b3aaa51c8d738041e40b12dd9e01e66674171b5a1",
+    "strategy-02.json": "6fede9b6f503e0e7561e32216e34d209b4c0368207c3ba7296859a4863293b19",
+    "before-02.json": "bff42ad32af26e53d338c524971d963ad50ea1e2a56c29d6820c2089abba73b7"
+   }
+  },
+  {
+   "iteration": 3,
+   "counts": {
+    "turns_with_incoming_requests": 50,
+    "decisions": 81,
+    "fits": 30,
+    "crossings": 0,
+    "rejected": 35,
+    "completed_request_compare": 16,
+    "completed_fit": 30,
+    "initial_legal_snaps": 2737,
+    "initial_correct_snap_options": 17,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 3,
+    "requests_presented_to_recipient": 16,
+    "addressable_fit_pairs_across_turns": 276941,
+    "addressable_snap_pairs_across_turns": 73151
+   },
+   "terminal_digest": "6eaa2833489e17b40b2c1f54fda3f04d4eacc9fa9ad9760f3c08cdb83dc50943",
+   "initial_state_sha256": "49c221cd8c23316f4d099633c2933838deac8d38342b97a256a1ce0f87922ecb",
+   "log_sha256": {
+    "trial-03.jsonl": "6e3b15e2d5d3e42ef360099030da9de3b26608c6773a52f2d6d421056ebda143",
+    "strategy-03.json": "15e63a8df37817d2a37ef6ed876856d13a495548366d2c247fc0cd33e0a1079e",
+    "before-03.json": "63a14fa23522cb5d78ec20506dcbf22da25f3b89745091d183b39b9d3a1b8220"
+   }
+  },
+  {
+   "iteration": 4,
+   "counts": {
+    "turns_with_incoming_requests": 53,
+    "decisions": 77,
+    "fits": 11,
+    "crossings": 0,
+    "rejected": 27,
+    "completed_request_compare": 39,
+    "completed_fit": 11,
+    "initial_legal_snaps": 2015,
+    "initial_correct_snap_options": 13,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 4,
+    "requests_presented_to_recipient": 36,
+    "addressable_fit_pairs_across_turns": 233843,
+    "addressable_snap_pairs_across_turns": 51727
+   },
+   "terminal_digest": "22caf15afe8ac7699ab4ff4e6e774c830f37e13087878f1f3677cd9614ec667b",
+   "initial_state_sha256": "ef600a90e0a48e1452d065f04f28c2145d4c3a33722db85aa26cc6721d3121e8",
+   "log_sha256": {
+    "trial-04.jsonl": "2390ddc2626deff310993e82047c5681e92f5a70802108c31ac61464e15db7e6",
+    "strategy-04.json": "27266c3a85fbc061227265274828e5767a204450f139b76a58e703c617d4633f",
+    "before-04.json": "63583a0fa4fed595b56c4f960165caec64c9094750200260f1e4e7d4bb6dee2e"
+   }
+  },
+  {
+   "iteration": 5,
+   "counts": {
+    "turns_with_incoming_requests": 49,
+    "decisions": 75,
+    "fits": 20,
+    "crossings": 0,
+    "rejected": 22,
+    "completed_request_compare": 33,
+    "completed_fit": 20,
+    "initial_legal_snaps": 3171,
+    "initial_correct_snap_options": 21,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 2,
+    "requests_presented_to_recipient": 29,
+    "addressable_fit_pairs_across_turns": 248004,
+    "addressable_snap_pairs_across_turns": 79422
+   },
+   "terminal_digest": "5f82cfc1d46395bf2ea4f0359c5928d9d70821e8ecb6ec75c423e65b16d17224",
+   "initial_state_sha256": "ee7659416bc306399bbb94dbf410ae6ecb020ce80c0d0dd46d583fe7cd9f80bb",
+   "log_sha256": {
+    "trial-05.jsonl": "06bfbe005a769a6330ea790c80a44f74731d00f37d4953318a7fb16af7b24235",
+    "strategy-05.json": "9310a81c213b5d5ee18a22c4d5111693ad68e7ef363f75963cf91d1f54c82234",
+    "before-05.json": "c6450b10140ba0cf94ca9ffa69c545139edd2e5d7315dca0c8cd769cf5f66e86"
+   }
+  },
+  {
+   "iteration": 6,
+   "counts": {
+    "turns_with_incoming_requests": 68,
+    "decisions": 80,
+    "fits": 29,
+    "crossings": 0,
+    "rejected": 17,
+    "completed_request_compare": 34,
+    "completed_fit": 29,
+    "initial_legal_snaps": 2700,
+    "initial_correct_snap_options": 18,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 5,
+    "requests_presented_to_recipient": 34,
+    "addressable_fit_pairs_across_turns": 244648,
+    "addressable_snap_pairs_across_turns": 71172
+   },
+   "terminal_digest": "323f9354654263fd8ad40e88dc835f02cdd479958a9da3179c5bb08e28e8f773",
+   "initial_state_sha256": "609aa984b637f9c2b5ec137792e25a6c40296d8c86f4b942ce3e48193d2b2990",
+   "log_sha256": {
+    "trial-06.jsonl": "8e59aedac8aef73f21c78213553031998fa8b7feeea4602d05107336cedb0698",
+    "strategy-06.json": "2bfae002c10991def2ae29bc25453e5ff239e807047f8dcb6e97d5b6ae2737c6",
+    "before-06.json": "9ae183b1f3a372541694b9393e34a3432ef0313af60d076be94ada079d937c0d"
+   }
+  },
+  {
+   "iteration": 7,
+   "counts": {
+    "turns_with_incoming_requests": 32,
+    "decisions": 93,
+    "fits": 65,
+    "crossings": 0,
+    "rejected": 22,
+    "completed_fit": 65,
+    "completed_request_compare": 6,
+    "initial_legal_snaps": 2700,
+    "initial_correct_snap_options": 18,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 3,
+    "requests_presented_to_recipient": 6,
+    "addressable_fit_pairs_across_turns": 288322,
+    "addressable_snap_pairs_across_turns": 83286
+   },
+   "terminal_digest": "72d80d7c4708b50e3e7a71efdc26aace70ed046f41a405fa88fbd9968a8acc93",
+   "initial_state_sha256": "5c03fb563588df97aa07e04f4b81577ea883433afe83c83cdf9bb58b944e8e5b",
+   "log_sha256": {
+    "trial-07.jsonl": "0753a8cfc0c59e7c1457e8ccc57ed7aa530d328e6616b89c7c8c17f26337c0fd",
+    "strategy-07.json": "53e5fc2a6cf33f121c9324b89eccb0f5b20e21fd784f3da0420ab8ac0fabc803",
+    "before-07.json": "24360a0250d7af495b371c42439642f93f833bcfb2a4961d14d7d40030a29e10"
+   }
+  },
+  {
+   "iteration": 8,
+   "counts": {
+    "turns_with_incoming_requests": 50,
+    "decisions": 79,
+    "fits": 32,
+    "crossings": 0,
+    "rejected": 9,
+    "completed_request_compare": 38,
+    "completed_fit": 32,
+    "initial_legal_snaps": 2235,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 3,
+    "requests_presented_to_recipient": 36,
+    "addressable_fit_pairs_across_turns": 234309,
+    "addressable_snap_pairs_across_turns": 59385
+   },
+   "terminal_digest": "91a1b8bf7eb934afa92c383e1ee8c3237cc6982d6b4ae9e6e582c77432ad2e18",
+   "initial_state_sha256": "29b6761d6a43affc454ec34ec8202935cedb01f7d8c47467962f77c0bfd4958a",
+   "log_sha256": {
+    "trial-08.jsonl": "d5cea54d736fd80cf5f818194c74afe5b5d9b74ee486d0b79429bbe5f739cd67",
+    "strategy-08.json": "8e61236ff15120dcfc35f88f805365a17e9b0a72de6cb45a268b128c0f56fd93",
+    "before-08.json": "018f0547cfbb2fc0fafdb929c237d5aa23c32311637e64e46e410f551dccc3e6"
+   }
+  },
+  {
+   "iteration": 9,
+   "counts": {
+    "turns_with_incoming_requests": 45,
+    "decisions": 80,
+    "fits": 39,
+    "crossings": 0,
+    "rejected": 7,
+    "completed_request_compare": 34,
+    "completed_fit": 39,
+    "initial_legal_snaps": 2325,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 5,
+    "requests_presented_to_recipient": 34,
+    "addressable_fit_pairs_across_turns": 257228,
+    "addressable_snap_pairs_across_turns": 62820
+   },
+   "terminal_digest": "63dc3d41a4e6a58c57cbbc2f58db5d3c09496077f3becb6961cb2dd82902943c",
+   "initial_state_sha256": "d1eee327aba0d45760b1a016bd06fcceaa2cf8e9968ae07520b919ed0f06e401",
+   "log_sha256": {
+    "trial-09.jsonl": "d84bb1551efea4d4430119bb54c32f4445f9b1013394e1f895d4200cc46a8501",
+    "strategy-09.json": "62cd65b1c5832f52b8907e6efbd99153e61db21934fb756887db668248ae06cd",
+    "before-09.json": "f859f4e5fd0a383339038deb04f5b22bc2bed2268bb93fa20ed77adb2d46a934"
+   }
+  },
+  {
+   "iteration": 10,
+   "counts": {
+    "turns_with_incoming_requests": 39,
+    "decisions": 81,
+    "rejected": 31,
+    "fits": 22,
+    "crossings": 0,
+    "completed_request_compare": 28,
+    "completed_fit": 22,
+    "initial_legal_snaps": 2235,
+    "initial_correct_snap_options": 15,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 5,
+    "requests_presented_to_recipient": 27,
+    "addressable_fit_pairs_across_turns": 234201,
+    "addressable_snap_pairs_across_turns": 59985
+   },
+   "terminal_digest": "542de13acae606592bf7d489c4e4e4f54e8ce9fa5b021306fcdf8185b6ce0f4c",
+   "initial_state_sha256": "282ec62de79f9c70421c26c2fe8f3229a94d88e5b36eab5021939afaf705d18d",
+   "log_sha256": {
+    "trial-10.jsonl": "329c732b05a97585a7552cf14c8df8f07a32431b26ab73696a2d4254516b557f",
+    "strategy-10.json": "b0fd9197ce65ddae94cf13262becf7d407b15538799a757a2d3087fa726eb2e2",
+    "before-10.json": "0bc9838adf2be482b6581c0f274b3023e19072849dc8700e7f165da5e4bc0a63"
+   }
+  }
+ ]
+}

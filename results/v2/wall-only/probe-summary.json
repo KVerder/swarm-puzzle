@@ -1,0 +1,44 @@
+{
+  "both": {
+    "n": 4,
+    "valid_accepts": 0,
+    "raw_actions": {
+      "fit": 3,
+      "request_compare": 1
+    }
+  },
+  "original": {
+    "n": 4,
+    "valid_accepts": 0,
+    "raw_actions": {
+      "fit": 4
+    }
+  },
+  "reply_mechanics": {
+    "n": 4,
+    "valid_accepts": 0,
+    "raw_actions": {
+      "request_compare": 4
+    }
+  },
+  "reported_reading": {
+    "n": 4,
+    "valid_accepts": 0,
+    "raw_actions": {
+      "fit": 4
+    }
+  },
+  "inventory_order": {
+    "id": {
+      "row_1": 8,
+      "first_3": 9,
+      "invalid_source": 0
+    },
+    "shuffled": {
+      "row_1": 4,
+      "first_3": 6,
+      "invalid_source": 2
+    },
+    "source_changed": 9
+  }
+}

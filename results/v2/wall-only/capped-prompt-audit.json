@@ -5,6 +5,9 @@
       "with_remaining_turns": 360,
       "fixed_turn_system_rule": 360,
       "prompts_with_snap_schema": 360,
+      "validly_addressed_held_to_vase_fits": 171,
+      "source_among_first_three_rows": 161,
+      "both_first_inventory_rows": 67,
       "recipient_turns": 159,
       "with_accept_rule_and_schema": 159,
       "distinct_delivered_requests": 143,
@@ -18,10 +21,30 @@
       "fit": 171,
       "request_compare": 189
     },
+    "total_prompt_tokens": 930987,
+    "largest_decision_prompt_tokens": 3487,
+    "total_reply_tokens": 15184,
     "raw_actions_when_request_visible": {
       "fit": 85,
       "request_compare": 74
-    }
+    },
+    "rejections": [
+      {
+        "action": "request_compare",
+        "reason": "name two existing face IDs",
+        "count": 29
+      },
+      {
+        "action": "request_compare",
+        "reason": "name one of your neighbours",
+        "count": 14
+      },
+      {
+        "action": "request_compare",
+        "reason": "source face must be held and available",
+        "count": 3
+      }
+    ]
   },
   "no-memory": {
     "counts": {
@@ -29,6 +52,9 @@
       "with_remaining_turns": 360,
       "fixed_turn_system_rule": 360,
       "prompts_with_snap_schema": 360,
+      "validly_addressed_held_to_vase_fits": 140,
+      "source_among_first_three_rows": 131,
+      "both_first_inventory_rows": 55,
       "recipient_turns": 116,
       "with_accept_rule_and_schema": 116,
       "distinct_delivered_requests": 143,
@@ -38,9 +64,34 @@
       "fit": 149,
       "request_compare": 211
     },
+    "total_prompt_tokens": 927434,
+    "largest_decision_prompt_tokens": 3644,
+    "total_reply_tokens": 14940,
     "raw_actions_when_request_visible": {
       "fit": 62,
       "request_compare": 54
-    }
+    },
+    "rejections": [
+      {
+        "action": "request_compare",
+        "reason": "name two existing face IDs",
+        "count": 51
+      },
+      {
+        "action": "request_compare",
+        "reason": "name one of your neighbours",
+        "count": 11
+      },
+      {
+        "action": "fit",
+        "reason": "name two existing face IDs",
+        "count": 9
+      },
+      {
+        "action": "request_compare",
+        "reason": "source face must be held and available",
+        "count": 6
+      }
+    ]
   }
 }

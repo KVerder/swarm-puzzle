@@ -57,3 +57,13 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] Persistent per-puzzle fit cache (warm run 31 s → 0.1 s, bit-identical)
 - [x] Baselines: oracle, random, greedy, sharing agent; calibration sweeps at 30 and 100 shards
 - [x] Tests: 123 (unit, fuzz, cross-process determinism, regression for every bug found); stress sweeps up to 1000 shards (v5: 27/27 clean, all ~27,700 true pairs at n=1000 aligned) and oracle sweeps (27/27 perfect)
+
+## Event-driven v2 experiment review
+
+- [x] Inspect the model-facing comparison requests and responses, remove the per-agent turn limit from live runs, and display numerical comparisons in the 3D replay.
+- [x] Exercise all ten matched fixtures with a controller that uses agent-visible information and audit completed and rejected placements.
+- [ ] Match logical and physical action trajectories, reservations, durations, resulting poses and observations on the same initial states. Start with individual comparison and second opinion.
+- [ ] Validate a clearer incoming-request protocol, preserve autonomous refusal and direct placement, and distinguish delivery from successful help in strategy feedback.
+- [x] Test inventory-order sensitivity on paired opening prompts. Shuffling changed the selected source in nine out of ten cases.
+- [ ] Validate distinct pair exploration, use of second opinions, attempted placements and recoveries in independent model cohorts.
+- [ ] Parameterize graph input in the paired logical runner and counterbalance matched group order before estimating topology, density or learning effects. [Design and evidence](docs/EXPERIMENT_REVIEW.md)

@@ -1,0 +1,89 @@
+{
+  "strategy": {
+    "total_decisions": 822,
+    "individual_turn_range": [
+      12,
+      42
+    ],
+    "stop_reasons": {
+      "wall_deadline": 10
+    },
+    "solved": 0,
+    "correct_loose_shards_across_trials": 0,
+    "events": {
+      "request_compare": 306,
+      "invalid_or_conflicting_calls": 251,
+      "fit": 264,
+      "message": 7,
+      "accept_compare": 1
+    },
+    "distinct_fit_readings": 42,
+    "tested_sibling_measurements": 0,
+    "median_elapsed_sim_seconds_at_stop": 2.75,
+    "accept_replies": [
+      {
+        "log": "trial-01.jsonl",
+        "decision": "0.1.23",
+        "request": 2
+      }
+    ]
+  },
+  "no-memory": {
+    "total_decisions": 805,
+    "individual_turn_range": [
+      14,
+      41
+    ],
+    "stop_reasons": {
+      "wall_deadline": 10
+    },
+    "solved": 0,
+    "correct_loose_shards_across_trials": 0,
+    "events": {
+      "request_compare": 301,
+      "fit": 312,
+      "invalid_or_conflicting_calls": 192
+    },
+    "distinct_fit_readings": 38,
+    "tested_sibling_measurements": 0,
+    "median_elapsed_sim_seconds_at_stop": 2.975,
+    "accept_replies": [
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.13",
+        "request": 9
+      },
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.15",
+        "request": 9
+      },
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.16",
+        "request": 9
+      },
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.17",
+        "request": 9
+      },
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.18",
+        "request": 9
+      },
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.19",
+        "request": 9
+      },
+      {
+        "log": "trial-03.jsonl",
+        "decision": "2.1.20",
+        "request": 9
+      }
+    ]
+  },
+  "paired_wall_seconds": 1529.0356869199895
+}

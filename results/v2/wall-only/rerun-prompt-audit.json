@@ -1,0 +1,144 @@
+{
+  "strategy": {
+    "counts": {
+      "prompts": 822,
+      "with_remaining_turns": 0,
+      "fixed_turn_system_rule": 0,
+      "prompts_with_snap_schema": 822,
+      "validly_addressed_held_to_vase_fits": 264,
+      "source_among_first_three_rows": 263,
+      "both_first_inventory_rows": 108,
+      "recipient_turns": 488,
+      "with_accept_rule_and_schema": 488,
+      "outgoing_verb_with_id_and_missing_pair": 41,
+      "such_ids_addressing_a_visible_request": 6,
+      "accept_replies_when_request_visible": 1,
+      "accept_replies_naming_visible_id": 1,
+      "distinct_delivered_requests": 306,
+      "distinct_requests_seen": 293
+    },
+    "raw_actions": {
+      "request_compare": 511,
+      "fit": 308,
+      "accept_compare": 1,
+      "request_give": 2
+    },
+    "total_prompt_tokens": 2330223,
+    "largest_decision_prompt_tokens": 4803,
+    "total_reply_tokens": 33565,
+    "raw_actions_when_request_visible": {
+      "request_compare": 296,
+      "fit": 189,
+      "accept_compare": 1,
+      "request_give": 2
+    },
+    "rejections": [
+      {
+        "action": "request_compare",
+        "reason": "name two existing face IDs",
+        "count": 130
+      },
+      {
+        "action": "request_compare",
+        "reason": "name one of your neighbours",
+        "count": 56
+      },
+      {
+        "action": "fit",
+        "reason": "name two existing face IDs",
+        "count": 38
+      },
+      {
+        "action": "request_compare",
+        "reason": "source face must be held and available",
+        "count": 17
+      },
+      {
+        "action": "fit",
+        "reason": "source face must be held and available",
+        "count": 6
+      },
+      {
+        "action": "request_give",
+        "reason": "source must be a shard ID",
+        "count": 2
+      },
+      {
+        "action": "request_compare",
+        "reason": "target unavailable for this comparison",
+        "count": 2
+      }
+    ]
+  },
+  "no-memory": {
+    "counts": {
+      "prompts": 805,
+      "with_remaining_turns": 0,
+      "fixed_turn_system_rule": 0,
+      "prompts_with_snap_schema": 805,
+      "validly_addressed_held_to_vase_fits": 312,
+      "source_among_first_three_rows": 299,
+      "both_first_inventory_rows": 107,
+      "recipient_turns": 463,
+      "with_accept_rule_and_schema": 463,
+      "outgoing_verb_with_id_and_missing_pair": 44,
+      "such_ids_addressing_a_visible_request": 15,
+      "distinct_delivered_requests": 301,
+      "distinct_requests_seen": 285,
+      "accept_replies_when_request_visible": 7,
+      "accept_replies_naming_visible_id": 0
+    },
+    "raw_actions": {
+      "fit": 321,
+      "request_compare": 454,
+      "request_give": 23,
+      "accept_compare": 7
+    },
+    "total_prompt_tokens": 2294291,
+    "largest_decision_prompt_tokens": 3955,
+    "total_reply_tokens": 32445,
+    "raw_actions_when_request_visible": {
+      "fit": 153,
+      "request_compare": 280,
+      "request_give": 23,
+      "accept_compare": 7
+    },
+    "rejections": [
+      {
+        "action": "request_compare",
+        "reason": "name two existing face IDs",
+        "count": 71
+      },
+      {
+        "action": "request_compare",
+        "reason": "name one of your neighbours",
+        "count": 58
+      },
+      {
+        "action": "request_compare",
+        "reason": "source face must be held and available",
+        "count": 24
+      },
+      {
+        "action": "request_give",
+        "reason": "source must be a shard ID",
+        "count": 23
+      },
+      {
+        "action": "fit",
+        "reason": "source face must be held and available",
+        "count": 7
+      },
+      {
+        "action": "accept_compare",
+        "reason": "name one of your incoming request IDs",
+        "count": 7
+      },
+      {
+        "action": "fit",
+        "reason": "fit target must be held or exposed and available",
+        "count": 2
+      }
+    ]
+  }
+}

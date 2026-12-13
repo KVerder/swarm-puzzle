@@ -26,7 +26,7 @@ timeout --kill-after=3s 1797s .venv/bin/python scripts/paired_trials.py "$RESULT
 .venv/bin/python scripts/check_paired_trials.py "$RESULTS" "$PRIVATE"
 ```
 
-The earlier physical runner implements the original game rules, including removable placements. The event-driven v2 pilot uses exact permanent placement checks. The shared movement limits, matched physical replay, design decisions and remaining parity checks are documented in [the design log](docs/LOGICAL_TRIAL_DESIGN.md). The completed cohort and both final replays are in [the v2 results](results/v2/).
+The earlier physical runner implements the original game rules, including removable placements. The event-driven v2 pilot uses exact permanent placement checks. The shared movement limits, matched physical replay, design decisions and remaining parity checks are documented in [the design log](docs/LOGICAL_TRIAL_DESIGN.md). The [wall-clock cohort and final replays](results/v2/wall-only/) include the agent prompts, responses and scores. The [experiment review](docs/EXPERIMENT_REVIEW.md) explains the stationary shards, the comparison protocol and which conclusions this design supports. The [12-turn cohort](results/v2/) is also archived.
 
 ## Setup
 ```bash

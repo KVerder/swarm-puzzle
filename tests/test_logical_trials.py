@@ -252,3 +252,20 @@ def test_uncapped_wall_stop_drains_inflight_fit_and_allows_more_than_twelve(monk
     assert score["stop"] == "wall_deadline" and score["decisions"] == 15
     assert len([r for r in events if r["type"] == "completed" and r["kind"] == "fit"]) == 15
     assert [r["decisions"] for r in events if r["type"] == "admission_closed"] == [15]
+
+
+def test_remote_fit_replay_marks_faces_and_delays_reading_without_moving_shards():
+    import numpy as np
+    from scripts.render_logical_trial import snapshots
+
+    header = {"poses": {"0":[0,0,0,0,0,0,1], "1":[1,0,0,0,0,0,1]},
+              "hands":{"0":[1,0,1]}, "trial":1}
+    event = {"type":"completed", "start":0, "end":.2, "agent":0, "kind":"fit",
+             "pair":["1.0","0.0"], "result":.955}
+    final = {"elapsed_sim_seconds":.2, "total":1, "wall_seconds":1.}
+    frames = snapshots(header, [event], final, 3, 1., 1.)
+    assert frames[0]["comparing"] == [(0, ["1.0","0.0"])]
+    assert not any("0.955" in line for line in frames[0]["lines"])
+    assert frames[-1]["comparing"] == []
+    assert any("0.955" in line for line in frames[-1]["lines"])
+    np.testing.assert_equal(frames[0]["poses"],frames[-1]["poses"])

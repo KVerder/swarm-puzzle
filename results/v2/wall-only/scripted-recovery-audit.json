@@ -1,0 +1,72 @@
+[
+  {
+    "trial": 1,
+    "snap_attempts": 101,
+    "wrong_snap_pose_returns_verified": 74,
+    "score": 27,
+    "state_sha256": "f4aa92475582cf100a238cad572c4dcfc297d6b4d667416c0369f957ecd9d820"
+  },
+  {
+    "trial": 2,
+    "snap_attempts": 58,
+    "wrong_snap_pose_returns_verified": 31,
+    "score": 27,
+    "state_sha256": "87d087b04747477fe35342fd5ebafc3006356e8dfb62c29bc0266f3a8ef91a8c"
+  },
+  {
+    "trial": 3,
+    "snap_attempts": 59,
+    "wrong_snap_pose_returns_verified": 32,
+    "score": 27,
+    "state_sha256": "fb8539efec102c459688697ccbc99742a5baaf4bd4e9334ac4724600291b0ff6"
+  },
+  {
+    "trial": 4,
+    "snap_attempts": 51,
+    "wrong_snap_pose_returns_verified": 24,
+    "score": 27,
+    "state_sha256": "b850b56584387496447fe3317ef32f654627810e406e90feb4b72cb3f5ddeb65"
+  },
+  {
+    "trial": 5,
+    "snap_attempts": 62,
+    "wrong_snap_pose_returns_verified": 35,
+    "score": 27,
+    "state_sha256": "64f8ea0b01357610f539bc2aef1ebf1f1f4eddc6bbb686b38655426f1ac3e742"
+  },
+  {
+    "trial": 6,
+    "snap_attempts": 80,
+    "wrong_snap_pose_returns_verified": 53,
+    "score": 27,
+    "state_sha256": "090da1ac7afe5aab43d8c3ddeb384106bbc0263b989a9b7de86fe35e7c0eabcb"
+  },
+  {
+    "trial": 7,
+    "snap_attempts": 81,
+    "wrong_snap_pose_returns_verified": 54,
+    "score": 27,
+    "state_sha256": "b4623e3c950f44132aee641051384eccb72385816550d3ef412cf1f7772bd3d5"
+  },
+  {
+    "trial": 8,
+    "snap_attempts": 54,
+    "wrong_snap_pose_returns_verified": 27,
+    "score": 27,
+    "state_sha256": "6f55ff7bfb6ebfd92dfe2118dc5a232b85468582c8adc6e0c39581087e5c083f"
+  },
+  {
+    "trial": 9,
+    "snap_attempts": 95,
+    "wrong_snap_pose_returns_verified": 68,
+    "score": 27,
+    "state_sha256": "1d75e3000be52bbc1c1e201b129dbde8e9987a59a116ed4035619d6523f1d24b"
+  },
+  {
+    "trial": 10,
+    "snap_attempts": 55,
+    "wrong_snap_pose_returns_verified": 28,
+    "score": 27,
+    "state_sha256": "e760df2182aa87b5bef63c8651984f300a03be19819504a70f68719c6b848e25"
+  }
+]

@@ -72,11 +72,14 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
                 beads.append((row["agent"], row["recipient"], (now - row["end"]) / (0.4 * speed)))
         helped = sum(row["end"] <= now and row["kind"] == "accept_compare" for row in actions)
         gifts = sum(row["end"] <= now and row["kind"] in ("give", "accept_transfer") for row in actions)
+        checked = [r for r in motions if r["kind"] == "snap" and r["end"] <= now]
+        missed = sum(r["result"] is False for r in checked)
+        requested = sum(r["end"] <= now and r["kind"] == "request_compare" for r in actions)
         lines = [
             f"{controller} | logical trial {header['trial']} ({speed:.2g}x playback)",
             f"t = {now:5.1f} s  |  trial wall time {final['wall_seconds']:.1f} s  |  10 trials active wall {wall_total:.1f} s",
-            f"on the vase: {correct} correct, 0 wrong  (of {final['total']})",
-            f"fits {sum(row['end'] <= now for row in fits)}   second opinions {helped}   gives {gifts}",
+            f"on the vase: {correct} of {final['total']}   |   snap checks {len(checked)}   wrong snaps {missed}",
+            f"fits {sum(row['end'] <= now for row in fits)}   help requests {requested}   accepted {helped}   gives {gifts}",
             f"messages {len(delivered)}  ({sum(count_tokens(row['text']) for row in delivered)} tokens)",
         ]
         active = [row for row in comparisons if row["start"] <= now < row["end"]]
