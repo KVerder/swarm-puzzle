@@ -1,6 +1,10 @@
 # Logical swarm trials and decision log
 
-## Current v2 protocol
+## Active iterated protocol
+
+The current ten-agent study uses revision 3 comparison movements, owner-local edge inventories, individually addressed exact snaps, and graph-limited communication. A helper can choose a candidate for a shown edge. Accepted joint comparisons reserve both agents until the shared reading is delivered. Agents can also consent to an exclusive collaboration for a specified simulated duration. Only the tenth completed vase is scored on solve time. Real compute, cumulative model tokens and partial progress are recorded separately. [Run instructions](../README.md#iterated-mistral-assembly-trials) · [Architecture review](ARCHITECTURE_REVIEW.md)
+
+## Earlier three-agent protocol
 
 Three local Mistral agents choose fully addressed actions on a ring. Each scored group receives ten fresh fractures. The strategy and no-memory groups solve the same fracture at each iteration, with the same ownership, positions, speeds and measurement seed. Both groups write individual strategies before and after every trial. The strategy group alone can read its prior post-trial summaries during the next planning phase.
 

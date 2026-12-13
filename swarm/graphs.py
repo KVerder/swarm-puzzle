@@ -61,3 +61,17 @@ def make_graph(name: str, n: int, seed: int = 0) -> nx.Graph:
     if name == "complete":
         return nx.complete_graph(n)
     raise ValueError(f"unknown graph {name!r}; options: {GRAPHS}")
+
+
+def prescribed_graph(count, edges):
+    """Build the exact experimental network, retaining isolated agents."""
+    graph = nx.empty_graph(count)
+    for edge in edges:
+        if (not isinstance(edge, (list, tuple)) or len(edge) != 2
+                or any(type(a) is not int or a not in graph for a in edge)):
+            raise ValueError("edge endpoints must be existing integer agent IDs")
+        a, b = edge
+        if a == b or graph.has_edge(a, b):
+            raise ValueError("self-loops and duplicate edges are not communication links")
+        graph.add_edge(a, b)
+    return graph

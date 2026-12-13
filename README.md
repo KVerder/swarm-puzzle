@@ -11,22 +11,27 @@ LLM agent swarms on static communication networks reassemble a broken 3D vase. T
 
 Asset: [Antique Ceramic Vase 01](https://polyhaven.com/a/antique_ceramic_vase_01) by James Ray Cock, Poly Haven, CC0.
 
-## V2 agent trials
+## Iterated Mistral assembly trials
 
-Run the full-action, physics-free pilot with `scripts/paired_trials.py`. The agents choose their own actions and face IDs. The private verifier checks each attempted placement. All comparisons, movement, requests, messages and model decisions are logged. Three agents write a strategy before and after each of ten fractures. A matched control starts every new fracture with empty prior memory. Only the last trial per condition is rendered.
+The current event-driven protocol tests ten agents on ten different Voronoi fractures, paired across two groups. Each agent chooses its own comparison, exact placement or graph-local communication. Only the strategy group carries summaries across resets. The primary score is the shared simulated time to complete **iteration 10**. A group that does not finish has no solve time. Tokens are metered without a cumulative limit.
 
-From the repository root, start Ollama with the recorded `mistral:latest` build. Use a new results directory and a private directory outside the checkout. The example assumes Ollama is listening on its default port.
+The measured configuration for this PC uses ten concurrent 8K contexts on Ollama, a Q8 attention cache, an RTX 3080 and system RAM. The canonical launcher gives each of iterations 1–9 a 32-second decision-admission window and each final iteration 180 seconds, lets admitted actions finish, and applies a 30-minute batch watchdog. Each individual trial is limited to ten minutes of compute. The final 3D recordings use the same two cameras and trajectory logs. [Results, plots and final videos](results/v2/moving-fit/) · [Architecture review and restructuring plan](docs/ARCHITECTURE_REVIEW.md)
+
+From the checkout on this Linux host, use a new results directory and an owner-only private directory outside the checkout. The isolation launcher needs Bubblewrap, the locally installed pinned Mistral model and its read-only model store.
 
 ```sh
 export PYTHONPATH=.
-RESULTS=runs/llm/my-v2-pilot
-PRIVATE=$(mktemp -d /var/tmp/swarm-v2-XXXXXX)
+RESULTS=runs/llm/my-iterated-study
+PRIVATE=$(mktemp -d /var/tmp/swarm-assembly-XXXXXX)
 .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --prepare --seed-base 71000
-timeout --kill-after=3s 1797s .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --host http://127.0.0.1:11434 --trial-seconds 68
+scripts/run_matched_assembly.sh "$RESULTS" "$PRIVATE"
 .venv/bin/python scripts/check_paired_trials.py "$RESULTS" "$PRIVATE"
+.venv/bin/python scripts/audit_assembly.py "$RESULTS" "$PRIVATE"
 ```
 
-The earlier physical runner implements the original game rules, including removable placements. The event-driven v2 pilot uses exact permanent placement checks. The shared movement limits, matched physical replay, design decisions and remaining parity checks are documented in [the design log](docs/LOGICAL_TRIAL_DESIGN.md). The [wall-clock cohort and final replays](results/v2/wall-only/) include the agent prompts, responses and scores. The [experiment review](docs/EXPERIMENT_REVIEW.md) explains the stationary shards, the comparison protocol and which conclusions this design supports. The [12-turn cohort](results/v2/) is also archived.
+For controlled density experiments the paired runner also accepts `--graph-file` with an explicit `agents` count and an undirected `edges` list. The same graph is used by both groups, including any isolated nodes. Named graph families accept `--graph-seed`.
+
+Earlier protocols remain available for historical replay. [Previous three-agent wall-clock cohort](results/v2/wall-only/) · [Earlier 12-turn cohort](results/v2/) · [Design history](docs/LOGICAL_TRIAL_DESIGN.md)
 
 ## Setup
 ```bash

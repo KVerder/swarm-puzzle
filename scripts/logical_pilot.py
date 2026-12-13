@@ -16,6 +16,8 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
+from swarm import assembly_protocol
+from swarm.graphs import make_graph, prescribed_graph
 from swarm.engine import EngineConfig, perceived_dimensions, touching_faces
 from swarm.full_actions import RULES, SCHEMA, TableActions
 from swarm.motion import placed_pose, snap_motion, station_layout
@@ -127,6 +129,9 @@ def ask(host, observation, timeout):
         body["messages"][0]["content"] = RULES
         body["format"] = SCHEMA
         body["options"].update(num_ctx=8192, num_predict=160)
+    if "iteration" in observation:
+        body["messages"][0]["content"] = assembly_protocol.RULES
+        body["format"] = assembly_protocol.reply_schema(observation)
     return request_action(host, body, timeout)
 
 
@@ -195,8 +200,16 @@ def trial(
     shard_of = {face: int(face.split(".")[0]) for face in descriptors}
     neighbours = {i: sorted({(i - 1) % count, (i + 1) % count} - {i}) for i in range(count)}
     full = bool(manifest and manifest.get("full_actions"))
+    moving = full and manifest.get("motion_revision", 1) >= 3
+    if moving:
+        if "graph_edges" in manifest:
+            graph = prescribed_graph(count, manifest["graph_edges"])
+        else:
+            graph = make_graph(manifest.get("graph", "ring"), count, seed=manifest.get("graph_seed", 0))
+        neighbours = {a: sorted(set(graph.neighbors(a)) - {a}) for a in range(count)}
+    table_type = assembly_protocol.AssemblyTable if moving else TableActions
     table = (
-        TableActions(
+        table_type(
             owner,
             placed,
             geometry,
@@ -219,6 +232,7 @@ def trial(
     events = []
     snap_results = {}
     clock = work = 0.0
+    solve_at = None
     reason = "decision_budget" if decisions is not None else "wall_deadline"
     admitting = True
     start = time.monotonic()
@@ -272,6 +286,8 @@ def trial(
     faces = sorted(descriptors, key=lambda face: tuple(map(int, face.split("."))))
     inventories = [{f: inventory_row(agent, f) for f in faces} for agent in range(count)]
 
+    if moving:
+        table.inventory = inventories
     write(
         "header",
         model=None if manifest and manifest.get("policy") else MODEL,
@@ -280,13 +296,17 @@ def trial(
         agents=count,
         ownership=owner,
         anchors=sorted(placed),
-        fit_s=FIT_S,
+        fit_s=None if moving else FIT_S,
         fit_noise=0.10,
         hands=hands,
         poses={**initial, **{s: placed_pose(geometry, s) for s in placed}},
         edges=sorted({tuple(sorted((a, b))) for a, bs in neighbours.items() for b in bs}),
         timing="minimum-jerk",
-        interface="full-actions-v2" if full else "independent-face-addressing-v1",
+        interface="iterated-assembly-v3"
+        if moving
+        else "full-actions-v2"
+        if full
+        else "independent-face-addressing-v1",
         manifest=manifest,
     )
     while len(placed) < public["shards"] or (full and events):
@@ -302,6 +322,8 @@ def trial(
                 write("admission_closed", decisions=sum(turns), time=clock)
             if not events:
                 break
+        if moving:
+            table.now = clock
         pending = []
         for agent in range(count):
             if (
@@ -345,6 +367,15 @@ def trial(
                     "One point per correct loose shard. Time earns no points on an incomplete vase."
                 )
                 observation["recent_events"] = inbox[agent][-20:]
+                if moving:
+                    observation["iteration"] = seed + 1
+                    observation["scoring"] = assembly_protocol.GOAL
+                    observation["memory_condition"] = (
+                        "Your next planning phase can read your post-trial strategy."
+                        if manifest.get("condition") == "strategy"
+                        else "Your next trial starts with no prior strategy."
+                    )
+
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -365,7 +396,8 @@ def trial(
             )
             message = reply.get("message")
             to = reply.get("to", "all") if full else "all"
-            recipients = [n for n in neighbours[agent] if to == "all" or str(to) == str(n)]
+            audience = table.audience(agent) if moving else neighbours[agent]
+            recipients = [n for n in audience if to == "all" or str(to) == str(n)]
             sent = isinstance(message, str) and bool(message.strip()) and bool(recipients)
             if sent:
                 schedule(
@@ -373,7 +405,7 @@ def trial(
                     {
                         "kind": "message",
                         "agent": agent,
-                        "text": message[: 600 if full else 240],
+                        "text": message if moving else message[: 600 if full else 240],
                         "recipients": recipients,
                         "start": clock,
                         "end": clock + MESSAGE_S,
@@ -486,11 +518,15 @@ def trial(
                     )
                     return reported
 
+                if moving:
+                    table.now = clock
                 result = table.complete(
                     event, snap_results.pop(agent), evidence, inbox, failures, occupied, measure
                 )
                 if event["kind"] == "snap" and result:
                     close_contacting_faces()
+                    if len(placed) == public["shards"] and solve_at is None:
+                        solve_at = clock
                 busy.difference_update(event["participants"])
                 reserved.difference_update(event["locks"])
                 write("completed", **event, result=result)
@@ -536,6 +572,8 @@ def trial(
         "wall_seconds": round(time.monotonic() - start, 3),
         "stop": reason,
     }
+    if moving:
+        score["solve_seconds"] = round(solve_at, 6) if solve_at is not None else None
     write("final", **score)
     return score
 

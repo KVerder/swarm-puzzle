@@ -67,3 +67,11 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done. Details and numbers for e
 - [x] Test inventory-order sensitivity on paired opening prompts. Shuffling changed the selected source in nine out of ten cases.
 - [ ] Validate distinct pair exploration, use of second opinions, attempted placements and recoveries in independent model cohorts.
 - [ ] Parameterize graph input in the paired logical runner and counterbalance matched group order before estimating topology, density or learning effects. [Design and evidence](docs/EXPERIMENT_REVIEW.md)
+
+## Ten-agent iterated assembly
+
+- [x] Run the inference service in an isolated filesystem, give agents only their observations, and verify the private answer file is invisible to the running service.
+- [x] Reserve participants and pieces during noisy comparisons, record the lift, tilt and return, and distinguish open edge searches from requests about a named pair.
+- [x] State the final-iteration solve-time objective, log planning/decision/reflection tokens and allow graph-local voluntary collaboration.
+- [ ] Validate physical trajectories against collision and visibility fixtures and calibrate communication time for the intended channel.
+- [ ] Package the scheduler and versioned event schema, preserve old replay contracts, and preregister independent group replication, graph density and censoring. [Architecture review](docs/ARCHITECTURE_REVIEW.md)

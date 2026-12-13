@@ -1,0 +1,275 @@
+"""Agent-facing contract and physical actions for the iterated assembly experiment."""
+
+import math
+
+from swarm.full_actions import ACTIONS, TableActions
+from swarm.motion import inspection_motion
+
+GOAL = (
+    "Your group plays 10 fresh vases. Only iteration 10 determines the score: the least shared "
+    "simulated time from reset until all loose pieces are attached wins. An unfinished vase has no "
+    "solve time. Iterations 1-9 allow exploration. Simultaneous actions overlap. There is no token "
+    "budget. Inference time is recorded separately and never advances the puzzle clock."
+)
+RULES = (
+    GOAL
+    + """
+Choose every face pair yourself. Each inventory row is [face ID, estimated area, estimated perimeter].
+fit(source,target) lifts and turns your held piece for a visual edge comparison, then returns it.
+Choose another of your pieces or an open vase face as target. The reading is noisy by up to 0.10
+on a 0 to 1 similarity scale. Repeating your own reading gives the same value. Different agents
+measure independently. snap(source,target) carries your held piece to an open vase face for an exact
+physical placement. A wrong piece returns; a correct piece stays. No reading or permission is needed
+before trying a snap. join tests two pieces on your bench; split separates a joined shard; check
+inspects a seam. Pieces can move as joined groups. A comparison is cheaper than a placement.
+You may discuss anything with connected neighbours, including strategy, evidence and division of work.
+request_compare(source,neighbour) shows one of your edges and asks the neighbour to pick an edge to
+compare. Include target for a specific second opinion. The recipient may accept_compare(request)
+and supply target for an open search, decline(request), or choose another action. The measured pair
+and the helper's reading return to the requester. A delivered request has not yet been accepted.
+give(source,neighbour) sends a shard. request_give offers yours and request_receive asks for theirs.
+The recipient chooses accept_transfer(request) or decline(request). For these operations source is
+a shard ID, not a face ID. request_collaboration(neighbour,seconds) proposes an exclusive work period.
+accept_collaboration(request) starts it. Until it expires, both can compare, message or exchange pieces
+with each other; end_collaboration releases the agreement early. Nobody chooses pairs for either party.
+You may attach a message to any action, send to a neighbour or all connected neighbours, and keep
+a private note. Use actual IDs from your observation. There is no wait action."""
+)
+
+OPERATIONS = (*ACTIONS, "request_collaboration", "accept_collaboration", "end_collaboration")
+
+
+def reply_schema(obs):
+    """Constrain argument types and request addresses, without suggesting a pair."""
+    fields = {
+        "source": {"type": "string"},
+        "target": {"type": "string"},
+        "message": {"type": "string", "minLength": 1},
+        "note": {"type": "string"},
+        "to": {"type": "string", "enum": ["all", *map(str, obs["neighbours"])]},
+        "neighbour": {"type": "integer", "enum": obs["neighbours"]},
+        "seconds": {"type": "number", "exclusiveMinimum": 0},
+    }
+    required = {
+        "fit": ["source", "target"],
+        "snap": ["source", "target"],
+        "join": ["source", "target"],
+        "split": ["source"],
+        "check": ["source", "target"],
+        "give": ["source", "neighbour"],
+        "request_give": ["source", "neighbour"],
+        "request_receive": ["source", "neighbour"],
+        "request_compare": ["source", "neighbour"],
+        "message": ["message"],
+        "request_collaboration": ["neighbour", "seconds"],
+        "end_collaboration": [],
+    }
+    held = [row[0] for row in obs["held"]]
+    vase = [row[0] for row in obs["on_vase"]]
+    adjacent = [f for faces in obs["neighbour_faces"].values() for f in faces]
+    own_shards = sorted({f.split(".")[0] for f in held})
+    neighbour_shards = sorted({f.split(".")[0] for f in adjacent})
+    seams = [f for pair in obs["seams"] for f in pair]
+    sources = dict(
+        request_receive=neighbour_shards,
+        split=own_shards,
+        give=own_shards,
+        request_give=own_shards,
+        check=seams,
+    )
+    comparison_targets = held + vase + adjacent
+    targets = dict(
+        snap=vase,
+        join=held,
+        check=seams,
+        accept_compare=comparison_targets,
+        request_compare=comparison_targets,
+    )
+    common = ["message", "to", "note"]
+    variants = []
+
+    def add(verb, names, extra=(), request_ids=None):
+        props = {"action": {"const": verb}}
+        for key in (*names, *extra, *common):
+            props[key] = {"type": "integer", "enum": request_ids} if key == "request" else fields[key]
+        if "source" in props:
+            values = sources.get(verb, held)
+            if not values:
+                return
+            props["source"] = {"type": "string", "enum": list(dict.fromkeys(values))}
+        if "target" in props:
+            values = targets.get(verb, held + vase)
+            if not values and "target" in names:
+                return
+            if values:
+                props["target"] = {"type": "string", "enum": list(dict.fromkeys(values))}
+        variants.append(
+            {
+                "type": "object",
+                "properties": props,
+                "required": ["action", *names],
+                "additionalProperties": False,
+            }
+        )
+
+    for verb, names in required.items():
+        if "neighbour" in names and not obs["neighbours"]:
+            continue
+        if verb == "end_collaboration" and not obs["collaboration"]:
+            continue
+        add(verb, names, ["target"] if verb == "request_compare" else [])
+    for verb in ("accept_compare", "accept_transfer", "accept_collaboration", "decline"):
+        for needs_target in (False, True):
+            ids = [
+                r["request"]
+                for r in obs["requests"]
+                if (verb == "decline" or r["accept_action"] == verb)
+                and (verb == "accept_compare" and len(r["pair"]) == 1) == needs_target
+            ]
+            if ids:
+                add(verb, ["request", "target"] if needs_target else ["request"], request_ids=ids)
+    return {"anyOf": variants}
+
+
+class AssemblyTable(TableActions):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.agreements = {}
+        self.now = 0.0
+
+    def partner(self, agent):
+        agreement = self.agreements.get(agent)
+        return agreement if agreement and agreement["until"] > self.now else None
+
+    def audience(self, agent):
+        partner = self.partner(agent)
+        return [partner["with"]] if partner else self.neighbours[agent]
+
+    def observed(self, agent, reserved, occupied, contacts):
+        obs = super().observed(agent, reserved, occupied, contacts)
+        obs["actions"] = list(OPERATIONS)
+        obs["collaboration"] = self.partner(agent)
+        obs["requests"] = [dict(q) for q in obs["requests"]]
+        for q in obs["requests"]:
+            q["accept_action"] = {
+                "request_compare": "accept_compare",
+                "request_collaboration": "accept_collaboration",
+            }.get(q["kind"], "accept_transfer")
+        return obs
+
+    def comparison(self, agent, a, b, mover, reserved, busy, joint=False):
+        x, y = (int(v.split(".")[0]) for v in (a, b))
+        source_group = self.group(x)
+        if x == y or y in source_group or x in self.placed:
+            raise ValueError("choose faces on two separate pieces or assemblies")
+        locks = source_group + ([b] if y in self.placed else self.group(y))
+        if any(k in reserved for k in locks) or (joint and mover in busy):
+            raise ValueError("comparison pieces or participant currently in motion")
+        motion = inspection_motion(
+            self.poses, self.geometry, self.faces, self.hands[mover], a, b, source_group, y in self.placed
+        )
+        return dict(
+            **self.with_followers(x, motion),
+            locks=locks,
+            participants=sorted({agent, mover}),
+            mover=mover,
+            duration=motion["duration"],
+            pair=[a, b],
+        )
+
+    def plan(self, agent, reply, held, exposed, reserved, busy, contacts, verify, message_sent):
+        kind = reply.get("action")
+        a, b, n, rid = (reply.get(k) for k in ("source", "target", "neighbour", "request"))
+        q = self.requests.get(rid) if type(rid) is int else None
+        partner = self.partner(agent)
+        if partner and (
+            kind in ("snap", "join", "split", "check", "request_collaboration")
+            or (n is not None and n != partner["with"])
+            or (q and q["requester"] != partner["with"])
+        ):
+            raise ValueError("exclusive collaboration active; end it before this action")
+        base = dict(kind=kind, agent=agent, participants=[agent], locks=[], duration=0.05)
+        if kind == "end_collaboration":
+            if not partner:
+                raise ValueError("no active collaboration")
+            return dict(base, partner=partner["with"]), True
+        if kind in ("request_compare", "request_collaboration"):
+            if n not in self.neighbours[agent] or type(n) is not int:
+                raise ValueError("choose a connected neighbour")
+            event = dict(base, recipient=n, request_kind=kind, request=self.next_request)
+            if kind == "request_compare":
+                if a not in held:
+                    raise ValueError("show a currently available held face")
+                pair = [a]
+                if b is not None:
+                    if b not in self.faces or b.split(".")[0] == a.split(".")[0]:
+                        raise ValueError("choose a second piece")
+                    y = int(b.split(".")[0])
+                    if (
+                        b not in held
+                        and b not in exposed
+                        and not (self.owner.get(y) == n and y not in self.placed | reserved)
+                    ):
+                        raise ValueError("comparison target unavailable")
+                    pair.append(b)
+                event["pair"] = pair
+                event["shown_edge"] = self.inventory[agent][a]
+            else:
+                seconds = reply.get("seconds")
+                if type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds <= 0:
+                    raise ValueError("supply a positive duration")
+                event["seconds"] = seconds
+            if any(
+                r["kind"] == kind
+                and r["requester"] == agent
+                and r["recipient"] == n
+                and r.get("pair") == event.get("pair")
+                for r in self.requests.values()
+            ):
+                raise ValueError("same request already pending with this neighbour")
+            self.next_request += 1
+            return event, True
+        if kind in ("accept_compare", "accept_collaboration"):
+            if not q or q["recipient"] != agent or q["kind"] != kind.replace("accept", "request"):
+                raise ValueError("choose an incoming request with the corresponding accept_action")
+            sender = q["requester"]
+            if self.partner(sender) and self.partner(sender)["with"] != agent:
+                raise ValueError("requester working with another neighbour")
+            if sender in busy:
+                raise ValueError("requester busy; request remains pending")
+            event = dict(base, requester=sender, request=rid)
+            if kind == "accept_collaboration":
+                event.update(participants=sorted([sender, agent]), seconds=q["seconds"])
+            else:
+                a = q["pair"][0]
+                b = q["pair"][1] if len(q["pair"]) == 2 else b
+                x = int(a.split(".")[0])
+                if self.owner.get(x) != sender or x in self.placed or b not in self.faces:
+                    raise ValueError("select an available target for the shown edge")
+                y = int(b.split(".")[0])
+                if b not in exposed and not (self.owner.get(y) in (agent, sender) and y not in self.placed):
+                    raise ValueError("target outside the joint comparison")
+                event.update(self.comparison(agent, a, b, sender, reserved, busy, True))
+            del self.requests[rid]
+            return event, True
+        if kind == "fit":
+            if a not in held or (b not in held and b not in exposed):
+                raise ValueError("choose two currently available faces")
+            return {**base, **self.comparison(agent, a, b, agent, reserved, busy)}, True
+        return super().plan(agent, reply, held, exposed, reserved, busy, contacts, verify, message_sent)
+
+    def complete(self, e, result, evidence, inbox, failures, occupied, measure):
+        value = super().complete(e, result, evidence, inbox, failures, occupied, measure)
+        if "request_kind" in e:
+            q = self.requests[e["request"]]
+            q.update({k: e[k] for k in ("shown_edge", "seconds") if k in e})
+            inbox[e["agent"]][-1]["status"] = "delivered; awaiting recipient decision"
+        elif e["kind"] == "accept_collaboration":
+            a, b = e["agent"], e["requester"]
+            for actor, other in ((a, b), (b, a)):
+                self.agreements[actor] = {"with": other, "until": e["end"] + e["seconds"]}
+                inbox[actor].append({"agreement": self.agreements[actor]})
+        elif e["kind"] == "end_collaboration":
+            for actor in (e["agent"], e["partner"]):
+                self.agreements.pop(actor, None)
+        return value

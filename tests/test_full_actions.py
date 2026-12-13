@@ -103,3 +103,90 @@ def test_verified_bench_group_moves_rigidly_and_can_be_split_or_placed(table):
     assert result and requests == [("snap", ["1.1", "0.0"], 0)]
     assert table.placed == {0, 1, 2} and set(e["followers"]) == {"2"}
     assert np.allclose(np.linalg.inv(pose_matrix(table.poses[1])) @ pose_matrix(table.poses[2]), rel)
+
+
+@pytest.fixture
+def assembly(table):
+    from swarm.assembly_protocol import AssemblyTable
+
+    current = AssemblyTable(
+        table.owner, table.placed, table.geometry, table.faces, table.poses, table.hands, table.neighbours
+    )
+    current.inventory = {a: {f: [f, 1.2, 3.4] for f in table.faces} for a in table.neighbours}
+    return current
+
+
+def test_visual_fit_has_reach_tilt_and_return_and_costs_less_than_snap(assembly):
+    from copy import deepcopy
+    from scripts.render_logical_trial import snapshots
+
+    t = assembly
+    for match in (True, False):
+        simulated = deepcopy(t)
+        initial = deepcopy(simulated.poses[1])
+        snap, *_ = exercise(deepcopy(t), 0, {"action": "snap", "source": "1.0", "target": "0.0"}, truth=match)
+        fit, reading, _, queries = exercise(simulated, 0, {"action": "fit", "source": "1.0", "target": "0.0"})
+        assert reading == 0.71 and not queries
+        assert fit["motion"]["carry_m"] > 0 and fit["motion"]["rotation_rad"] > 0
+        assert simulated.poses[1] == initial and 0 < fit["duration"] < snap["duration"]
+        assert set(fit["locks"]) == {1, "0.0"}
+        header = {"trial": 1, "poses": t.poses, "hands": t.hands}
+        event = {**fit, "type": "completed", "start": 0, "end": fit["duration"], "result": reading}
+        final = {"total": 4, "elapsed_sim_seconds": fit["duration"], "wall_seconds": 1}
+        frames = snapshots(header, [event], final, 60, 1, 1)
+        assert any(frame["poses"][0, 2] > initial[2] + 0.01 for frame in frames)
+        assert np.allclose(frames[-1]["poses"][0], initial)
+
+
+def test_open_comparison_requires_consent_helper_selects_target_and_both_are_busy(assembly):
+    t = assembly
+    q, _, _, queries = exercise(t, 0, {"action": "request_compare", "source": "1.0", "neighbour": 1})
+    assert q["pair"] == ["1.0"] and not queries
+    seen = t.observed(1, set(), set(), [])["requests"][0]
+    assert seen["shown_edge"] == ["1.0", 1.2, 3.4] and seen["accept_action"] == "accept_compare"
+    assert not t.observed(2, set(), set(), [])["requests"]
+    with pytest.raises(ValueError):
+        exercise(t, 0, {"action": "request_compare", "source": "1.0", "neighbour": 1})
+    with pytest.raises(ValueError):
+        exercise(t, 2, {"action": "accept_compare", "request": q["request"], "target": "4.1"})
+    with pytest.raises(ValueError):
+        exercise(t, 1, {"action": "accept_compare", "request": q["request"], "target": "4.1"})
+    e, value, inbox, queries = exercise(
+        t, 1, {"action": "accept_compare", "request": q["request"], "target": "3.1"}
+    )
+    assert not queries and e["pair"] == ["1.0", "3.1"] and e["participants"] == [0, 1]
+    assert set(e["locks"]) == {1, 3} and inbox[0][0]["reading"] == value and not t.requests
+
+
+def test_exclusive_collaboration_is_voluntary_local_and_expires(assembly):
+    t = assembly
+    q, *_ = exercise(t, 0, {"action": "request_collaboration", "neighbour": 1, "seconds": 3})
+    assert t.partner(0) is None
+    e, value = t.plan(
+        1, {"action": "accept_collaboration", "request": q["request"]}, [], [], set(), set(), [], None, False
+    )
+    e["end"] = 1
+    t.complete(e, value, {}, defaultdict(list), {}, set(), None)
+    t.now = 1
+    assert t.audience(1) == [0]
+    with pytest.raises(ValueError, match="exclusive"):
+        exercise(t, 1, {"action": "give", "source": "3", "neighbour": 2})
+    with pytest.raises(ValueError, match="exclusive"):
+        exercise(t, 1, {"action": "snap", "source": "3.1", "target": "0.0"})
+    t.now = 4
+    assert t.partner(1) is None and t.audience(1) == [0, 2]
+
+
+def test_schema_addresses_existing_requests_and_keeps_faces_unranked(assembly):
+    from swarm.assembly_protocol import reply_schema
+
+    t = assembly
+    q, *_ = exercise(t, 0, {"action": "request_compare", "source": "1.1", "neighbour": 1})
+    obs = t.observed(1, set(), set(), [])
+    obs.update(held=[["3.0", 1, 2], ["3.1", 1, 2]], on_vase=[["0.0", 1, 2], ["0.1", 1, 2]], neighbours=[0, 2])
+    variants = {s["properties"]["action"]["const"]: s for s in reply_schema(obs)["anyOf"]}
+    assert variants["snap"]["properties"]["source"]["enum"] == ["3.0", "3.1"]
+    assert variants["snap"]["properties"]["target"]["enum"] == ["0.0", "0.1"]
+    accept = variants["accept_compare"]
+    assert accept["properties"]["request"]["enum"] == [q["request"]] and "target" in accept["required"]
+    assert set(variants["message"]["properties"]["to"]["enum"]) == {"0", "2", "all"}

@@ -85,7 +85,7 @@ def audit_full_events(header, records):
                     raise ValueError("actor does not hold the source")
             if "recipient" in e and tuple(sorted((agent, e["recipient"]))) not in edges:
                 raise ValueError("request or transfer outside graph")
-            if kind in ("accept_transfer", "accept_compare", "decline"):
+            if kind in ("accept_transfer", "accept_compare", "accept_collaboration", "decline"):
                 if requests.pop(e["request"], None) != agent:
                     raise ValueError("request acted upon without consent of its recipient")
             continue
@@ -99,7 +99,7 @@ def audit_full_events(header, records):
         motion = e["motion"]
         if not np.isclose(sum(s["duration"] for s in motion["segments"]), e["duration"]):
             raise ValueError("recorded motion duration disagrees with the action clock")
-        if "pair" in e and kind in ("snap", "join") and motion["duration"] <= header["fit_s"]:
+        if "pair" in e and kind in ("snap", "join") and header["fit_s"] is not None and motion["duration"] <= header["fit_s"]:
             raise ValueError("movement did not cost more time than a remote reading")
         source, mover = e["shard"], e.get("mover", agent)
         previous = poses[source]
@@ -120,7 +120,7 @@ def audit_full_events(header, records):
         for member, relative in e.get("followers", {}).items():
             members.add(int(member))
             poses[int(member)] = pose_list(pose_matrix(poses[source]) @ relative)
-        if kind in ("snap", "join") and e["result"] is False:
+        if kind in ("fit","accept_compare") or (kind in ("snap", "join") and e["result"] is False):
             if not np.allclose(pose_matrix(previous), pose_matrix(poses[source])):
                 raise ValueError("failed test changed the piece's position or orientation")
         if kind == "snap" and e["result"] is True:
@@ -170,6 +170,11 @@ def replay(log, asset, public, notes, previous_header):
                 "recent_events",
                 "strategy",
             }
+            if meta.get("motion_revision",1) >= 3:
+                expected_fields.update(("collaboration","iteration","memory_condition"))
+                packet=row["reply"]["_audit"]["request"]
+                if json.loads(packet["messages"][-1]["content"]) != observation or "tools" in packet:
+                    raise ValueError("model-facing packet differs from the audited sandbox observation")
             if meta.get("show_budget"):
                 expected_fields.update(["turns_including_this_one", "scoring"])
             if meta.get("full_actions"):
@@ -306,7 +311,8 @@ def main(root, private):
     report = {}
     headers = {}
     for arm in ("strategy", "no-memory"):
-        notes = [""] * 3
+        with (root / arm / "trial-01.jsonl").open() as first_log:
+            notes = [""] * json.loads(next(first_log))["agents"]
         trials = []
         for index in range(1, 11):
             log = root / arm / f"trial-{index:02}.jsonl"

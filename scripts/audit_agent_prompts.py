@@ -44,9 +44,13 @@ def audit_prompts(root):
                 counts["prompts"] += 1
                 counts["with_remaining_turns"] += "turns_including_this_one" in observation
                 counts["fixed_turn_system_rule"] += "fixed turns" in system["content"]
-                counts["prompts_with_snap_schema"] += (
-                    "snap" in packet["request"]["format"]["properties"]["action"]["enum"]
+                schema = packet["request"]["format"]
+                verbs = (
+                    [option["properties"]["action"]["const"] for option in schema["anyOf"]]
+                    if "anyOf" in schema
+                    else schema["properties"]["action"]["enum"]
                 )
+                counts["prompts_with_snap_schema"] += "snap" in verbs
                 owned = {r[0] for r in observation["held"]}
                 exposed = {r[0] for r in observation["on_vase"]}
                 if verb == "fit" and reply.get("source") in owned and reply.get("target") in exposed:
@@ -75,8 +79,7 @@ def audit_prompts(root):
                     counts["accept_replies_when_request_visible"] += 1
                     counts["accept_replies_naming_visible_id"] += reply.get("request") in incoming
                 counts["with_accept_rule_and_schema"] += (
-                    "accept_compare(request)" in system["content"]
-                    and "accept_compare" in packet["request"]["format"]["properties"]["action"]["enum"]
+                    "accept_compare(request)" in system["content"] and "accept_compare" in verbs
                 )
                 if (
                     verb == "request_compare"

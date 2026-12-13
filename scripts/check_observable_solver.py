@@ -39,11 +39,13 @@ def baseline(host, observation, timeout):
     return {"action": "fit", "source": a, "target": b}
 
 
-def run(root, private, out):
+def run(root, private, out, agents=3, motion_revision=2, iteration=None):
     entries = [json.loads(line) for line in (root / "fractures.jsonl").read_text().splitlines()]
     scores = []
-    with ThreadPoolExecutor(3) as pool, patch.object(pilot, "ask", baseline):
+    with ThreadPoolExecutor(agents) as pool, patch.object(pilot, "ask", baseline):
         for i, entry in enumerate(entries):
+            if iteration is not None and i + 1 != iteration:
+                continue
             n = f"{i + 1:02}"
             public = json.loads((root / f"observations-{n}.json").read_text())
             asset = private / f"fracture-{n}"
@@ -64,7 +66,7 @@ def run(root, private, out):
                             v,
                             "",
                             i,
-                            3,
+                            agents,
                             None,
                             pool,
                             stream,
@@ -72,7 +74,7 @@ def run(root, private, out):
                             manifest={
                                 **entry,
                                 "full_actions": True,
-                                "motion_revision": 2,
+                                "motion_revision": motion_revision,
                                 "policy": "observable baseline",
                             },
                         )
@@ -99,6 +101,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for name in ("root", "private", "out"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--agents", type=int, default=3)
+    parser.add_argument("--motion-revision", type=int, choices=(2,3), default=2)
+    parser.add_argument("--iteration", type=int, choices=range(1,11))
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True)
-    run(args.root, args.private, args.out)
+    run(args.root, args.private, args.out, args.agents, args.motion_revision, args.iteration)

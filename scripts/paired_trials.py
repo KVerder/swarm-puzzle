@@ -16,12 +16,13 @@ from urllib.request import Request, urlopen
 import numpy as np
 
 from swarm.full_actions import RULES
+from swarm import assembly_protocol
+from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
 from scripts.audit_logical_trials import audit
-from scripts.render_logical_trial import render
 
 
-def reflect(host, agent, previous, score, events, phase="after", full=False):
+def reflect(host, agent, previous, score, events, phase="after", full=False, moving=False):
     outcomes = Counter(
         (r["kind"], str(r.get("result", "")))
         for r in events
@@ -46,7 +47,7 @@ def reflect(host, agent, previous, score, events, phase="after", full=False):
         ],
     }
     if full:
-        feedback["mechanics"] = RULES
+        feedback["mechanics"] = assembly_protocol.RULES if moving else RULES
         feedback["your_prior_summary"] = previous
         feedback["phase"] = phase
         feedback["your_observed_outcomes"] = [
@@ -64,6 +65,8 @@ def reflect(host, agent, previous, score, events, phase="after", full=False):
             {"role": "user", "content": json.dumps(feedback)},
         ]
         request["options"].update(seed=42, num_predict=140)
+        if moving:
+            request["options"].update(num_ctx=8192, num_predict=65)
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
         timeout=60,
@@ -144,18 +147,42 @@ def prepare_fractures(root, private, seed_base):
             )
 
 
-def run(root, private, host, full=True, trial_seconds=68):
+def run(
+    root,
+    private,
+    host,
+    full=True,
+    trial_seconds=32,
+    agents=10,
+    graph="ring",
+    final_seconds=180,
+    graph_file=None,
+    graph_seed=0,
+):
+    if not (1 <= agents and 0 < trial_seconds <= 450 and 0 < final_seconds <= 450):
+        raise ValueError("invalid group size or compute allocation")
+
     manifest = [json.loads(l) for l in (root / "fractures.jsonl").read_text().splitlines()]
     if len(manifest) != 10 or len({r["digest"] for r in manifest}) != 10:
         raise ValueError("ten unique validated fractures required")
+    network = {"graph": graph, "graph_seed": graph_seed}
+    if graph_file:
+        specification = json.loads(graph_file.read_text())
+        if specification["agents"] != agents:
+            raise ValueError("network and cohort sizes differ")
+        network = {
+            "graph": "prescribed",
+            "graph_edges": sorted(sorted(e) for e in prescribed_graph(agents, specification["edges"]).edges),
+        }
     check_private_directory(private)
     record_model(host, root)
     start = time.monotonic()
     for condition in ("strategy", "no-memory"):
         out = root / condition
         out.mkdir()
-        notes = [""] * 3
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        notes = [""] * agents
+        cumulative_tokens = 0
+        with ThreadPoolExecutor(max_workers=agents) as pool:
             for i, entry in enumerate(manifest):
                 asset = private / f"fracture-{i + 1:02}"
                 public_file = root / f"observations-{i + 1:02}.json"
@@ -164,14 +191,15 @@ def run(root, private, host, full=True, trial_seconds=68):
                 public = json.loads(public_file.read_text())
                 with np.load(asset / "puzzle.npz") as geometry_file:
                     geom = {k: geometry_file[k] for k in geometry_file.files if k.endswith(("_pose", "_V"))}
+                trial_start = time.monotonic()
+                window = final_seconds if i == 9 else trial_seconds
+                goal = {"iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
                 current = notes
                 if full:
                     pre = list(
                         pool.map(
-                            lambda a: reflect(
-                                host, a, notes[a], {"goal": "maximise correct placements"}, [], "before", True
-                            ),
-                            range(3),
+                            lambda a: reflect(host, a, notes[a], goal, [], "before", True, True),
+                            range(agents),
                         )
                     )
                     (out / f"before-{i + 1:02}.json").write_text(json.dumps(pre, indent=1))
@@ -191,20 +219,21 @@ def run(root, private, host, full=True, trial_seconds=68):
                                 verifier,
                                 host,
                                 i,
-                                3,
+                                agents,
                                 None,
                                 pool,
                                 stream,
-                                min(start + 1750, time.monotonic() + trial_seconds),
+                                min(start + 1750, trial_start + 500, time.monotonic() + window),
                                 strategies=current,
                                 manifest={
                                     **entry,
                                     "condition": condition,
                                     "decision_budget": None,
                                     "show_budget": False,
-                                    "decision_window_s": trial_seconds,
+                                    "decision_window_s": window,
                                     "full_actions": full,
-                                    "motion_revision": 2,
+                                    "motion_revision": 3,
+                                    **network,
                                 },
                             )
                     finally:
@@ -212,17 +241,39 @@ def run(root, private, host, full=True, trial_seconds=68):
                 events = [json.loads(l) for l in log.read_text().splitlines()]
                 reflections = list(
                     pool.map(
-                        lambda a: reflect(host, a, current[a], score, events, "after", full),
-                        range(3),
+                        lambda a: reflect(
+                            host, a, current[a], {**score, **goal}, events, "after", full, full
+                        ),
+                        range(agents),
                     )
                 )
                 (out / f"strategy-{i + 1:02}.json").write_text(json.dumps(reflections, indent=1))
                 if condition == "strategy":
                     notes = [r["strategy"] for r in reflections]
+                packets = [(r["response"], "planning") for r in (pre if full else [])]
+                packets += [
+                    (r["reply"]["_audit"]["response"], "decision") for r in events if r["type"] == "decision"
+                ]
+                packets += [(r["response"], "reflection") for r in reflections]
+                tokens = Counter()
+                for packet, phase in packets:
+                    for key, field in (("input", "prompt_eval_count"), ("output", "eval_count")):
+                        tokens[phase + "_" + key] += packet[field]
+                total = sum(tokens.values())
+                cumulative_tokens += total
+                score.update(
+                    tokens=dict(tokens),
+                    total_tokens=total,
+                    cumulative_tokens=cumulative_tokens,
+                    compute_seconds=round(time.monotonic() - trial_start, 3),
+                    scored=(i == 9),
+                )
                 with (out / "scores.jsonl").open("a") as stream:
                     print(json.dumps(score), file=stream)
                 print(condition, score, flush=True)
         (out / "audit.json").write_text(json.dumps(audit(out), indent=2))
+        from scripts.render_logical_trial import render
+
         render(out, private / "fracture-10", 4)
     (root / "wall-seconds.txt").write_text(str(time.monotonic() - start))
 
@@ -235,9 +286,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--trial-seconds",
         type=float,
-        default=68,
+        default=32,
         help="wall time to start new decisions in each matched trial",
     )
+    parser.add_argument("--agents", type=int, default=10)
+    graphs = parser.add_mutually_exclusive_group()
+    graphs.add_argument("--graph", choices=GRAPHS, default="ring")
+    graphs.add_argument("--graph-file", type=Path, help="JSON object with agents and undirected edges")
+    parser.add_argument("--graph-seed", type=int, default=0)
+    parser.add_argument("--final-seconds", type=float, default=180)
     parser.add_argument("--prepare", action="store_true", help="generate 10 assets and exit")
     parser.add_argument("--seed-base", type=int, default=60000)
     parser.add_argument(
@@ -247,4 +304,15 @@ if __name__ == "__main__":
     if args.prepare:
         prepare_fractures(args.root, args.private, args.seed_base)
     else:
-        run(args.root, args.private, args.host, not args.limited_interface, args.trial_seconds)
+        run(
+            args.root,
+            args.private,
+            args.host,
+            not args.limited_interface,
+            args.trial_seconds,
+            args.agents,
+            args.graph,
+            args.final_seconds,
+            args.graph_file,
+            args.graph_seed,
+        )

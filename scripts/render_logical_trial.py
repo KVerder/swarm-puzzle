@@ -70,18 +70,35 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
                 and 0 <= now - row["end"] <= 0.4 * speed
             ):
                 beads.append((row["agent"], row["recipient"], (now - row["end"]) / (0.4 * speed)))
+        for row in comparisons:
+            if row["kind"] == "accept_compare" and 0 <= now - row["end"] <= 0.4 * speed:
+                beads.append((row["agent"], row["requester"], (now - row["end"]) / (0.4 * speed)))
         helped = sum(row["end"] <= now and row["kind"] == "accept_compare" for row in actions)
         gifts = sum(row["end"] <= now and row["kind"] in ("give", "accept_transfer") for row in actions)
         checked = [r for r in motions if r["kind"] == "snap" and r["end"] <= now]
         missed = sum(r["result"] is False for r in checked)
         requested = sum(r["end"] <= now and r["kind"] == "request_compare" for r in actions)
+        iterations = final.get("series_count", 10)
+        clock_line = (
+            f"t = {now:5.1f} s  |  trial wall time {final['wall_seconds']:.1f} s"
+            f"  |  series active wall {wall_total:.1f} s ({iterations} iterations)"
+        )
+        if "compute_seconds" in final:
+            clock_line = (
+                f"Puzzle clock {now:.2f} s   |   trial compute {final['compute_seconds']:.1f} s"
+                f"   |   10 trials compute {wall_total:.1f} s"
+            )
         lines = [
             f"{controller} | logical trial {header['trial']} ({speed:.2g}x playback)",
-            f"t = {now:5.1f} s  |  trial wall time {final['wall_seconds']:.1f} s  |  10 trials active wall {wall_total:.1f} s",
+            clock_line,
             f"on the vase: {correct} of {final['total']}   |   snap checks {len(checked)}   wrong snaps {missed}",
             f"fits {sum(row['end'] <= now for row in fits)}   help requests {requested}   accepted {helped}   gives {gifts}",
-            f"messages {len(delivered)}  ({sum(count_tokens(row['text']) for row in delivered)} tokens)",
+            f"messages {len(delivered)}  (about {sum(count_tokens(row['text']) for row in delivered)} message tokens)",
         ]
+        if "total_tokens" in final:
+            lines.append(
+                f"Model tokens, whole trial {final['total_tokens']:,}   |   group to date {final['cumulative_tokens']:,}"
+            )
         active = [row for row in comparisons if row["start"] <= now < row["end"]]
         last = max((row for row in comparisons if row["end"] <= now), key=lambda r: r["end"], default=None)
         if active:
@@ -116,9 +133,19 @@ def plot_solve_times(folder, scores):
     fig, panels = plt.subplots(2, 1, figsize=(8.2, 5.8), sharex=True, layout="constrained")
     for ax, key, label, color in [
         (panels[0], "elapsed_sim_seconds", "Simulated elapsed time (s)", "#226b89"),
-        (panels[1], "wall_seconds", "Trial wall time (s)", "#a65534"),
+        (
+            panels[1],
+            "compute_seconds" if "compute_seconds" in scores[0] else "wall_seconds",
+            "Trial compute time (s)",
+            "#a65534",
+        ),
     ]:
-        ax.plot([row["trial"] for row in solved], [row[key] for row in solved], "o-", color=color)
+        values = [
+            row.get("solve_seconds", row[key]) if key == "elapsed_sim_seconds" else row[key] for row in solved
+        ]
+        ax.plot([row["trial"] for row in solved], values, "o-", color=color)
+        if scores[-1].get("scored"):
+            ax.axvline(scores[-1]["trial"], color="#92651a", alpha=0.35, linestyle=":")
         unsolved = [row for row in scores if row["stop"] != "solved"]
         if unsolved:
             ax.scatter(
@@ -141,7 +168,8 @@ def render(folder, asset, workers):
     scores = read_rows(folder / "scores.jsonl")
     plot_solve_times(folder, scores)
     records = read_rows(folder / f"trial-{scores[-1]['trial']:02}.jsonl")
-    header, final = records[0], records[-1]
+    header, final = records[0], {**records[-1], **scores[-1]}
+    final["series_count"] = len(scores)
     fps = 60
     seconds = final["elapsed_sim_seconds"]
     n_frames = 30 * fps
@@ -156,7 +184,14 @@ def render(folder, asset, workers):
         "physics": vars(PhysicsConfig(seed=header["trial"] - 1)),
         "size": (960, 432),
     }
-    frames = snapshots(header, records, final, n_frames, speed, sum(row["wall_seconds"] for row in scores))
+    frames = snapshots(
+        header,
+        records,
+        final,
+        n_frames,
+        speed,
+        sum(row.get("compute_seconds", row["wall_seconds"]) for row in scores),
+    )
     encode_snapshots(folder / "final-trial.mp4", scene, fps, workers, frames)
 
 

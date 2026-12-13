@@ -88,3 +88,47 @@ def snap_motion(geometry, descriptors, pair, initial, hand, match, check_seconds
     segments.append({"duration": 0.20, "points": [(end if match else start).tolist()]})
     return {"duration": sum(s["duration"] for s in segments), "reach_m": reach, "carry_m": carry,
             "rotation_rad": turn, "segments": segments, "end_hand": (end if match else start).tolist()}
+
+
+def inspection_motion(poses, geometry, faces, hand, a, b, source_group, on_vase):
+    """Estimate a local visual comparison from the actual source pose and the sightline to the target."""
+    x, y = (int(v.split(".")[0]) for v in (a, b))
+    # Lift and tilt the source locally toward the target for line-of-sight inspection.
+    # Unlike a snap, no shard crosses the table and no seam is seated.
+    start = poses[x]
+    xyz = np.asarray(start[:3])
+    r0 = Rotation.from_quat(start[3:])
+    target = placed_pose(geometry, y) if on_vase else poses[y]
+    sight = np.asarray(target[:3]) + Rotation.from_quat(target[3:]).apply(faces[b]["centroid_m"]) - xyz
+    direction = r0.apply(faces[a]["normal"])
+    axis = np.cross(direction, sight)
+    angle = 0.0
+    if np.linalg.norm(axis) > 1e-9:
+        angle = min(math.radians(18), math.atan2(np.linalg.norm(axis), np.dot(direction, sight)))
+        tilt = Rotation.from_rotvec(angle * axis / np.linalg.norm(axis)) * r0
+    else:
+        tilt = r0
+    # Clear the table for all vertices of the tilted assembly.
+    vertices = []
+    for shard in source_group:
+        p = poses[shard]
+        world = Rotation.from_quat(p[3:]).apply(geometry[f"s{shard}_V"]) + p[:3]
+        vertices.extend(r0.inv().apply(world - xyz))
+    lift = max(0.025, 0.006 - xyz[2] - tilt.apply(vertices)[:, 2].min())
+    top = (xyz + [0, 0, lift]).tolist()
+    reach = float(np.linalg.norm(xyz - hand))
+    travel = duration(lift, angle)
+    segments = [
+        {"duration": duration(reach, 0), "points": [hand, start[:3]]},
+        {"duration": travel, "points": [start[:3], top], "rotation": [start[3:], tilt.as_quat().tolist()]},
+        {"duration": 0.12, "points": [top]},
+        {"duration": travel, "points": [top, start[:3]], "rotation": [tilt.as_quat().tolist(), start[3:]]},
+    ]
+    return dict(
+        segments=segments,
+        duration=sum(s["duration"] for s in segments),
+        reach_m=reach,
+        carry_m=2 * lift,
+        rotation_rad=2 * angle,
+        end_hand=start[:3],
+    )

@@ -22,3 +22,12 @@ def test_random_models_have_mean_degree_about_four():
         assert 3.0 <= sum(degs) / len(degs) <= 5.0, name
     with pytest.raises(ValueError):
         make_graph("hypercube", 8)
+
+
+def test_prescribed_graph_preserves_density_and_isolates():
+    import pytest
+    from swarm.graphs import prescribed_graph
+    g=prescribed_graph(5,[[1,0],[1,2],[2,3],[3,0]])
+    assert set(g[0])=={1,3} and not g[4] and g.number_of_edges()==4
+    for bad in ([[0,0]],[[0,1],[1,0]],[[1,5]],[[True,0]]):
+        with pytest.raises(ValueError): prescribed_graph(5,bad)
