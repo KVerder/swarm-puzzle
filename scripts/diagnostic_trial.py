@@ -18,7 +18,7 @@ from swarm.experiment import Experiment
 from swarm.skill_notes import record_game_reference, record_skill
 
 
-def run(root, private, out, host, config, *, solo_series=False):
+def run(root, private, out, host, config, *, solo_series=False, combined=False):
     start = time.monotonic()
     paired_trials.check_private_directory(private)
     n = config.fracture
@@ -57,6 +57,12 @@ def run(root, private, out, host, config, *, solo_series=False):
                 contract = {}
     if solo and not solo_series:
         contract["solo_guidance_revision"] = 4
+    if combined:
+        if not solo or not solo_series:
+            raise ValueError("Combined decisions require the solo series")
+        public = json.loads(data)
+        contract.update(combined_solo_turn=1, loose_count=public["shards"] - len(public["anchors"]),
+                        anchor_count=len(public["anchors"]), decision_window_s=config.decision_seconds)
     goal.update(contract)
     goal["action_history_revision"] = 1
     if solo:
@@ -187,6 +193,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for arg in ("root", "private", "out", "config"):
         parser.add_argument(arg, type=Path)
+    parser.add_argument("--combined", action="store_true")
     parser.add_argument("--solo-series", action="store_true")
     parser.add_argument("--host", default="http://127.0.0.1:11438")
     args = parser.parse_args()
@@ -196,5 +203,5 @@ if __name__ == "__main__":
         args.out,
         args.host,
         Experiment(**json.loads(args.config.read_text())),
-        solo_series=args.solo_series,
+        solo_series=args.solo_series, combined=args.combined,
     )

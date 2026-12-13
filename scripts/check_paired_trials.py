@@ -188,7 +188,8 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("request_revision",1)>=2: expected_fields.add("outgoing_requests")
                 if meta.get("assembly_revision",1)>=2: expected_fields.update(("group_size","outline_handedness"))
                 packet=row["reply"]["_audit"]["request"]
-                if json.loads(packet["messages"][-1]["content"]) != observation or "tools" in packet:
+                from swarm.solo_turn import model_view
+                if json.loads(packet["messages"][-1]["content"]) != model_view(observation) or "tools" in packet:
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
             if meta.get("show_budget"):
                 expected_fields.update(["turns_including_this_one", "scoring"])
@@ -200,6 +201,9 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("inventory_visibility") == "communicated":
                     expected_fields.remove("neighbour_faces")
                     expected_fields.add("inventory_reports")
+                if meta.get("combined_solo_turn"):
+                    expected_fields.update(("combined_solo_turn", "loose_count", "anchor_count", "attached_now",
+                                            "decision_window_s", "price_sheet"))
                 if meta.get("single_attempt"):
                     expected_fields.update(("single_attempt","fit_noise"))
                 if meta.get("solo_guidance_revision"):
@@ -302,7 +306,7 @@ def replay(log, asset, public, notes, previous_header):
             raise ValueError("observations diverged during replay")
         return old["reply"]
 
-    approvals = deque(r for r in original if r["type"] == "cost_review")
+    approvals = deque(r for r in original if r["type"] == "cost_review" and not r["reply"].get("from_decision"))
 
     def recorded_approval(host, body):
         saved = approvals.popleft()["reply"]
@@ -310,7 +314,7 @@ def replay(log, asset, public, notes, previous_header):
             raise ValueError("replayed cost review prompt differs")
         return saved
 
-    predictions = deque(r for r in original if r["type"] == "prediction")
+    predictions = deque(r for r in original if r["type"] == "prediction" and not r["reply"].get("from_decision"))
 
     def recorded_prediction(host, body):
         saved = predictions.popleft()["reply"]

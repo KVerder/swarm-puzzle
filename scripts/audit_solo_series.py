@@ -18,6 +18,7 @@ from swarm.motion import aligned_face_pose, placed_pose
 from scripts.audit_assembly import check_motion, verify_calls
 from scripts.check_paired_trials import replay, rows
 from swarm.skill_notes import skill_entry
+from swarm.solo_turn import decode_reply, sheet_prices
 
 
 def examine(events):
@@ -36,6 +37,8 @@ def examine(events):
         obs, selected = event["observation"], event["reply"]
         packet = selected["_audit"]
         raw = json.loads(packet["response"]["message"]["content"])
+        if obs.get("combined_solo_turn"):
+            raw = decode_reply(raw)
         if raw != {k: v for k, v in selected.items() if k != "_audit"}:
             raise ValueError("raw model reply and parsed decision differ")
         decision_views.append(hashlib.sha256(json.dumps(
@@ -119,7 +122,15 @@ def verify_history(events, planning, reflection, journal_path):
     checked = 0
 
     def compare(view):
-        sequence = [view["records"][i] for i, count in view["order"] for _ in range(count)]
+        if "command_columns" in view:
+            def unpack(values, columns):
+                return {k:v for k,v in zip(columns, values, strict=True) if v is not None}
+            records = [{"command": unpack(cmd, view["command_columns"]),
+                        "events": [unpack(e, view["event_columns"]) for e in evs]}
+                       for cmd, evs in view["records"]]
+        else:
+            records = view["records"]
+        sequence = [records[i] for i, count in view["order"] for _ in range(count)]
         if len(sequence) != view["turns"] or len(sequence) != len(expected):
             raise ValueError("missing or extra turns in the private history")
         starts = dict(view["start_exceptions_s"])
@@ -179,6 +190,15 @@ def verify_costs(events):
             if identity in reviews or identity not in by_id:
                 raise ValueError("unattributed or duplicate quote")
             reviews[identity] = e
+            if e["reply"].get("from_decision"):
+                decision = by_id[identity]
+                command = decision["reply"]
+                assert command["execute"] is e["approved"]
+                shown = sheet_prices(decision["observation"]["price_sheet"], command)
+                assert shown == [v["seconds"] for v in e["quote"].values()]
+                raw = json.loads(command["_audit"]["response"]["message"]["content"])
+                operand = raw["source"] if raw["action"] == "split" else raw["target"]
+                assert list(map(float, operand.split("|")[1:])) == shown
             if "_audit" in e["reply"]:
                 view = json.loads(e["reply"]["_audit"]["request"]["messages"][1]["content"])
                 proposed = {k:v for k,v in by_id[identity]["reply"].items() if k != "_audit"}
@@ -207,7 +227,7 @@ def verify_costs(events):
             completed[identity] = e
     if {k for k,v in reviews.items() if v["approved"]} != set(completed):
         raise ValueError("approved actions missing receipts")
-    errors = sum("_audit" not in e["reply"] for e in reviews.values())
+    errors = sum("_audit" not in e["reply"] and not e["reply"].get("from_decision") for e in reviews.values())
     fit_pairs = [tuple(sorted(e["pair"])) for e in completed.values() if e["kind"] == "fit"]
     price_context = [e["reply"]["_audit"]["response"]["prompt_eval_count"] for e in reviews.values() if "_audit" in e["reply"]]
     return {"quotes":len(reviews), "approved":len(completed),
@@ -221,6 +241,7 @@ def verify_predictions(events):
     approved, pending, scheduled = set(), {}, set()
     compared = []
     attached = 0
+    combined = {e["decision_id"]:e["reply"] for e in events if e["type"] == "decision" and e["observation"].get("combined_solo_turn")}
     for e in events:
         kind = e["type"]
         identity = e.get("decision_id")
@@ -239,6 +260,8 @@ def verify_predictions(events):
                         or json.loads(wire["response"]["message"]["content"]).get("attached_after") != prediction
                         or type(prediction) is not int or prediction < 0):
                     raise ValueError("invalid pre-execution count or observer packet")
+            if identity in combined and prediction != combined[identity]["attached_after"]:
+                raise ValueError("prediction differs from original model decision")
             pending[identity] = prediction
         elif kind == "scheduled":
             if identity not in pending:

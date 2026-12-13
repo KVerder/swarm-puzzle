@@ -491,3 +491,7 @@ New full-interface games use one closed JSON object per command. The engine vali
 The solo manual now states which locations allow an inspection, a loose-to-loose join and a loose-to-vase snap. A completed exact negative rules out the unordered face pair for the entire fracture. Historical sessions retain the manual version with which they began.
 
 On five frozen Mistral openings, independently relabelling the faces and shuffling the menus exposed sensitivity to visible ordering. At turn 12 Mistral consistently kept the previously used source. In ten separate next-decision probes, supplying a 0.95 reading produced ten further inspection proposals. The effect of verb order and the effect of history on continuing an inspection remain unresolved. [Probe design, replies, search coverage and timing](results/v2/solo-face-identity/README.md)
+
+## Ten-shard solo series with one model reply per action
+
+Five fresh fractures use three anchors and seven loose shards. Each game admits decisions for eight real minutes. The agent’s operand selects a price from the public physical planner. Constrained decoding emits that price before the model approves and predicts in the same reply. The two conditional placement prices leak no sibling label. Pair coverage, reproducibility and recorded versus paid prices are checked. An earlier attempt placed the entire price table in the prompt and exceeded context. Its records are separate from the five-game series. [Protocol and launch measurements](results/v2/solo-ten-combined/README.md)

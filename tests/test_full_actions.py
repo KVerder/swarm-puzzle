@@ -376,3 +376,41 @@ def test_structured_snap_receipt_reports_actual_attachment_delta(assembly):
         assert receipt["pieces_added_to_vase"] == len(table.placed) - 1 == int(correct)
         assert receipt["piece_disposition"] == ("attached_to_vase" if correct else "returned")
         assert "similarity_0_to_1" not in receipt and "result" not in receipt
+
+
+def test_combined_decision_quotes_every_legal_pair_before_consent(assembly):
+    from swarm.assembly_protocol import reply_schema
+    from swarm.solo_turn import decode_reply, priced_schema, price_sheet
+
+    t = assembly
+    t.public_cost_quotes = True
+    vertices = np.array([[.01, 0, .01], [-.02, 0, .01], [.01, 0, -.03]])
+    for f in t.faces:
+        prefix = "s{}_f{}_".format(*f.split("."))
+        t.geometry[prefix + "seg0"] = vertices
+        t.geometry[prefix + "seg1"] = np.roll(vertices, 1, axis=0)
+    for s in t.owner:
+        del t.geometry[f"s{s}_pose"]
+    held = ["1.0", "1.1", "2.0", "2.1"]
+    vase = ["0.0", "0.1"]
+    sheet = price_sheet(t, 0, held, vase, set(), set(), [])
+    obs = dict(held=[[f] for f in held], on_vase=[[f] for f in vase], inventory_reports={},
+               neighbours=[], requests=[], seams=[], recent_events=[], own_fit_readings=[],
+               solo_diagnostic=True, action_contract_revision=1, inspection_action="inspect_edges",
+               inspection_intent=1, combined_solo_turn=1, loose_count=2, price_sheet=sheet)
+    seen = set()
+    for branch in priced_schema(obs, reply_schema(obs))["anyOf"]:
+        props = branch["properties"]
+        a, op = props["source"]["const"], props["action"]["const"]
+        for token in props["target"]["enum"]:
+            wire = dict(action=op, source=a, target=token, execute=False, attached_after=0)
+            b = decode_reply(wire)["target"]
+            quote = t.quote_solo(0, dict(action="fit" if op == "inspect_edges" else op, source=a, target=b),
+                                 held, vase, set(), set(), [])
+            assert list(map(float, token.split("|")[1:])) == [v["seconds"] for v in quote.values()]
+            seen.add((op, a, b))
+    expected = {(op,a,b) for a in held for b in held+vase if a[0] != b[0]
+                for op in ("inspect_edges", "snap" if b in vase else "join")}
+    assert seen == expected
+    with pytest.raises(ValueError, match="before its price"):
+        decode_reply(dict(action="snap", execute=True, source="1.0", target="0.0|1|2", attached_after=1))

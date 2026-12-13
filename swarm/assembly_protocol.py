@@ -146,6 +146,21 @@ def _base_rules(observation):
 
 def rules_for(observation):
     rules = _base_rules(observation)
+    if observation.get("combined_solo_turn"):
+        rules = rules.replace("27 loose pieces to the three anchors",
+                              f"{observation['loose_count']} loose pieces to the {observation['anchor_count']} anchors")
+        rules = rules.replace("285 real seconds", f"{observation['decision_window_s']} real seconds")
+        start = rules.index("- Propose any command.")
+        end = rules.index("\n- Your next history", start)
+        rules = rules[:start] + (
+            "- Choose the action and operands, set execute true to approve it or false for a free exact price "
+            "preview, and give attached_after (predicted total loose pieces on the vase after the action). "
+            "Return all fields in ONE reply, before any measurement or exact verdict. "
+            "Choose your own source and target IDs. The decoder appends the exact simulated price in seconds "
+            "to the chosen target (source for split) after a |. An exact test gives two prices, success then "
+            "failure. Read these prices before choosing execute. A cancellation costs zero. "
+            "You may choose any legal pair. Only snap can increase attached_after."
+        ) + rules[end:]
     if not observation.get("action_contract_revision"):
         return rules
     rules = rules.replace("You can add a private `note` to any command. ", "")
@@ -270,11 +285,15 @@ def reply_schema(obs):
                 return
             if values:
                 props["target"] = {"type": "string", "enum": list(dict.fromkeys(values))}
+        combined = ["execute", "attached_after"] if obs.get("combined_solo_turn") else []
+        if combined:
+            props.update(execute={"type": "boolean"},
+                         attached_after={"type": "integer", "minimum": 0, "maximum": obs["loose_count"]})
         variants.append(
             {
                 "type": "object",
                 "properties": props,
-                "required": ["action", *(["inspection"] if intent else []), *names],
+                "required": ["action", *(["inspection"] if intent else []), *names, *combined],
                 "additionalProperties": False,
             }
         )

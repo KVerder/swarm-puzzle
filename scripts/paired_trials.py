@@ -104,6 +104,11 @@ def reflect(
         feedback["action_history"] = ActionHistory.from_events(events).view(agent)
         feedback.pop("your_observed_outcomes", None)
         request["messages"][1]["content"] = json.dumps(feedback)
+    if score.get("combined_solo_turn"):
+        from swarm.solo_turn import compact_history
+        request["options"]["num_ctx"] = 32768
+        feedback["action_history"] = compact_history(feedback["action_history"])
+        request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
     with urlopen(
         Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
         timeout=140,
@@ -143,7 +148,7 @@ def record_model(host, root):
     (root / "model.json").write_text(json.dumps(metadata, indent=2))
 
 
-def prepare_fractures(root, private, seed_base, count=10):
+def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30):
     import networkx as nx
     from swarm.asset import build_puzzle, load_vase, save_puzzle
 
@@ -156,12 +161,12 @@ def prepare_fractures(root, private, seed_base, count=10):
             # Separate seed sequences keep regeneration independent across trials.
             for attempt in range(100):
                 seed = seed_base + iteration + 10 * attempt
-                puzzle = build_puzzle(vase, 30, 0.0, seed)
+                puzzle = build_puzzle(vase, shard_count, 0.0, seed)
                 graph = nx.Graph()
                 graph.add_nodes_from(s.id for s in puzzle.shards)
                 graph.add_edges_from((a, b) for a, fa, b, fb in puzzle.adjacency)
                 if (
-                    len(graph) == 30
+                    len(graph) == shard_count
                     and nx.is_connected(graph)
                     and len(puzzle.true_partner()) == sum(len(s.faces) for s in puzzle.shards)
                 ):

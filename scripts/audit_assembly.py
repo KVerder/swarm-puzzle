@@ -11,6 +11,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.check_paired_trials import audit_full_events, rows
 from swarm.assembly_protocol import rules_for, reply_schema
+from swarm.solo_turn import model_view, priced_schema
 from swarm.full_actions import TableActions, pose_matrix
 
 
@@ -165,10 +166,13 @@ def verify_calls(records, plans, reflections, score, previous_total):
         packet = r["reply"]["_audit"]
         req = packet["request"]
         obs = json.loads(req["messages"][1]["content"])
+        expected_schema = reply_schema(r["observation"])
+        if obs.get("combined_solo_turn"):
+            expected_schema = priced_schema(r["observation"], expected_schema)
         if (
-            obs != r["observation"]
+            obs != model_view(r["observation"])
             or req["messages"][0]["content"] != rules_for(obs)
-            or req["format"] != reply_schema(obs)
+            or req["format"] != expected_schema
             or "tools" in req
         ):
             raise ValueError("unexpected model-facing instructions, schema, observation or tools")

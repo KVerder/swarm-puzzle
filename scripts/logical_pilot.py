@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from swarm import action_contract, assembly_protocol, events as action_events
+from swarm import action_contract, assembly_protocol, events as action_events, solo_turn
 from swarm.action_history import ActionHistory
 from swarm.disclosures import inventory_reports, validate_references
 from swarm.fit import boundary_score, outline_handedness
@@ -139,6 +139,16 @@ def ask(host, observation, timeout):
         body["options"]["num_predict"] = -1
     if observation.get("solo_diagnostic"):
         body["options"]["num_ctx"] = 16384
+    if observation.get("combined_solo_turn"):
+        body["options"]["num_ctx"] = 32768
+        body["format"] = solo_turn.priced_schema(observation, body["format"])
+        view = solo_turn.model_view(observation)
+        body["messages"][1]["content"] = json.dumps(view, separators=(",", ":"))
+        reply = request_action(host, body, timeout)
+        wire = {k:v for k,v in reply.items() if k != "_audit"}
+        if not action_contract.valid_command(wire, body["format"]):
+            raise ValueError("combined response outside priced action grammar")
+        return {**solo_turn.decode_reply(wire), "_audit": reply["_audit"]}
     return request_action(host, body, timeout)
 
 
@@ -513,6 +523,11 @@ def trial(
                     for e in observation["recent_events"]]
             if moving and manifest.get("action_contract_revision"):
                 observation["action_contract_revision"] = manifest["action_contract_revision"]
+            if manifest and manifest.get("combined_solo_turn"):
+                observation.update(combined_solo_turn=1, loose_count=public["shards"] - len(public["anchors"]),
+                                   anchor_count=len(public["anchors"]), attached_now=len(placed) - len(public["anchors"]),
+                                   decision_window_s=manifest["decision_window_s"],
+                                   price_sheet=solo_turn.price_sheet(table, agent, held, exposed, reserved, busy, contacts))
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -595,11 +610,17 @@ def trial(
                             if command.get("inspection") != ("new" if prior is None else "recheck"):
                                 raise ValueError("Choose a new or previously measured pair according to your inspection intent")
                         prices = table.quote_solo(agent, physical_reply, held, exposed, reserved, busy, contacts)
-                        body = cost_review_request(observation, command, prices)
-                        try:
-                            approval = review_quote(host, body)
-                        except (OSError, ValueError) as error:
-                            approval = {"error": str(error)}
+                        if observation.get("combined_solo_turn"):
+                            offered = solo_turn.sheet_prices(observation["price_sheet"], command)
+                            if offered != [v["seconds"] for v in prices.values()]:
+                                raise RuntimeError("selected tariff differs from live planner")
+                            approval = {"execute": reply["execute"], "from_decision": True}
+                        else:
+                            body = cost_review_request(observation, command, prices)
+                            try:
+                                approval = review_quote(host, body)
+                            except (OSError, ValueError) as error:
+                                approval = {"error": str(error)}
                         approved = approval.get("execute") is True
                         write("cost_review", agent=agent, decision_id=f"{seed}.{agent}.{turns[agent]}",
                               time=clock, quote=prices, approved=approved, reply=approval)
@@ -607,11 +628,14 @@ def trial(
                             continue
                         if manifest.get("pre_action_prediction"):
                             attached = len(placed) - len(public["anchors"])
-                            request = prediction_request(reply["_audit"], prices, attached)
-                            try:
-                                prediction = predict_attachments(host, request)
-                            except (OSError, ValueError) as error:
-                                prediction = {"error": str(error)}
+                            if observation.get("combined_solo_turn"):
+                                prediction = {"attached_after": reply["attached_after"], "from_decision": True}
+                            else:
+                                request = prediction_request(reply["_audit"], prices, attached)
+                                try:
+                                    prediction = predict_attachments(host, request)
+                                except (OSError, ValueError) as error:
+                                    prediction = {"error": str(error)}
                             write("prediction", agent=agent, decision_id=f"{seed}.{agent}.{turns[agent]}",
                                   time=clock, attached_before=attached, reply=prediction)
                     record, outcome = table.plan(

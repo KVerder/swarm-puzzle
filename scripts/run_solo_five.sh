@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run once on five prepared fixtures. Each model decision names its own operands.
 set -eu
-test "$#" -eq 2
+test "$#" -eq 2 || test "$#" -eq 3
 root=$1
 assets=$2
 test ! -e "$root/model-games"
@@ -15,8 +15,16 @@ for attempt in $(seq 1 24); do
     kill -0 "$service"
     if curl -fs "http://$OLLAMA_HOST/api/tags" >/dev/null; then break; fi
 done
+seconds=285
+mode=
+if [ "${3:-}" = "--combined" ]; then
+    seconds=480
+    mode=--combined
+elif [ "$#" -gt 2 ]; then
+    exit 2
+fi
 for n in 1 2 3 4 5; do
     config="$root/config-$n.json"
-    printf '{"agents":1,"graph":"empty","fracture":%s,"decision_seconds":285}\n' "$n" >"$config"
-    timeout --kill-after=2s 590 .venv/bin/python scripts/diagnostic_trial.py "$root" "$assets" "$root/model-games" "$config" --solo-series --host "http://$OLLAMA_HOST"
+    printf '{"agents":1,"graph":"empty","fracture":%s,"decision_seconds":%s}\n' "$n" "$seconds" >"$config"
+    timeout --kill-after=2s 590 .venv/bin/python scripts/diagnostic_trial.py "$root" "$assets" "$root/model-games" "$config" --solo-series $mode --host "http://$OLLAMA_HOST"
 done
