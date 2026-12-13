@@ -318,3 +318,61 @@ def test_solo_quote_and_actual_charge_agree_for_all_verbs_without_mutating_table
         price = quote(t, command)["fixed"]["seconds"]
         event, *_ = exercise(deepcopy(t), 0, command)
         assert price == event["duration"]
+
+
+def test_structured_comparison_request_and_reply_are_linked_to_one_measurement(assembly):
+    from swarm.action_contract import valid_command
+    from swarm.assembly_protocol import reply_schema
+    from swarm.disclosures import inventory_reports
+
+    table = assembly
+    table.structured_receipts = table.private_benches = table.request_ledger = True
+
+    def grammar(actor, held, inbox):
+        neighbours = table.neighbours[actor]
+        view = table.observed(actor, set(), set(), [])
+        view.update(held=[[held, 1, 2]], on_vase=[["0.0", 2, 3]], recent_events=inbox,
+                    group_size=3, neighbours=neighbours, action_contract_revision=1,
+                    inventory_reports=inventory_reports(inbox, neighbours))
+        return reply_schema(view)
+
+    ask = {"action":"request_compare", "source":"1.0", "neighbour":1}
+    schema = grammar(0, "1.0", [])
+    assert valid_command(ask, schema)
+    assert not valid_command({**ask, "neighbour":2}, schema)
+    assert not valid_command({**ask, "message":"please compare"}, schema)
+    assert not valid_command({**ask, "target":"4.0"}, schema)
+    assert valid_command({"action":"message","to":1,"message":"Which piece do you have?"}, schema)
+    assert not valid_command({"action":"message","to":2,"message":"hi"}, schema)
+    assert not valid_command({"action":"snap","source":"1.0","target":"0.0","note":"hi"}, schema)
+
+    proposal, _, notices, consulted = exercise(table, 0, ask)
+    assert not consulted and proposal["receipt"]["status"] == "request_delivered"
+    assert notices[1][0]["status"] == "pending"
+    rid = proposal["request"]
+    answer = {"action":"accept_compare", "request":rid, "target":"3.0"}
+    recipient_schema = grammar(1, "3.0", notices[1])
+    assert valid_command(answer, recipient_schema)
+    assert not valid_command({**answer, "request":rid+1}, recipient_schema)
+    completed, result, deliveries, consulted = exercise(table, 1, answer)
+    assert not consulted
+    assert completed["receipt"] == deliveries[1][-1]
+    assert completed["receipt"]["similarity_0_to_1"] == result
+    assert completed["receipt"]["pieces_added_to_vase"] == 0
+    assert deliveries[0][-1] == {"type":"comparison_result", "from":1, "to":0, "pair":["1.0","3.0"], "request":rid,
+                                 "status":"comparison_received", "similarity_0_to_1":result}
+    assert not inventory_reports(deliveries[1], [0])["0"]["faces"]
+
+
+def test_structured_snap_receipt_reports_actual_attachment_delta(assembly):
+    from copy import deepcopy
+    for correct in (False, True):
+        table = deepcopy(assembly)
+        table.structured_receipts = True
+        event, _, inbox, _ = exercise(table, 0, {"action":"snap","source":"1.0","target":"0.0"}, truth=correct)
+        receipt = event["receipt"]
+        assert receipt == inbox[0][-1]
+        assert receipt["exact_match"] is correct
+        assert receipt["pieces_added_to_vase"] == len(table.placed) - 1 == int(correct)
+        assert receipt["piece_disposition"] == ("attached_to_vase" if correct else "returned")
+        assert "similarity_0_to_1" not in receipt and "result" not in receipt

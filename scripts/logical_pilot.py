@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from swarm import assembly_protocol, events as action_events
+from swarm import action_contract, assembly_protocol, events as action_events
 from swarm.action_history import ActionHistory
 from swarm.disclosures import inventory_reports, validate_references
 from swarm.fit import boundary_score, outline_handedness
@@ -144,12 +144,18 @@ def ask(host, observation, timeout):
 
 def cost_review_request(observation, command, quote):
     decision = "Execute this exact command for the quoted seconds, or cancel it and choose again. No fit result is available yet."
-    if observation.get("inspection_intent"):
+    evidence = {}
+    if observation.get("inspection_intent") or observation.get("action_contract_revision"):
         decision = "Execute for the quoted time or cancel at zero simulated cost and choose again."
         if command["action"] in ("fit", "inspect_edges"):
             prior = assembly_protocol.previous_fit(observation, command["source"], command["target"])
-            decision += (" You have not measured this pair." if prior is None else
-                         f" You previously measured this pair at {prior}. Rechecking returns the same reading.")
+            if observation.get("action_contract_revision"):
+                evidence["prior_inspection"] = ({"status": "unmeasured"} if prior is None else
+                                                {"status": "measured", "similarity_0_to_1": prior,
+                                                 "repeat_returns_same_reading": True})
+            else:
+                decision += (" You have not measured this pair." if prior is None else
+                             f" You previously measured this pair at {prior}. Rechecking returns the same reading.")
     return {
         "model": MODEL, "stream": False,
         "options": {"num_ctx": 16384, "num_predict": -1, "temperature": 0, "seed": 42},
@@ -160,7 +166,7 @@ def cost_review_request(observation, command, quote):
             {"role": "user", "content": json.dumps({
                 "action_history": observation["action_history"], "strategy": observation["strategy"],
                 "selected_command": command, "cost_quote": quote,
-                "decision": decision
+                "decision": decision, **evidence
             }, separators=(",", ":"))}
         ]
     }
@@ -308,9 +314,17 @@ def trial(
     observer_choices = {}
 
     def write(record_type, **fields):
+        if record_type == "completed" and (manifest or {}).get("action_contract_revision"):
+            action_contract.receipt_validator().validate(fields["receipt"])
         if history is not None:
             history.record(record_type, fields)
         print(json.dumps({"type": record_type, **fields}), file=log, flush=True)
+
+    def reject(agent, command, code, reason):
+        identity = f"{seed}.{agent}.{turns[agent]}"
+        write("rejected", agent=agent, decision_id=identity, time=clock, code=code, reason=reason)
+        inbox[agent].append({"type":"action_rejection", "decision_id":identity, "status":"rejected",
+                             "code":code, "reason":reason, "submitted":command})
 
     def schedule(at, record):
         if current:
@@ -362,6 +376,7 @@ def trial(
     inventories = [{f: inventory_row(agent, f) for f in faces} for agent in range(count)]
 
     if moving:
+        table.structured_receipts = bool(manifest.get("action_contract_revision"))
         table.private_benches = manifest.get("inventory_visibility") == "communicated"
         table.inventory = inventories
         table.request_ledger = manifest.get("request_revision", 1) >= 2
@@ -494,6 +509,8 @@ def trial(
                 observation["recent_events"] = [
                     {**e, "kind": "inspect_edges"} if e.get("kind") == "fit" else e
                     for e in observation["recent_events"]]
+            if moving and manifest.get("action_contract_revision"):
+                observation["action_contract_revision"] = manifest["action_contract_revision"]
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -514,6 +531,12 @@ def trial(
                 observation=observation,
                 reply=reply,
             )
+            if observation.get("action_contract_revision"):
+                command = {k:v for k,v in reply.items() if k != "_audit"}
+                if not action_contract.valid_command(command, assembly_protocol.reply_schema(observation)):
+                    reason = "Command does not match any available JSON action."
+                    reject(agent, command, "invalid_command", reason)
+                    continue
             message = reply.get("message")
             to = reply.get("to", "all") if full else "all"
             audience = table.audience(agent) if moving else neighbours[agent]
@@ -531,6 +554,9 @@ def trial(
                 length = assembly_protocol.message_tokens(message)
                 if length > assembly_protocol.MESSAGE_LIMIT:
                     reason_text = f"Message uses {length} tokens; limit is {assembly_protocol.MESSAGE_LIMIT}."
+                    if observation.get("action_contract_revision"):
+                        reject(agent, command, "message_too_long", reason_text)
+                        continue
                     write("message_rejected", agent=agent, time=clock, tokens=length, reason=reason_text)
                     inbox[agent].append({"error": reason_text})
                     sent = False
@@ -596,6 +622,9 @@ def trial(
                         if not math.isclose(record["duration"], prices[branch]["seconds"], rel_tol=0, abs_tol=1e-12):
                             raise RuntimeError("quoted and charged simulated time differ")
                 except ValueError as err:
+                    if observation.get("action_contract_revision"):
+                        reject(agent, command, "action_unavailable", str(err))
+                        continue
                     write("rejected", agent=agent, time=clock, reason=str(err))
                     inbox[agent].append(
                         {"error": str(err), "submitted": {k: v for k, v in reply.items() if k != "_audit"}}
@@ -681,7 +710,13 @@ def trial(
                     delivered = {"from": agent, "text": event["text"]}
                     if current:
                         delivered["message_id"] = event["event_id"]
+                    if moving and table.structured_receipts:
+                        delivered.update(type="peer_message", to=recipient)
+                        if "relay_of" in event:
+                            delivered["relay_of"] = event["relay_of"]
                     inbox[recipient].append(delivered)
+                if moving and table.structured_receipts:
+                    event["receipt"] = action_contract.receipt(event, None, 0)
                 write("completed", **event)
                 continue
             if full:
@@ -720,7 +755,7 @@ def trial(
                     receipt = {k: event[k] for k in ("kind", "decision_id", "pair", "duration") if k in event}
                     if event.get("agent_action"):
                         receipt["kind"] = event["agent_action"]
-                    observe_completion(observer_choices.pop(agent), {**receipt, "result": result})
+                    observe_completion(observer_choices.pop(agent), event.get("receipt", {**receipt, "result": result}))
                 continue
             busy.remove(agent)
             if event["kind"] == "wait":

@@ -74,6 +74,43 @@ def examine(events):
                 snap_choices=snap_history)
 
 
+def explore_pieces(events):
+    """Count executed inspections and snaps by physical shard, separately from face addresses."""
+    choices = {e["decision_id"]: e["observation"] for e in events if e["type"] == "decision"}
+    source_shards, target_shards, pairs, tested = Counter(), set(), set(), set()
+    snap_attempts = []
+    inspections = on_vase = 0
+    by_location = {"bench": [], "vase": []}
+    for event in events:
+        if event["type"] != "completed" or event["kind"] not in ("fit", "snap"):
+            continue
+        source, target = event["pair"]
+        obs = choices[event["decision_id"]]
+        if event["kind"] == "fit":
+            inspections += 1
+            source_shards[int(source.split(".")[0])] += 1
+            target_shards.add(int(target.split(".")[0]))
+            pairs.add(tuple(sorted((source, target))))
+            on_vase_now = any(row[0] == target for row in obs["on_vase"])
+            on_vase += on_vase_now
+            by_location["vase" if on_vase_now else "bench"].append(event["result"])
+        else:
+            pair = (source, target)
+            previous = next((score for a,b,score in obs["own_fit_readings"] if {a,b} == set(pair)), None)
+            snap_attempts.append({"decision_id": event["decision_id"], "pair": list(pair),
+                                  "previous_reading": previous, "repeat_snap": pair in tested,
+                                  "exact_match": event["result"]})
+            tested.add(pair)
+    return {"inspections": inspections, "distinct_inspected_face_pairs": len(pairs),
+            "distinct_source_shards": len(source_shards), "source_shard_frequency": dict(source_shards),
+            "distinct_target_shards": len(target_shards), "distinct_shards_either_side": len(source_shards.keys() | target_shards),
+            "held_target_inspections": inspections - on_vase, "vase_target_inspections": on_vase,
+            "readings_by_target": {where: {"max": max(values, default=None),
+                                           "at_or_above_0_8": sum(v >= 0.8 for v in values)}
+                                   for where, values in by_location.items()},
+            "snap_attempts": snap_attempts}
+
+
 def verify_history(events, planning, reflection, journal_path):
     """Expand each model-facing history and compare every turn to earlier raw events."""
     expected = []
@@ -118,9 +155,12 @@ def verify_history(events, planning, reflection, journal_path):
         elif kind == "completed":
             public = {k: ev[k] for k in ("kind", "pair", "shard", "request", "recipients", "result", "duration") if k in ev}
             public["kind"] = ev.get("agent_action", ev["kind"])
-            origins[ev["decision_id"]].append(public)
+            origins[ev["decision_id"]].append(ev.get("receipt", public))
         elif kind in ("message_rejected", "rejected"):
-            expected[-1][2].append({"status": kind, "reason": ev["reason"]})
+            error = {"status": kind, "reason": ev["reason"]}
+            if "code" in ev:
+                error.update(code=ev["code"], decision_id=ev["decision_id"])
+            expected[-1][2].append(error)
     last_turn = compare(reflection["action_history"])
     journal_path.parent.mkdir(parents=True, exist_ok=True)
     with journal_path.open("w") as journal:
@@ -142,7 +182,18 @@ def verify_costs(events):
             if "_audit" in e["reply"]:
                 view = json.loads(e["reply"]["_audit"]["request"]["messages"][1]["content"])
                 proposed = {k:v for k,v in by_id[identity]["reply"].items() if k != "_audit"}
-                if (set(view) != {"action_history","strategy","selected_command","cost_quote","decision"}
+                fields = {"action_history","strategy","selected_command","cost_quote","decision"}
+                obs = by_id[identity]["observation"]
+                if obs.get("action_contract_revision") and proposed["action"] in ("fit", "inspect_edges"):
+                    fields.add("prior_inspection")
+                    readings = {frozenset((a,b)): v for a,b,v in obs["own_fit_readings"]}
+                    previous = readings.get(frozenset((proposed["source"], proposed["target"])))
+                    expected = ({"status": "unmeasured"} if previous is None else
+                                {"status": "measured", "similarity_0_to_1": previous,
+                                 "repeat_returns_same_reading": True})
+                    if view.get("prior_inspection") != expected:
+                        raise ValueError("inspection quote misreported previous evidence")
+                if (set(view) != fields
                         or view["cost_quote"] != e["quote"] or view["selected_command"] != proposed):
                     raise ValueError("model did not receive the quote for its own command")
         if e["type"] == "scheduled" and not reviews.get(e["decision_id"], {}).get("approved"):
@@ -275,7 +326,7 @@ def run(root, private, dest):
         geometry_check = {}
         if header["manifest"].get("cost_quote_revision"):
             geometry_check = verify_mating_geometry(private / f"fracture-{label}", json.loads(public_path.read_bytes())["faces"])
-        ledger.append(dict(history_checks=history_checks, geometry_check=geometry_check,
+        ledger.append(dict(history_checks=history_checks, geometry_check=geometry_check, exploration=explore_pieces(events),
                            predictions=verify_predictions(events) if header["manifest"].get("pre_action_prediction") else [],
                            cost_review=verify_costs(events) if header["manifest"].get("cost_quote_revision") else {}, score=score, fracture=fracture, manual_sha256=digest, final_state=state_digest,
                            prior_notebook_chars=len(planning["your_prior_summary"]),

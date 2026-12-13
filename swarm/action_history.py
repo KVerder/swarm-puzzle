@@ -31,9 +31,12 @@ class ActionHistory:
             fields = ("kind", "pair", "shard", "request", "recipients", "result", "duration")
             outcome = {k: event[k] for k in fields if k in event}
             outcome["kind"] = event.get("agent_action", event["kind"])
-            row["events"].append(outcome)
+            row["events"].append(event.get("receipt", outcome))
         else:
-            self.turns[agent][-1][1]["events"].append({"status": kind, "reason": event["reason"]})
+            error = {"status": kind, "reason": event["reason"]}
+            if "code" in event:
+                error.update(code=event["code"], decision_id=event["decision_id"])
+            self.turns[agent][-1][1]["events"].append(error)
 
     def view(self, agent):
         catalog, indices, runs, starts = [], {}, [], []

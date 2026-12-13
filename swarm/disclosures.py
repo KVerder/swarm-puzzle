@@ -9,6 +9,8 @@ SHARD = re.compile(r"\b(?:shard|piece)\s*#?\s*(\d+)\b", re.I)
 def inventory_reports(inbox, neighbours):
     reports = {str(n): {"faces": set(), "shards": set()} for n in neighbours}
     for entry in inbox:
+        if entry.get("type") == "action_receipt":
+            continue
         sender = entry.get("from", entry.get("requester", entry.get("comparison_by")))
         if str(sender) not in reports:
             continue

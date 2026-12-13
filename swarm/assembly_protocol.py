@@ -7,6 +7,7 @@ from pathlib import Path
 
 import sentencepiece
 
+from swarm.action_contract import receipt
 from swarm.full_actions import ACTIONS, TableActions
 from swarm.motion import inspection_motion
 
@@ -112,7 +113,7 @@ HISTORY_GUIDE = (
 )
 
 
-def rules_for(observation):
+def _base_rules(observation):
     if observation.get("solo_manual_revision") in (1, 2, 3):
         return solo_manual(observation["solo_manual_revision"])
     history_guide = HISTORY_GUIDE if "action_history" in observation else ""
@@ -138,6 +139,25 @@ def rules_for(observation):
         return rules + (" The requests list is incoming. outgoing_requests lists your own pending proposals."
                         " Re-sending one reminds its recipient using the same ID. When helping with an open"
                         " request, choose a face on a different available piece for that particular request.")
+    return rules
+
+
+def rules_for(observation):
+    rules = _base_rules(observation)
+    if not observation.get("action_contract_revision"):
+        return rules
+    rules = rules.replace("You can add a private `note` to any command. ", "")
+    rules = rules.replace(" Keep a private note if useful.", "")
+    rules = rules.replace("You may attach a message to any action, send to a neighbour or all connected neighbours, and keep\na private note. ", "")
+    if observation.get("inspection_action"):
+        rules = rules.replace("fit(source,target)", "inspect_edges(source,target)")
+    rules += (" Submit exactly one action from the JSON schema. A receipt reports status and "
+              "pieces_added_to_vase for your action. similarity_0_to_1 is a noisy measurement "
+              "(0 poor, 1 strong). exact_match is the verdict on a placement test.")
+    if not observation.get("solo_diagnostic"):
+        rules += (" Use the message action for free text. Address it to one connected neighbour or all. "
+                  "For structured requests, use the action, neighbour and indicated IDs. Delivery leaves "
+                  "the request pending. The recipient may accept by request ID, decline or take another action.")
     return rules
 
 
@@ -213,12 +233,21 @@ def reply_schema(obs):
         accept_compare=comparison_targets,
         request_compare=comparison_targets,
     )
+    strict = bool(obs.get("action_contract_revision"))
     common = ["note"] if obs.get("solo_diagnostic") else ["message", "to", "note"]
     if "group_size" in obs:
         received = [e["message_id"] for e in obs["recent_events"] if "message_id" in e]
         if received:
             fields["relay_of"] = {"type": "integer", "enum": received}
             common.append("relay_of")
+    if strict:
+        common = []
+        audience = [obs["collaboration"]["with"]] if obs.get("collaboration") else obs["neighbours"]
+        fields["to"] = {"enum": ["all", *audience]}
+        if audience:
+            required["message"] = ["to", "message"]
+        else:
+            required.pop("message")
     variants = []
 
     def add(verb, names, extra=(), request_ids=None, target_values=None, source_values=None, intent=None):
@@ -259,7 +288,10 @@ def reply_schema(obs):
             for intent, sources_for_fit, available in inspection_groups(held, held + vase, obs["own_fit_readings"]):
                 add(verb, names, source_values=sources_for_fit, target_values=available, intent=intent)
             continue
-        add(verb, names, ["target"] if verb == "request_compare" else [])
+        extra = ["target"] if verb == "request_compare" else []
+        if strict and verb == "message" and "relay_of" in fields:
+            extra = ["relay_of"]
+        add(verb, names, extra)
     for verb in ("accept_compare", "accept_transfer", "accept_collaboration", "decline"):
         if verb == "accept_compare" and "outgoing_requests" in obs:
             for request in obs["requests"]:
@@ -292,6 +324,7 @@ def reply_schema(obs):
 class AssemblyTable(TableActions):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.structured_receipts = False
         self.private_benches = False
         self.request_ledger = False
         self.agreements = {}
@@ -457,7 +490,9 @@ class AssemblyTable(TableActions):
         return super().plan(agent, reply, held, exposed, reserved, busy, contacts, verify, message_sent)
 
     def complete(self, e, result, evidence, inbox, failures, occupied, measure):
+        placed_before = len(self.placed)
         value = super().complete(e, result, evidence, inbox, failures, occupied, measure)
+        actor_feedback = inbox[e["agent"]][-1]
         if e.get("reminder"):
             pending = self.requests.get(e["request"])
             if pending is not None:
@@ -468,13 +503,39 @@ class AssemblyTable(TableActions):
         elif "request_kind" in e:
             q = self.requests[e["request"]]
             q.update({k: e[k] for k in ("shown_edge", "seconds") if k in e})
+            if self.structured_receipts:
+                q.update(type="request_notice", status="pending")
             inbox[e["agent"]][-1]["status"] = "delivered; awaiting recipient decision"
         elif e["kind"] == "accept_collaboration":
             a, b = e["agent"], e["requester"]
             for actor, other in ((a, b), (b, a)):
                 self.agreements[actor] = {"with": other, "until": e["end"] + e["seconds"]}
-                inbox[actor].append({"agreement": self.agreements[actor]})
+                notice = {"agreement": self.agreements[actor]}
+                if self.structured_receipts:
+                    notice.update(type="collaboration_notice", status="started", request=e["request"])
+                inbox[actor].append(notice)
         elif e["kind"] == "end_collaboration":
             for actor in (e["agent"], e["partner"]):
                 self.agreements.pop(actor, None)
+        if self.structured_receipts:
+            effect = receipt(e, value, len(self.placed) - placed_before)
+            if e.get("reminder") and pending is None:
+                effect["status"] = "already_resolved"
+            e["receipt"] = effect
+            actor_feedback.clear()
+            actor_feedback.update(effect)
+            if e["kind"] == "accept_compare":
+                shared = inbox[e["requester"]][-1]
+                shared.clear()
+                shared.update(type="comparison_result", status="comparison_received", request=e["request"],
+                              pair=e["pair"], similarity_0_to_1=value)
+                shared["from"] = e["agent"]
+                shared["to"] = e["requester"]
+            elif e["kind"] == "accept_transfer" and e["requester"] != e["receiver"]:
+                inbox[e["requester"]].append({"type":"ownership_notice", "status":"transferred",
+                                              "request":e["request"], "shard":e["shard"],
+                                              "from":e["holder"], "to":e["receiver"]})
+            elif e["kind"] == "decline":
+                inbox[e["requester"]][-1] = {"type": "request_notice", "status": "declined",
+                                             "request": e["request"], "from": e["agent"], "to": e["requester"]}
         return value

@@ -34,7 +34,8 @@ def completed_actions(header, records):
         if phase not in ("scheduled", "completed"):
             continue
         event_id = row["event_id"]
-        payload = {k: v for k, v in row.items() if k not in ("type", "result")}
+        completion_fields = ("type", "result", "receipt") if phase == "completed" else ("type", "result")
+        payload = {k: v for k, v in row.items() if k not in completion_fields}
         if phase == "scheduled":
             if event_id in seen or (row["decision_id"], row["agent"]) not in decisions:
                 raise ValueError("duplicate or unattributed event")

@@ -376,7 +376,13 @@ class TableActions:
         elif kind in ("give", "accept_transfer"):
             for s in self.group(e["shard"]):
                 self.owner[s] = e["receiver"]
-            inbox[e["receiver"]].append({"received_shard": e["shard"], "from": e["holder"]})
+            notice = {"received_shard": e["shard"], "from": e["holder"]}
+            if getattr(self, "structured_receipts", False):
+                notice = {"type": "ownership_notice", "status": "received", "shard": e["shard"],
+                          "from": e["holder"], "to": e["receiver"]}
+                if "request" in e:
+                    notice["request"] = e["request"]
+            inbox[e["receiver"]].append(notice)
         elif kind == "split":
             self.bonds.remove_edges_from(list(self.bonds.edges(e["shard"])))
         elif kind in ("fit", "accept_compare"):

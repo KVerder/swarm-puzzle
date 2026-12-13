@@ -204,6 +204,8 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.update(("single_attempt","fit_noise"))
                 if meta.get("cost_quote_revision") and not meta.get("solo_manual_revision"):
                     expected_fields.add("cost_quote_revision")
+                if meta.get("action_contract_revision"):
+                    expected_fields.add("action_contract_revision")
                 if meta.get("inspection_action"):
                     expected_fields.add("inspection_action")
                 if meta.get("inspection_intent"):
@@ -217,7 +219,7 @@ def replay(log, asset, public, notes, previous_header):
                     if set(observation["actions"]) != {meta.get("inspection_action","fit"),"snap","join","split","check"} or observation["neighbours"]:
                         raise ValueError("unexpected solo action or neighbour")
                 elif "wait" in observation["actions"] or not {
-                    "fit",
+                    meta.get("inspection_action", "fit"),
                     "snap",
                     "request_compare",
                     "accept_compare",

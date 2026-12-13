@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Public receipt for one completed action in the assembly harness",
+  "type": "object",
+  "required": ["type", "event_id", "agent", "decision_id", "kind", "status", "duration", "pieces_added_to_vase"],
+  "properties": {
+    "type": {"const": "action_receipt"},
+    "event_id": {"type": "integer", "minimum": 0},
+    "agent": {"type": "integer", "minimum": 0},
+    "decision_id": {"type": "string"},
+    "duration": {"type": "number", "minimum": 0},
+    "pieces_added_to_vase": {"type": "integer", "minimum": 0},
+    "pair": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string"}},
+    "shard": {"type": "integer", "minimum": 0},
+    "request": {"type": "integer", "minimum": 0},
+    "requester": {"type": "integer", "minimum": 0},
+    "recipient": {"type": "integer", "minimum": 0},
+    "recipients": {"type": "array", "items": {"type": "integer", "minimum": 0}}
+  },
+  "oneOf": [
+    {"properties": {"kind": {"enum": ["inspect_edges", "accept_compare"]}, "status": {"const": "inspected"}, "similarity_0_to_1": {"type": "number", "minimum": 0, "maximum": 1}, "piece_disposition": {"const": "returned"}}, "required": ["pair", "similarity_0_to_1", "piece_disposition"]},
+    {"properties": {"kind": {"enum": ["snap", "join"]}, "status": {"const": "tested"}, "exact_match": {"type": "boolean"}, "piece_disposition": {"enum": ["returned", "attached_to_vase", "joined_on_bench"]}}, "required": ["pair", "exact_match", "piece_disposition"]},
+    {"properties": {"kind": {"const": "check"}, "status": {"const": "seam_checked"}, "seam_present": {"type": "boolean"}}, "required": ["pair", "seam_present"]},
+    {"properties": {"kind": {"enum": ["request_compare", "request_collaboration", "request_give", "request_receive"]}, "status": {"enum": ["request_delivered", "reminder_delivered", "already_resolved"]}}, "required": ["request", "recipient"]},
+    {"properties": {"kind": {"enum": ["give", "accept_transfer"]}, "status": {"const": "transferred"}, "holder": {"type": "integer"}, "previous_holder": {"type": "integer"}}, "required": ["holder", "previous_holder", "shard"]},
+    {"properties": {"kind": {"const": "accept_collaboration"}, "status": {"const": "collaborating"}, "until_simulated_s": {"type": "number"}}, "required": ["request", "until_simulated_s"]},
+    {"properties": {"kind": {"const": "end_collaboration"}, "status": {"const": "collaboration_ended"}}},
+    {"properties": {"kind": {"const": "split"}, "status": {"const": "split_on_bench"}}, "required": ["shard"]},
+    {"properties": {"kind": {"const": "decline"}, "status": {"const": "request_declined"}}, "required": ["request"]},
+    {"properties": {"kind": {"const": "message"}, "status": {"const": "message_delivered"}}, "required": ["recipients"]},
+    {"properties": {"kind": {"const": "communicate"}, "status": {"const": "send_complete"}}}
+  ],
+  "if": {"properties": {"piece_disposition": {"const": "attached_to_vase"}}, "required": ["piece_disposition"]},
+  "then": {"properties": {"pieces_added_to_vase": {"minimum": 1}, "kind": {"const": "snap"}, "exact_match": {"const": true}}},
+  "else": {"properties": {"pieces_added_to_vase": {"const": 0}}},
+  "allOf": [
+    {"if": {"properties": {"kind": {"const": "snap"}, "exact_match": {"const": true}}},
+     "then": {"properties": {"piece_disposition": {"const": "attached_to_vase"}}}},
+    {"if": {"properties": {"kind": {"const": "join"}, "exact_match": {"const": true}}},
+     "then": {"properties": {"piece_disposition": {"const": "joined_on_bench"}}}},
+    {"if": {"properties": {"kind": {"enum": ["join", "snap"]}, "exact_match": {"const": false}}},
+     "then": {"properties": {"piece_disposition": {"const": "returned"}}}}
+  ],
+  "unevaluatedProperties": false
+}

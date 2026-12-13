@@ -4,7 +4,7 @@ LLM agent swarms on static communication networks reassemble a broken 3D vase. T
 
 ![exploded 30-shard puzzle](docs/exploded_30.png)
 
-The current Mistral protocol meters tokens and scores completed assembly by elapsed simulated time. Archived studies include rule-based agents with different mechanics and scoring.
+The current Mistral protocol meters tokens and scores completed assembly by elapsed simulated time. The [JSON action contract](docs/ACTION_CONTRACT.md) defines model commands, graph-local requests and environment receipts. Archived studies include rule-based agents with different mechanics and scoring.
 
 - `BUILD_PLAN.md`: design
 - `WORKLOG.md`: everything built, measured and fixed, with numbers

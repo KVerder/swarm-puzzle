@@ -95,6 +95,11 @@ def reflect(
                 "Record what you tried and learned from this solo attempt in your private vase repair notebook.")
             request["options"]["num_ctx"] = 16384
         request["messages"][1]["content"] = json.dumps(feedback)
+    if score.get("action_contract_revision"):
+        statuses = Counter(r["receipt"]["status"] for r in events if r.get("receipt") and r["agent"] == agent)
+        feedback["outcomes"] = dict(statuses)
+        feedback["mechanics"] = assembly_protocol.rules_for({**score, "inventory_reports": {}})
+        request["messages"][1]["content"] = json.dumps(feedback)
     if score.get("action_history_revision"):
         feedback["action_history"] = ActionHistory.from_events(events).view(agent)
         feedback.pop("your_observed_outcomes", None)
@@ -234,7 +239,7 @@ def run(
                 window = final_seconds if i == 9 else trial_seconds
                 goal = {"iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
                 if full:
-                    goal["action_history_revision"] = 1
+                    goal.update(action_history_revision=1, action_contract_revision=1, inspection_action="inspect_edges")
                 current = notes
                 if full:
                     pre = list(
@@ -270,6 +275,7 @@ def run(
                                 strategies=current,
                                 manifest={
                                     **entry,
+                                    **({"action_contract_revision": 1, "inspection_action": "inspect_edges"} if full else {}),
                                     "condition": condition,
                                     "decision_budget": None,
                                     "show_budget": False,

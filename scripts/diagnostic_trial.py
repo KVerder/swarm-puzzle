@@ -46,6 +46,13 @@ def run(root, private, out, host, config, *, solo_series=False):
         scoring=SOLO_GOAL if solo else SINGLE_GOAL,
         fit_noise=config.fit_noise,
     )
+    # Pin the interface across all five games, including a series started on an earlier revision.
+    contract = {"action_contract_revision": 1, "inspection_action": "inspect_edges"}
+    if solo_series and n > 1:
+        with (out / "trial-01.jsonl").open() as first:
+            if not json.loads(first.readline())["manifest"].get("action_contract_revision"):
+                contract = {}
+    goal.update(contract)
     goal["action_history_revision"] = 1
     if solo:
         goal.update(cost_quote_revision=1, inspection_action="inspect_edges")
@@ -82,6 +89,7 @@ def run(root, private, out, host, config, *, solo_series=False):
         strategy = [r["strategy"] for r in plans]
         manifest = {
             **entry,
+            **contract,
             "condition": "diagnostic",
             "graph": "prescribed",
             "graph_edges": preview["edges"],
@@ -100,8 +108,8 @@ def run(root, private, out, host, config, *, solo_series=False):
         if solo:
             manifest.update(cost_quote_revision=1, inspection_action="inspect_edges", inspection_intent=1, pre_action_prediction=True)
         if solo_series:
-            from swarm.assembly_protocol import solo_manual
-            manual = solo_manual()
+            from swarm.assembly_protocol import rules_for
+            manual = rules_for(goal)
             manifest.update(solo_manual_revision=3, series_length=5,
                             manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
             if n == 1:
