@@ -1,0 +1,20 @@
+{
+  "proposals": 778,
+  "quotes": 778,
+  "approved": 778,
+  "cancelled": 0,
+  "rejected": 0,
+  "quote_errors": 0,
+  "comparisons": 777,
+  "repeat_comparisons": 769,
+  "snaps": 1,
+  "wrong_snaps": 1,
+  "wrong_returns": 1,
+  "subsequently_recovered": 0,
+  "tokens": 6976001,
+  "real_seconds_including_render": 1587.375,
+  "final_solve_seconds": null,
+  "turn_prefix_entries_checked": 60216,
+  "sibling_alignments_checked": 421,
+  "largest_pose_difference_m": 1.859992440570812e-08
+}

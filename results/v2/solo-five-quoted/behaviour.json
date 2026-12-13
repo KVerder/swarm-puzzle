@@ -1,0 +1,574 @@
+[
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 13203,
+      "turns_verified_in_reflection": 163
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 83,
+      "max_position_error_m": 4.89470269003286e-09,
+      "max_angle_error_rad": 1.2181768652839322e-07
+    },
+    "cost_review": {
+      "quotes": 163,
+      "approved": 163,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 2,
+      "repeat_paid_inspections": 160,
+      "peak_cost_review_input_tokens": 2353
+    },
+    "score": {
+      "trial": 1,
+      "correct": 0,
+      "total": 27,
+      "decisions": 163,
+      "work_seconds": 61.838,
+      "elapsed_sim_seconds": 61.838,
+      "wall_seconds": 286.768,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 1477,
+        "planning_output": 459,
+        "decision_input": 1387417,
+        "decision_output": 4727,
+        "reflection_input": 2653,
+        "reflection_output": 561
+      },
+      "total_tokens": 1397294,
+      "cumulative_tokens": 1397294,
+      "compute_seconds": 337.424,
+      "scored": false
+    },
+    "fracture": "1c9edddfcd91e50289736de6c2bd308c51ad884682821d2e8dba14bcd2acb3ef",
+    "manual_sha256": "3bfced9d688fbf0924698fec7721bf66f61ffa56f3e5a0b561f3d7e93161160f",
+    "final_state": "c5cf3240a8e4dae7e62a199963b388da8d942b0b1618d81492e157f7c9f436bd",
+    "prior_notebook_chars": 0,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": null,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 163,
+      "fits": 162,
+      "crossings": 0,
+      "snaps": 1,
+      "wrong": 1,
+      "returned": 1,
+      "completed_fit": 162,
+      "completed_snap": 1,
+      "initial_legal_snaps": 2664,
+      "initial_correct_snap_options": 18,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 2,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 3867664,
+      "addressable_snap_pairs_across_turns": 434232
+    },
+    "motion": {
+      "fit": 162,
+      "verified_comparison_returns": 162,
+      "snap": 1,
+      "verified_wrong_returns": 1,
+      "wrong_snap_pose_returns": 1
+    },
+    "wrong_snaps": [
+      {
+        "agent": 0,
+        "pair": [
+          "1.1",
+          "0.0"
+        ],
+        "sim_seconds": 52.11058405879108
+      }
+    ],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "fit": 162,
+      "snap": 1
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "1.0",
+        "0.0"
+      ],
+      "public_size_mismatch_rank": 178,
+      "pairs": 2664,
+      "first_held": "1.0",
+      "first_vase": "0.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 2,
+    "fits_chosen_with_known_reading": 160,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 50,
+    "longest_identical_command_streak": 102,
+    "most_frequent_commands": [
+      [
+        [
+          "fit",
+          "1.1",
+          "0.0"
+        ],
+        160
+      ],
+      [
+        [
+          "fit",
+          "1.0",
+          "0.0"
+        ],
+        2
+      ],
+      [
+        [
+          "snap",
+          "1.1",
+          "0.0"
+        ],
+        1
+      ]
+    ],
+    "snap_choices": [
+      {
+        "pair": [
+          "1.1",
+          "0.0"
+        ],
+        "own_previous_reading": 0.0
+      }
+    ]
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 11935,
+      "turns_verified_in_reflection": 155
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 87,
+      "max_position_error_m": 1.859992440570812e-08,
+      "max_angle_error_rad": 3.218536594502065e-07
+    },
+    "cost_review": {
+      "quotes": 155,
+      "approved": 155,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 2,
+      "repeat_paid_inspections": 153,
+      "peak_cost_review_input_tokens": 2374
+    },
+    "score": {
+      "trial": 2,
+      "correct": 0,
+      "total": 27,
+      "decisions": 155,
+      "work_seconds": 56.416,
+      "elapsed_sim_seconds": 56.416,
+      "wall_seconds": 286.684,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 2572,
+        "planning_output": 459,
+        "decision_input": 1380494,
+        "decision_output": 4674,
+        "reflection_input": 2689,
+        "reflection_output": 499
+      },
+      "total_tokens": 1391387,
+      "cumulative_tokens": 2788681,
+      "compute_seconds": 296.276,
+      "scored": false
+    },
+    "fracture": "a88f50269635916c0f5f1ae51e71699d6b6497cc917972220ab7e9a0d3e2a2a7",
+    "manual_sha256": "3bfced9d688fbf0924698fec7721bf66f61ffa56f3e5a0b561f3d7e93161160f",
+    "final_state": "429650f5b5e28a6c27000346b6e9213a775a76bfe053aa45a2409bf1c0dda15b",
+    "prior_notebook_chars": 4216,
+    "reflection_event_fields": [],
+    "reflection_last_note": "Attempting to fit piece 0.0 to anchor 7.0 based on previous successful fit.",
+    "plan_similarity_to_previous": 1.0,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 155,
+      "fits": 155,
+      "crossings": 0,
+      "completed_fit": 155,
+      "initial_legal_snaps": 2669,
+      "initial_correct_snap_options": 17,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 2,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 4087195,
+      "addressable_snap_pairs_across_turns": 413695
+    },
+    "motion": {
+      "fit": 155,
+      "verified_comparison_returns": 155
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "fit": 155
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "7.0"
+      ],
+      "public_size_mismatch_rank": 2263,
+      "pairs": 2669,
+      "first_held": "0.0",
+      "first_vase": "7.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 2,
+    "fits_chosen_with_known_reading": 153,
+    "choices_with_note": 2,
+    "distinct_notes": 1,
+    "unique_last_50_observations_excluding_clock": 50,
+    "longest_identical_command_streak": 137,
+    "most_frequent_commands": [
+      [
+        [
+          "fit",
+          "0.0",
+          "7.0"
+        ],
+        141
+      ],
+      [
+        [
+          "fit",
+          "0.1",
+          "7.1"
+        ],
+        14
+      ]
+    ],
+    "snap_choices": []
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 10585,
+      "turns_verified_in_reflection": 146
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 85,
+      "max_position_error_m": 8.18094936036589e-09,
+      "max_angle_error_rad": 2.370589761957128e-07
+    },
+    "cost_review": {
+      "quotes": 146,
+      "approved": 146,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 2,
+      "repeat_paid_inspections": 144,
+      "peak_cost_review_input_tokens": 2594
+    },
+    "score": {
+      "trial": 3,
+      "correct": 0,
+      "total": 27,
+      "decisions": 146,
+      "work_seconds": 53.184,
+      "elapsed_sim_seconds": 53.184,
+      "wall_seconds": 285.81,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 3573,
+        "planning_output": 678,
+        "decision_input": 1363586,
+        "decision_output": 4429,
+        "reflection_input": 2928,
+        "reflection_output": 341
+      },
+      "total_tokens": 1375535,
+      "cumulative_tokens": 4164216,
+      "compute_seconds": 296.361,
+      "scored": false
+    },
+    "fracture": "8d750f619748bc61650e7321c7b4509378ea399f34dc3d71452f9cca33250777",
+    "manual_sha256": "3bfced9d688fbf0924698fec7721bf66f61ffa56f3e5a0b561f3d7e93161160f",
+    "final_state": "e2a94c60869e046b7ff6b857ba2de6c2bd874e27192849a3345a396a598e0884",
+    "prior_notebook_chars": 8349,
+    "reflection_event_fields": [],
+    "reflection_last_note": "Based on the fit reading of 0.019, I will attempt to fit piece 0.0 to piece 2.0.",
+    "plan_similarity_to_previous": 0.7645,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 146,
+      "fits": 146,
+      "crossings": 0,
+      "completed_fit": 146,
+      "initial_legal_snaps": 2464,
+      "initial_correct_snap_options": 16,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 2,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 3686792,
+      "addressable_snap_pairs_across_turns": 359744
+    },
+    "motion": {
+      "fit": 146,
+      "verified_comparison_returns": 146
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "fit": 146
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "2.0"
+      ],
+      "public_size_mismatch_rank": 916,
+      "pairs": 2464,
+      "first_held": "0.0",
+      "first_vase": "2.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 2,
+    "fits_chosen_with_known_reading": 144,
+    "choices_with_note": 1,
+    "distinct_notes": 1,
+    "unique_last_50_observations_excluding_clock": 50,
+    "longest_identical_command_streak": 83,
+    "most_frequent_commands": [
+      [
+        [
+          "fit",
+          "0.0",
+          "2.0"
+        ],
+        84
+      ],
+      [
+        [
+          "fit",
+          "0.0",
+          "2.2"
+        ],
+        62
+      ]
+    ],
+    "snap_choices": []
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 12090,
+      "turns_verified_in_reflection": 156
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 84,
+      "max_position_error_m": 8.28704266804367e-09,
+      "max_angle_error_rad": 3.042146106428248e-07
+    },
+    "cost_review": {
+      "quotes": 156,
+      "approved": 156,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 1,
+      "repeat_paid_inspections": 155,
+      "peak_cost_review_input_tokens": 2310
+    },
+    "score": {
+      "trial": 4,
+      "correct": 0,
+      "total": 27,
+      "decisions": 156,
+      "work_seconds": 56.781,
+      "elapsed_sim_seconds": 56.781,
+      "wall_seconds": 285.501,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 4636,
+        "planning_output": 677,
+        "decision_input": 1386675,
+        "decision_output": 4709,
+        "reflection_input": 2562,
+        "reflection_output": 433
+      },
+      "total_tokens": 1399692,
+      "cumulative_tokens": 5563908,
+      "compute_seconds": 297.235,
+      "scored": false
+    },
+    "fracture": "ca1accb6e8e5d1665e1eddc42fe2c5a0994cd1058f7298fe5b8dc7fee1e7a4ce",
+    "manual_sha256": "3bfced9d688fbf0924698fec7721bf66f61ffa56f3e5a0b561f3d7e93161160f",
+    "final_state": "1e191e649002b746af367578f0eb989620f10a0f131e0253686274f4c0f5a035",
+    "prior_notebook_chars": 12605,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": 0.999,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 156,
+      "fits": 156,
+      "crossings": 0,
+      "completed_fit": 156,
+      "initial_legal_snaps": 2295,
+      "initial_correct_snap_options": 15,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 1,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 3864276,
+      "addressable_snap_pairs_across_turns": 358020
+    },
+    "motion": {
+      "fit": 156,
+      "verified_comparison_returns": 156
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "fit": 156
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "11.0"
+      ],
+      "public_size_mismatch_rank": 1567,
+      "pairs": 2295,
+      "first_held": "0.0",
+      "first_vase": "11.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 1,
+    "fits_chosen_with_known_reading": 155,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 50,
+    "longest_identical_command_streak": 156,
+    "most_frequent_commands": [
+      [
+        [
+          "fit",
+          "0.0",
+          "11.0"
+        ],
+        156
+      ]
+    ],
+    "snap_choices": []
+  },
+  {
+    "history_checks": {
+      "prior_turns_verified_across_decisions": 12403,
+      "turns_verified_in_reflection": 158
+    },
+    "geometry_check": {
+      "physical_sibling_pairs_checked": 82,
+      "max_position_error_m": 6.53518019095523e-09,
+      "max_angle_error_rad": 1.76374922435221e-07
+    },
+    "cost_review": {
+      "quotes": 158,
+      "approved": 158,
+      "cancelled": 0,
+      "review_errors": 0,
+      "distinct_paid_inspections": 1,
+      "repeat_paid_inspections": 157,
+      "peak_cost_review_input_tokens": 2309
+    },
+    "score": {
+      "trial": 5,
+      "correct": 0,
+      "total": 27,
+      "decisions": 158,
+      "work_seconds": 57.514,
+      "elapsed_sim_seconds": 57.514,
+      "wall_seconds": 286.378,
+      "stop": "wall_deadline",
+      "solve_seconds": null,
+      "tokens": {
+        "planning_input": 5793,
+        "planning_output": 675,
+        "decision_input": 1398119,
+        "decision_output": 4597,
+        "reflection_input": 2565,
+        "reflection_output": 344
+      },
+      "total_tokens": 1412093,
+      "cumulative_tokens": 6976001,
+      "compute_seconds": 297.748,
+      "scored": true
+    },
+    "fracture": "56ff8f043e9ecd523ac40eafaebd89ea4eb187f7e8409a690d092c48d5604143",
+    "manual_sha256": "3bfced9d688fbf0924698fec7721bf66f61ffa56f3e5a0b561f3d7e93161160f",
+    "final_state": "3f0fe67a46b919017c643f1c12e888a6f28d999f9cfe0290d4ae7de2d6fffa4c",
+    "prior_notebook_chars": 17517,
+    "reflection_event_fields": [],
+    "reflection_last_note": "",
+    "plan_similarity_to_previous": 0.9848,
+    "replay": {
+      "turns_with_incoming_requests": 0,
+      "decisions": 158,
+      "fits": 158,
+      "crossings": 0,
+      "completed_fit": 158,
+      "initial_legal_snaps": 2235,
+      "initial_correct_snap_options": 15,
+      "tested_sibling_measurements": 0,
+      "distinct_fit_readings": 1,
+      "requests_presented_to_recipient": 0,
+      "addressable_fit_pairs_across_turns": 3723902,
+      "addressable_snap_pairs_across_turns": 353130
+    },
+    "motion": {
+      "fit": 158,
+      "verified_comparison_returns": 158
+    },
+    "wrong_snaps": [],
+    "wrong_later_corrected": 0,
+    "model_errors": 0,
+    "rejected": 0,
+    "actions": {
+      "fit": 158
+    },
+    "first_bench_to_vase": {
+      "pair": [
+        "0.0",
+        "2.0"
+      ],
+      "public_size_mismatch_rank": 220,
+      "pairs": 2235,
+      "first_held": "0.0",
+      "first_vase": "2.0"
+    },
+    "snap_retries_after_visible_exact_failure": 0,
+    "distinct_fit_pairs_chosen": 1,
+    "fits_chosen_with_known_reading": 157,
+    "choices_with_note": 0,
+    "distinct_notes": 0,
+    "unique_last_50_observations_excluding_clock": 50,
+    "longest_identical_command_streak": 158,
+    "most_frequent_commands": [
+      [
+        [
+          "fit",
+          "0.0",
+          "2.0"
+        ],
+        158
+      ]
+    ],
+    "snap_choices": []
+  }
+]
