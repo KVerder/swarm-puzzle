@@ -136,6 +136,27 @@ def rules_for(observation):
     return rules
 
 
+def previous_fit(obs, source, target):
+    pair = frozenset((source, target))
+    return next((score for a, b, score in obs["own_fit_readings"] if frozenset((a, b)) == pair), None)
+
+
+def inspection_groups(held, targets, readings):
+    """Group equivalent menus using only the player's recorded measurements."""
+    known = {}
+    for a, b, _ in readings:
+        known.setdefault(a, set()).add(b)
+        known.setdefault(b, set()).add(a)
+    groups = {}
+    for source in held:
+        groups.setdefault(frozenset(known.get(source, ())), []).append(source)
+    for intent in ("new", "recheck"):
+        for measured, sources in groups.items():
+            available = [f for f in targets if (f in measured) == (intent == "recheck")]
+            if available:
+                yield intent, sources, available
+
+
 def reply_schema(obs):
     """Constrain argument types and request addresses, without suggesting a pair."""
     fields = {
@@ -195,12 +216,14 @@ def reply_schema(obs):
             common.append("relay_of")
     variants = []
 
-    def add(verb, names, extra=(), request_ids=None, target_values=None):
+    def add(verb, names, extra=(), request_ids=None, target_values=None, source_values=None, intent=None):
         props = {"action": {"const": verb}}
+        if intent:
+            props["inspection"] = {"const": intent}
         for key in (*names, *extra, *common):
             props[key] = {"type": "integer", "enum": request_ids} if key == "request" else fields[key]
         if "source" in props:
-            values = sources.get(verb, held)
+            values = sources.get(verb, held) if source_values is None else source_values
             if not values:
                 return
             props["source"] = {"type": "string", "enum": list(dict.fromkeys(values))}
@@ -214,7 +237,7 @@ def reply_schema(obs):
             {
                 "type": "object",
                 "properties": props,
-                "required": ["action", *names],
+                "required": ["action", *(["inspection"] if intent else []), *names],
                 "additionalProperties": False,
             }
         )
@@ -225,6 +248,10 @@ def reply_schema(obs):
         if "neighbour" in names and not obs["neighbours"]:
             continue
         if verb == "end_collaboration" and not obs["collaboration"]:
+            continue
+        if verb == "fit" and obs.get("inspection_intent"):
+            for intent, sources_for_fit, available in inspection_groups(held, held + vase, obs["own_fit_readings"]):
+                add(verb, names, source_values=sources_for_fit, target_values=available, intent=intent)
             continue
         add(verb, names, ["target"] if verb == "request_compare" else [])
     for verb in ("accept_compare", "accept_transfer", "accept_collaboration", "decline"):

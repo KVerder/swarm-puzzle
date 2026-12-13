@@ -143,6 +143,13 @@ def ask(host, observation, timeout):
 
 
 def cost_review_request(observation, command, quote):
+    decision = "Execute this exact command for the quoted seconds, or cancel it and choose again. No fit result is available yet."
+    if observation.get("inspection_intent"):
+        decision = "Execute for the quoted time or cancel at zero simulated cost and choose again."
+        if command["action"] == "fit":
+            prior = assembly_protocol.previous_fit(observation, command["source"], command["target"])
+            decision += (" You have not measured this pair." if prior is None else
+                         f" You previously measured this pair at {prior}. Rechecking returns the same reading.")
     return {
         "model": MODEL, "stream": False,
         "options": {"num_ctx": 16384, "num_predict": -1, "temperature": 0, "seed": 42},
@@ -153,7 +160,7 @@ def cost_review_request(observation, command, quote):
             {"role": "user", "content": json.dumps({
                 "action_history": observation["action_history"], "strategy": observation["strategy"],
                 "selected_command": command, "cost_quote": quote,
-                "decision": "Execute this exact command for the quoted seconds, or cancel it and choose again. No fit result is available yet."
+                "decision": decision
             }, separators=(",", ":"))}
         ]
     }
@@ -224,6 +231,8 @@ def trial(
     strategies=None,
     manifest=None,
     replay_wall_stop=None,
+    observe_completion=None,
+    sample_turns=None,
 ):
     noise_bound = (manifest or {}).get("fit_noise", 0.1)
     if not 0 <= noise_bound <= 1:
@@ -279,6 +288,8 @@ def trial(
     start = time.monotonic()
 
     history = ActionHistory() if (manifest or {}).get("action_history_revision") else None
+
+    observer_choices = {}
 
     def write(record_type, **fields):
         if history is not None:
@@ -365,9 +376,10 @@ def trial(
             if replay_wall_stop is not None
             else time.monotonic() >= deadline - (2 if decisions is not None else 0)
         )
-        if admitting and expired:
+        sampled = sample_turns is not None and sum(turns) >= sample_turns
+        if admitting and (expired or sampled):
             admitting = False
-            reason = "wall_deadline"
+            reason = "sample_complete" if sampled else "wall_deadline"
             if decisions is None:
                 write("admission_closed", decisions=sum(turns), time=clock)
             if not events:
@@ -451,6 +463,13 @@ def trial(
                     memory_condition="You can carry your private strategy notebook across games.",
                     your_turn="Choose your next action now. Use the latest result and current inventory. Return only your command.",
                 )
+            if moving and manifest.get("inspection_intent"):
+                observation["inspection_intent"] = (
+                    "For fit, choose new to inspect an unmeasured pair or recheck to inspect a pair "
+                    "you already measured. Select both faces yourself. Each fit only measures, then returns the piece. "
+                    "0 means poor and 1 means good. Only a successful snap attaches a piece to the vase. "
+                    "Your reading for the same pair is stable."
+                )
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -516,6 +535,10 @@ def trial(
                     prices = None
                     if getattr(table, "public_cost_quotes", False):
                         command = {k: v for k, v in reply.items() if k != "_audit"}
+                        if observation.get("inspection_intent") and command["action"] == "fit":
+                            prior = assembly_protocol.previous_fit(observation, command.get("source"), command.get("target"))
+                            if command.get("inspection") != ("new" if prior is None else "recheck"):
+                                raise ValueError("Choose a new or previously measured pair according to your inspection intent")
                         prices = table.quote_solo(agent, command, held, exposed, reserved, busy, contacts)
                         body = cost_review_request(observation, command, prices)
                         try:
@@ -545,6 +568,8 @@ def trial(
                 duration = record["duration"]
                 snap_results[agent] = outcome
                 work += duration
+                if observe_completion is not None:
+                    observer_choices[agent] = reply["_audit"]
                 schedule(clock + duration, {**record, "start": clock, "end": clock + duration})
                 continue
             action, a, b = (reply.get(k) for k in ("action", "source", "target"))
@@ -653,6 +678,9 @@ def trial(
                 busy.difference_update(event["participants"])
                 reserved.difference_update(event["locks"])
                 write("completed", **event, result=result)
+                if observe_completion is not None:
+                    receipt = {k: event[k] for k in ("kind", "decision_id", "pair", "duration") if k in event}
+                    observe_completion(observer_choices.pop(agent), {**receipt, "result": result})
                 continue
             busy.remove(agent)
             if event["kind"] == "wait":

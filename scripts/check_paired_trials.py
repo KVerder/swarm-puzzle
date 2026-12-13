@@ -204,6 +204,8 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.update(("single_attempt","fit_noise"))
                 if meta.get("cost_quote_revision") and not meta.get("solo_manual_revision"):
                     expected_fields.add("cost_quote_revision")
+                if meta.get("inspection_intent"):
+                    expected_fields.add("inspection_intent")
                 if meta.get("action_history_revision"):
                     expected_fields.add("action_history")
                 if meta.get("solo_manual_revision") in (1, 2):
@@ -331,6 +333,7 @@ def replay(log, asset, public, notes, previous_header):
                     time.monotonic() + 60,
                     strategies=notes,
                     manifest=meta,
+                    sample_turns=original[-1]["decisions"] if original[-1]["stop"] == "sample_complete" else None,
                     replay_wall_stop=next((r["decisions"] for r in original if r["type"]=="admission_closed"), None),
                 )
         finally:
