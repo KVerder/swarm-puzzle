@@ -1,0 +1,20 @@
+{
+  "fracture": 9,
+  "agent": 2,
+  "tested_pair": [
+    "3.2",
+    "23.2"
+  ],
+  "source": "original physical planner, one action from the logged initial poses",
+  "logical_fit_s": 0.2,
+  "logical_trajectory_segments": 0,
+  "physical_planned_s": 2.388737747946426,
+  "physical_busy_ticks": 24,
+  "physical_reach_m": 0.24186721512199835,
+  "physical_shard_carry_m": 0.5829249435637143,
+  "physical_segments": [
+    "hand",
+    "event",
+    "carry"
+  ]
+}

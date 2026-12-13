@@ -108,7 +108,7 @@ The current experiment uses three Mistral agents on a ring, 30 shards and 12 dec
 - [ ] Establish live mechanism coverage for independently chosen incorrect snaps and subsequent recovery. A scripted test or a successful solve with zero fits cannot supply that evidence.
 - [x] Expose remaining turns and scoring in the full-action cohort. The later protocol removes voluntary wait and permits re-comparison on every eligible turn.
 
-To regenerate the paired pilot, use the commands below from the repository root, with a fresh results directory and an owner-only private directory outside the workspace. Ollama must be serving the recorded Mistral build. The external timeout also bounds reflection and rendering.
+To reproduce the historical turn-capped pilot, use commit `0b48cdb` and the commands below from the repository root, with a fresh results directory and an owner-only private directory outside the workspace. Ollama must be serving the recorded Mistral build. The external timeout also bounds reflection and rendering.
 
 ```sh
 export PYTHONPATH=.
@@ -132,3 +132,7 @@ Before each trial every agent writes its intended strategy. Afterward it summari
 Both arms completed ten iterations within a combined 748.2 seconds of wall time. All twenty inference-free replays reproduced the events, model observations, placement counts and simulated times. The two trial-10 videos each contain 1,800 frames. The audit compares matched start states and stores cryptographic checksums for the trial log, both strategy records and terminal state. The collection code is recorded on v2 in commit `492e6b7`. Later changes record inspection and split motions for future runs. Neither action was selected in the scored cohort.
 
 Agents made 311 fit measurements, sent 286 valid comparison requests, accepted zero requests and attempted zero snaps. No live recovery or solve-time improvement could be estimated. At a true held-to-vase match an agent chose to request another opinion. A noisy-versus-clean next-action probe changed once in an initial comparison but gave the same action in all ten confirmatory calls. Physical equivalence outside the matched historical assembly and a robust behavioural effect of noise remain open. Full counts, plots and raw logs are in [the result record](../results/v2/README.md).
+
+### Wall-clock-only rerun and design review
+
+Removed the assistant-selected twelve-turn limit from the live trial commands and model prompts. Each arm gets the same 68-second wall-clock admission window per fracture. A started decision batch completes and the discrete-event scheduler drains outstanding physical actions and deliveries. A logged admission-close event permits exact replay of this externally timed boundary. The same ten fracture assets were reused to compare against the earlier pilot. The 30-minute overall watchdog includes both conditions, planning, reflection, and the two final render passes. The gallery overlays logged face comparisons in the original scene without inventing physical travel. [Design review](EXPERIMENT_REVIEW.md) · [Rerun evidence](../results/v2/wall-only/)

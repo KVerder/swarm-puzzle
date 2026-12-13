@@ -5,7 +5,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 
-from scripts.logical_pilot import ask
+from scripts.logical_pilot import request_action
 
 
 def probe_inputs(root):
@@ -54,8 +54,13 @@ def run(root, host, one_per_trial=False):
             if one_per_trial and log in sampled_logs:
                 continue
             sampled_logs.add(log)
-            noisy_reply = ask(host, row["observation"], 60)
-            clean_reply = ask(host, clean, 60)
+            body = row["reply"]["_audit"]["request"]
+            if json.loads(body["messages"][-1]["content"]) != row["observation"]:
+                raise ValueError("archived request disagrees with decision observation")
+            noisy_reply = request_action(host, body, 60)
+            alternative = deepcopy(body)
+            alternative["messages"][-1]["content"] = json.dumps(clean, separators=(",", ":"))
+            clean_reply = request_action(host, alternative, 60)
             same = action(noisy_reply) == action(row["reply"])
             flipped = action(noisy_reply) != action(clean_reply)
             n += 1

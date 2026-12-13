@@ -1,0 +1,18 @@
+{
+  "sibling": {
+    "pairs": 160,
+    "min": 0.8334,
+    "max": 1.0,
+    "median": 0.9625,
+    "at_least_0.8": 160,
+    "at_least_0.95": 93
+  },
+  "non_sibling": {
+    "pairs": 24246,
+    "min": 0.0,
+    "max": 1.0,
+    "median": 0.1769,
+    "at_least_0.8": 463,
+    "at_least_0.95": 53
+  }
+}

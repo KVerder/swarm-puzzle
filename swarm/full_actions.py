@@ -24,8 +24,7 @@ ACTIONS = (
     "message",
 )
 
-RULES = """Rebuild the vase. Score one point per correctly attached loose shard. Every turn consumes
-one of your fixed turns. Act every turn. You may repeat comparisons. Inventories are complete, in
+RULES = """Rebuild the vase. Score one point per correctly attached loose shard. Act every turn. You may repeat comparisons. Inventories are complete, in
 ID order. Each face is a string shard.face. Held and on_vase rows are [ID, estimated area, estimated
 perimeter]. Choose the action and its operands yourself. fit(source,target) compares any held face
 to any face of a different owned shard or an open vase face. The reading is noisy by up to 0.10 on

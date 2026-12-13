@@ -17,12 +17,14 @@ def read_rows(path):
 
 
 def snapshots(header, records, final, n_frames, speed, wall_total):
+    controller = (header.get("manifest") or {}).get("policy", "Mistral 7B")
     poses = {int(shard): np.array(pose) for shard, pose in header["poses"].items()}
     hands = {int(agent): np.array(point) for agent, point in header["hands"].items()}
     actions = sorted((row for row in records if row["type"] == "completed"), key=lambda row: row["start"])
     motions = [row for row in actions if "motion" in row]
     messages = [row for row in actions if row["kind"] == "message"]
     fits = [row for row in actions if row["kind"] == "fit"]
+    comparisons = [row for row in actions if row["kind"] in ("fit", "accept_compare")]
     saved = []
     last_event = max((row["end"] for row in actions), default=0)
     for now in np.linspace(0, max(final["elapsed_sim_seconds"], last_event), n_frames):
@@ -71,18 +73,30 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
         helped = sum(row["end"] <= now and row["kind"] == "accept_compare" for row in actions)
         gifts = sum(row["end"] <= now and row["kind"] in ("give", "accept_transfer") for row in actions)
         lines = [
-            f"Mistral 7B | logical trial {header['trial']} ({speed:.2g}x playback)",
+            f"{controller} | logical trial {header['trial']} ({speed:.2g}x playback)",
             f"t = {now:5.1f} s  |  trial wall time {final['wall_seconds']:.1f} s  |  10 trials active wall {wall_total:.1f} s",
             f"on the vase: {correct} correct, 0 wrong  (of {final['total']})",
             f"fits {sum(row['end'] <= now for row in fits)}   second opinions {helped}   gives {gifts}",
             f"messages {len(delivered)}  ({sum(count_tokens(row['text']) for row in delivered)} tokens)",
         ]
+        active = [row for row in comparisons if row["start"] <= now < row["end"]]
+        last = max((row for row in comparisons if row["end"] <= now), key=lambda r: r["end"], default=None)
+        if active:
+            lines.append(
+                "Comparing faces   "
+                + "   ".join(f"A{r['agent']}  {r['pair'][0]} / {r['pair'][1]}" for r in active)
+            )
+        if last:
+            lines.append(
+                f"Last reading   A{last['agent']}   {last['pair'][0]} / {last['pair'][1]}   {last['result']:.3f}"
+            )
         saved.append(
             {
                 "poses": np.array([frame_poses[s] for s in sorted(frame_poses)], np.float32),
                 "hands": np.array([frame_hands[a] for a in sorted(frame_hands)], np.float32),
                 "lines": lines,
                 "beads": beads,
+                "comparing": [(r["agent"], r["pair"]) for r in active],
             }
         )
     return saved
@@ -115,7 +129,7 @@ def plot_solve_times(folder, scores):
         ax.set_ylabel(label)
         ax.grid(axis="y", alpha=0.25)
     panels[-1].set(xlabel="Iteration", xticks=trials)
-    fig.suptitle(f"Mistral · {folder.name} · {len(solved)} of {len(scores)} trials solved")
+    fig.suptitle(f"{folder.name} · {len(solved)} of {len(scores)} trials solved")
     fig.savefig(folder / "solve-times.png", dpi=200)
     plt.close(fig)
 

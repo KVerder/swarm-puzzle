@@ -173,6 +173,7 @@ def replay(log, asset, public, notes, previous_header):
             if meta.get("show_budget"):
                 expected_fields.update(["turns_including_this_one", "scoring"])
             if meta.get("full_actions"):
+                expected_fields.add("scoring")
                 expected_fields.update(
                     ["actions", "neighbour_faces", "bench_groups", "seams", "requests", "note"]
                 )
@@ -280,6 +281,7 @@ def replay(log, asset, public, notes, previous_header):
                     time.monotonic() + 60,
                     strategies=notes,
                     manifest=meta,
+                    replay_wall_stop=next((r["decisions"] for r in original if r["type"]=="admission_closed"), None),
                 )
         finally:
             verifier.stdin.close()

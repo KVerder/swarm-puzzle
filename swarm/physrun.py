@@ -221,7 +221,7 @@ def _render_init(scene):
     st = {a: project(h.station / np.linalg.norm(h.station) * (tb.c.station_radius + 0.3)) for a, h in tb.hands.items()}
     colour = {a: tuple(int(255 * x) for x in colorsys.hsv_to_rgb(a / max(n, 1), 0.75, 0.95)) for a in range(n)}
     _R.update(tb=tb, W=W, H=H, w1=w1, view=view, proj=proj, view2=view2, proj2=proj2, st=st, colour=colour,
-              edges=scene["edges"], sids=sorted(tb.body))
+              edges=scene["edges"], sids=sorted(tb.body), project=project)
 
 
 def _render_frame(snap) -> bytes:
@@ -251,6 +251,17 @@ def _render_frame(snap) -> bytes:
     st = R["st"]
     for u, v in R["edges"]:
         d.line([st[u], st[v]], fill=(225, 225, 225), width=2)
+    for agent, pair in snap.get("comparing", []):
+        endpoints = []
+        for face in pair:
+            sid, fi = map(int, face.split("."))
+            row = snap["poses"][R["sids"].index(sid)]
+            centre, _ = tb.face_world(sid, fi, (row[:3], row[3:]))
+            endpoints.append(R["project"](centre))
+        colour = R["colour"][agent]
+        d.line(endpoints, fill=colour, width=2)
+        for x, y in endpoints:
+            d.ellipse((x-5, y-5, x+5, y+5), outline=colour, width=3)
     for u, v, f in snap["beads"]:
         x = st[u][0] + f * (st[v][0] - st[u][0])
         y = st[u][1] + f * (st[v][1] - st[u][1])

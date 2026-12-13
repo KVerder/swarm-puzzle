@@ -22,7 +22,7 @@ export PYTHONPATH=.
 RESULTS=runs/llm/my-v2-pilot
 PRIVATE=$(mktemp -d /var/tmp/swarm-v2-XXXXXX)
 .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --prepare --seed-base 71000
-timeout --kill-after=3s 1797s .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --host http://127.0.0.1:11434 --decisions 12
+timeout --kill-after=3s 1797s .venv/bin/python scripts/paired_trials.py "$RESULTS" "$PRIVATE" --host http://127.0.0.1:11434 --trial-seconds 68
 .venv/bin/python scripts/check_paired_trials.py "$RESULTS" "$PRIVATE"
 ```
 

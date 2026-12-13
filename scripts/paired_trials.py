@@ -21,7 +21,7 @@ from scripts.audit_logical_trials import audit
 from scripts.render_logical_trial import render
 
 
-def reflect(host, agent, previous, score, events, show_budget=False, phase="after", full=False):
+def reflect(host, agent, previous, score, events, phase="after", full=False):
     outcomes = Counter(
         (r["kind"], str(r.get("result", "")))
         for r in events
@@ -32,11 +32,6 @@ def reflect(host, agent, previous, score, events, show_budget=False, phase="afte
         "team_score": score,
         "outcomes": [[kind, result, n] for (kind, result), n in outcomes.items()],
     }
-    if show_budget:
-        feedback["scoring"] = (
-            "The team earns one point per correct placement. Each new trial resets the fixed "
-            "turn budget. Waiting consumes a turn and never replenishes that budget."
-        )
     request = {
         "model": pilot.MODEL,
         "stream": False,
@@ -149,7 +144,7 @@ def prepare_fractures(root, private, seed_base):
             )
 
 
-def run(root, private, host, decisions, show_budget=False, full=True):
+def run(root, private, host, full=True, trial_seconds=68):
     manifest = [json.loads(l) for l in (root / "fractures.jsonl").read_text().splitlines()]
     if len(manifest) != 10 or len({r["digest"] for r in manifest}) != 10:
         raise ValueError("ten unique validated fractures required")
@@ -174,7 +169,7 @@ def run(root, private, host, decisions, show_budget=False, full=True):
                     pre = list(
                         pool.map(
                             lambda a: reflect(
-                                host, a, notes[a], {"turns": decisions}, [], True, "before", True
+                                host, a, notes[a], {"goal": "maximise correct placements"}, [], "before", True
                             ),
                             range(3),
                         )
@@ -197,16 +192,17 @@ def run(root, private, host, decisions, show_budget=False, full=True):
                                 host,
                                 i,
                                 3,
-                                decisions,
+                                None,
                                 pool,
                                 stream,
-                                start + 1750,
+                                min(start + 1750, time.monotonic() + trial_seconds),
                                 strategies=current,
                                 manifest={
                                     **entry,
                                     "condition": condition,
-                                    "decision_budget": decisions,
-                                    "show_budget": show_budget or full,
+                                    "decision_budget": None,
+                                    "show_budget": False,
+                                    "decision_window_s": trial_seconds,
                                     "full_actions": full,
                                     "motion_revision": 2,
                                 },
@@ -216,9 +212,7 @@ def run(root, private, host, decisions, show_budget=False, full=True):
                 events = [json.loads(l) for l in log.read_text().splitlines()]
                 reflections = list(
                     pool.map(
-                        lambda a: reflect(
-                            host, a, current[a], score, events, show_budget or full, "after", full
-                        ),
+                        lambda a: reflect(host, a, current[a], score, events, "after", full),
                         range(3),
                     )
                 )
@@ -238,12 +232,14 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("private", type=Path)
     parser.add_argument("--host", default="http://127.0.0.1:11435")
-    parser.add_argument("--decisions", type=int, default=16)
+    parser.add_argument(
+        "--trial-seconds",
+        type=float,
+        default=68,
+        help="wall time to start new decisions in each matched trial",
+    )
     parser.add_argument("--prepare", action="store_true", help="generate 10 assets and exit")
     parser.add_argument("--seed-base", type=int, default=60000)
-    parser.add_argument(
-        "--show-budget", action="store_true", help="include scoring and remaining turns in observations"
-    )
     parser.add_argument(
         "--limited-interface", action="store_true", help="reproduce the historical independent pilot"
     )
@@ -251,4 +247,4 @@ if __name__ == "__main__":
     if args.prepare:
         prepare_fractures(args.root, args.private, args.seed_base)
     else:
-        run(args.root, args.private, args.host, args.decisions, args.show_budget, not args.limited_interface)
+        run(args.root, args.private, args.host, not args.limited_interface, args.trial_seconds)

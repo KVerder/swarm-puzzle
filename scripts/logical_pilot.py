@@ -127,6 +127,10 @@ def ask(host, observation, timeout):
         body["messages"][0]["content"] = RULES
         body["format"] = SCHEMA
         body["options"].update(num_ctx=8192, num_predict=160)
+    return request_action(host, body, timeout)
+
+
+def request_action(host, body, timeout):
     request = Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urlopen(request, timeout=timeout) as response:
         packet = json.load(response)
@@ -179,6 +183,7 @@ def trial(
     *,
     strategies=None,
     manifest=None,
+    replay_wall_stop=None,
 ):
     rng = random.Random(seed)
     placed = set(public["anchors"])
@@ -214,7 +219,8 @@ def trial(
     events = []
     snap_results = {}
     clock = work = 0.0
-    reason = "decision_budget"
+    reason = "decision_budget" if decisions is not None else "wall_deadline"
+    admitting = True
     start = time.monotonic()
 
     def write(record_type, **fields):
@@ -268,8 +274,8 @@ def trial(
 
     write(
         "header",
-        model=MODEL,
-        model_id=MODEL_ID,
+        model=None if manifest and manifest.get("policy") else MODEL,
+        model_id=None if manifest and manifest.get("policy") else MODEL_ID,
         trial=seed + 1,
         agents=count,
         ownership=owner,
@@ -284,12 +290,26 @@ def trial(
         manifest=manifest,
     )
     while len(placed) < public["shards"] or (full and events):
-        if time.monotonic() >= deadline - 2:
+        expired = (
+            sum(turns) >= replay_wall_stop
+            if replay_wall_stop is not None
+            else time.monotonic() >= deadline - (2 if decisions is not None else 0)
+        )
+        if admitting and expired:
+            admitting = False
             reason = "wall_deadline"
-            break
+            if decisions is None:
+                write("admission_closed", decisions=sum(turns), time=clock)
+            if not events:
+                break
         pending = []
         for agent in range(count):
-            if agent in busy or turns[agent] >= decisions or len(placed) == public["shards"]:
+            if (
+                not admitting
+                or agent in busy
+                or (decisions is not None and turns[agent] >= decisions)
+                or len(placed) == public["shards"]
+            ):
                 continue
             held = [
                 f
@@ -310,7 +330,7 @@ def trial(
                 "recent_events": inbox[agent][-8:],
                 "strategy": strategies[agent] if strategies else "",
             }
-            if manifest and manifest.get("show_budget"):
+            if decisions is not None and manifest and manifest.get("show_budget"):
                 observation["turns_including_this_one"] = decisions - turns[agent]
                 observation["scoring"] = (
                     "Each agent has a fixed number of turns including waits. "
@@ -319,12 +339,13 @@ def trial(
                 )
             if full:
                 observation.update(table.observed(agent, reserved, occupied, contacts))
-                observation["turns_including_this_one"] = decisions - turns[agent]
+                if decisions is not None:
+                    observation["turns_including_this_one"] = decisions - turns[agent]
                 observation["scoring"] = (
                     "One point per correct loose shard. Time earns no points on an incomplete vase."
                 )
                 observation["recent_events"] = inbox[agent][-20:]
-            timeout = min(35, max(1, deadline - time.monotonic() - 2))
+            timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
         for agent, held, exposed, observation, job in pending:
@@ -439,7 +460,7 @@ def trial(
         if not events:
             if pending:
                 continue
-            if any(turn < decisions for turn in turns):
+            if admitting and (decisions is None or any(turn < decisions for turn in turns)):
                 reason = "no_legal_options"
             break
         clock = events[0][0]
@@ -549,10 +570,10 @@ def run(args):
                             args.host,
                             seed,
                             args.agents,
-                            args.decisions,
+                            None,
                             pool,
                             log,
-                            deadline,
+                            time.monotonic() + (deadline - time.monotonic()) / (10 - seed),
                         )
                     with scores.open("a") as stream:
                         print(json.dumps(score), file=stream)
@@ -576,7 +597,6 @@ def main():
     pilot.add_argument("--host", default="http://127.0.0.1:11435")
     pilot.add_argument("--asset", type=Path, default=Path("build/p30_h0_s1"))
     pilot.add_argument("--agents", type=int, choices=range(1, 5), default=3)
-    pilot.add_argument("--decisions", type=int, default=12)
     pilot.add_argument("--seconds", type=float, default=1500)
     args = parser.parse_args()
     if args.command == "prepare":

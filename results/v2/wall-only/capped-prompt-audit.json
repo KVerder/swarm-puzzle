@@ -1,0 +1,46 @@
+{
+  "strategy": {
+    "counts": {
+      "prompts": 360,
+      "with_remaining_turns": 360,
+      "fixed_turn_system_rule": 360,
+      "prompts_with_snap_schema": 360,
+      "recipient_turns": 159,
+      "with_accept_rule_and_schema": 159,
+      "distinct_delivered_requests": 143,
+      "distinct_requests_seen": 130,
+      "turns_showing_own_high_reading_against_vase": 11,
+      "snaps_on_such_turns": 0,
+      "outgoing_verb_with_id_and_missing_pair": 5,
+      "such_ids_addressing_a_visible_request": 0
+    },
+    "raw_actions": {
+      "fit": 171,
+      "request_compare": 189
+    },
+    "raw_actions_when_request_visible": {
+      "fit": 85,
+      "request_compare": 74
+    }
+  },
+  "no-memory": {
+    "counts": {
+      "prompts": 360,
+      "with_remaining_turns": 360,
+      "fixed_turn_system_rule": 360,
+      "prompts_with_snap_schema": 360,
+      "recipient_turns": 116,
+      "with_accept_rule_and_schema": 116,
+      "distinct_delivered_requests": 143,
+      "distinct_requests_seen": 117
+    },
+    "raw_actions": {
+      "fit": 149,
+      "request_compare": 211
+    },
+    "raw_actions_when_request_visible": {
+      "fit": 62,
+      "request_compare": 54
+    }
+  }
+}

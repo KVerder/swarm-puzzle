@@ -215,3 +215,40 @@ def test_independent_policy_changes_action_on_noisy_measurement(monkeypatch):
             assert actions[1] == ("snap" if measurement["noisy"] >= 0.8 else "wait")
             outcomes.add(actions[1])
     assert outcomes == {"snap", "wait"}
+
+
+def test_uncapped_wall_stop_drains_inflight_fit_and_allows_more_than_twelve(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import io
+    from types import SimpleNamespace
+    import numpy as np
+    from scripts import logical_pilot as pilot
+
+    desc = {
+        "area_cm2": 1,
+        "perimeter_cm": 1,
+        "radius_quartiles_cm": [1, 1, 1],
+        "spread_cm": [1, 1],
+        "normal": [0, 1, 0],
+        "centroid_m": [0, 0, 0],
+    }
+    public = {"anchors": [0], "shards": 2, "faces": {"0.0": desc, "1.0": desc}}
+    geometry = {"s0_pose": np.eye(4), "s1_pose": np.eye(4), "s1_V": np.zeros((1, 3))}
+    requests = []
+
+    def act(host, obs, timeout):
+        assert "turns_including_this_one" not in obs
+        requests.append(obs)
+        return {"action": "fit", "source": "1.0", "target": "0.0"}
+
+    monkeypatch.setattr(pilot, "ask", act)
+    monkeypatch.setattr(pilot, "time", SimpleNamespace(monotonic=lambda: float(len(requests))))
+    log = io.StringIO()
+    with ThreadPoolExecutor(1) as pool:
+        score = pilot.trial(
+            public, geometry, None, "", 0, 1, None, pool, log, 15, manifest={"full_actions": True}
+        )
+    events = list(map(json.loads, log.getvalue().splitlines()))
+    assert score["stop"] == "wall_deadline" and score["decisions"] == 15
+    assert len([r for r in events if r["type"] == "completed" and r["kind"] == "fit"]) == 15
+    assert [r["decisions"] for r in events if r["type"] == "admission_closed"] == [15]
