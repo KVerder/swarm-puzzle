@@ -57,3 +57,25 @@ def test_cache_wiped_when_puzzle_changes(tmp_path, pz16, pz30):
     assert c.wiped and c.size() == 0
     c.close()
     assert puzzle_fingerprint(tmp_path / "p")
+
+
+def test_boundary_cache_cold_replay_and_fixture_isolation():
+    from swarm.fitcache import BoundaryCache
+
+    manifest = {"digest": "public", "private_hashes": {"puzzle.json": "a", "puzzle.npz": "b"}}
+    live, replay = BoundaryCache(capacity=1), BoundaryCache()
+    pair = ("1.0", "2.1")
+
+    def measure(cache, value, key=pair):
+        cache.bind(manifest)
+        return cache.get(key, lambda *args: value, {}, {})
+
+    assert measure(live, 0.25) == measure(live, 0.5) == 0.25
+    assert measure(replay, 0.5) == 0.5
+    manifest["digest"] = "other"
+    assert measure(live, 0.8) == 0.8
+    manifest["private_hashes"]["puzzle.npz"] = "changed geometry"
+    assert measure(live, 0.6) == 0.6
+    assert measure(live, 0.1, ("1.0", "3.0")) == 0.1
+    assert measure(live, 0.4) == 0.4
+    assert len(live.scores) == 1 and live.hits == 1 and live.misses == 5

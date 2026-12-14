@@ -71,15 +71,19 @@ def face_frame(n: np.ndarray, c: np.ndarray, flip: bool = False) -> np.ndarray:
 
 def point_segment_dist(P: np.ndarray, S0: np.ndarray, S1: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """For points P (k,2) and segments S0->S1 (s,2): min distance per point and closest point."""
-    d = S1 - S0  # (s,2)
-    L2 = np.maximum((d * d).sum(1), 1e-30)
-    w = P[:, None, :] - S0[None, :, :]  # (k,s,2)
-    t = np.clip((w * d[None]).sum(2) / L2[None], 0.0, 1.0)
-    proj = S0[None] + t[..., None] * d[None]
-    dist2 = ((P[:, None, :] - proj) ** 2).sum(2)
+    # Work on scalar coordinate grids. The former (points, segments, 2)
+    # projections allocated and reduced both coordinates at every ICP step.
+    dx, dy = (S1 - S0).T
+    length2 = np.maximum(dx * dx + dy * dy, 1e-30)
+    x, y = P.T
+    x0, y0 = S0.T
+    t = np.clip(((x[:, None] - x0) * dx + (y[:, None] - y0) * dy) / length2, 0., 1.)
+    px = x0 + t * dx
+    py = y0 + t * dy
+    dist2 = (x[:, None] - px) ** 2 + (y[:, None] - py) ** 2
     j = dist2.argmin(1)
     k = np.arange(len(P))
-    return np.sqrt(dist2[k, j]), proj[k, j]
+    return np.sqrt(dist2[k, j]), np.column_stack((px[k, j], py[k, j]))
 
 
 def _batch_min_dist(P: np.ndarray, S0: np.ndarray, S1: np.ndarray) -> np.ndarray:

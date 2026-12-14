@@ -52,3 +52,25 @@ def test_point_segment_distance():
     d, cp = G.point_segment_dist(P, np.array([[0.0, 0.0]]), np.array([[1.0, 0.0]]))
     assert np.allclose(d, [1.0, 1.0, 1.0])
     assert np.allclose(cp, [[0.5, 0], [1, 0], [0, 0]])
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_coordinate_grid_preserves_segment_projections(dtype):
+    # Keep the original broadcast implementation as an independent oracle.
+    rng = np.random.default_rng(42)
+    for i in range(500):
+        points = rng.normal(size=(i % 37 + 1, 2)).astype(dtype)
+        a = rng.normal(size=(i % 19 + 2, 2)).astype(dtype)
+        b = rng.normal(size=a.shape).astype(dtype)
+        b[0] = a[0]
+        a[1], b[1] = a[0], b[0]
+        d = b - a
+        length2 = np.maximum((d * d).sum(1), 1e-30)
+        w = points[:, None, :] - a[None, :, :]
+        t = np.clip((w * d[None]).sum(2) / length2[None], 0.0, 1.0)
+        proj = a[None] + t[..., None] * d[None]
+        dist2 = ((points[:, None, :] - proj) ** 2).sum(2)
+        k, j = np.arange(len(points)), dist2.argmin(1)
+        distance, closest = G.point_segment_dist(points, a, b)
+        np.testing.assert_array_equal(distance, np.sqrt(dist2[k, j]))
+        np.testing.assert_array_equal(closest, proj[k, j])

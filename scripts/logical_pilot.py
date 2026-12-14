@@ -301,6 +301,7 @@ def trial(
     sample_turns=None,
     call_log=None,
     policy=None,
+    boundary_cache=None,
 ):
     noise_bound = (manifest or {}).get("fit_noise", 0.1)
     if not 0 <= noise_bound <= 1:
@@ -337,6 +338,8 @@ def trial(
     if current:
         cues = {f: outline_handedness(d) for f, d in descriptors.items()}
     clean_scores = {}
+    if boundary_cache is not None:
+        boundary_cache.bind(config)
     if moving:
         graph = trial_graph(count, manifest)
         neighbours = {a: sorted(set(graph.neighbors(a)) - {a}) for a in range(count)}
@@ -1018,7 +1021,10 @@ def trial(
                     if current:
                         pair = tuple(sorted((a, b)))
                         if pair not in clean_scores:
-                            clean_scores[pair] = boundary_score(descriptors, geometry, *pair)
+                            clean_scores[pair] = (
+                                boundary_score(descriptors, geometry, *pair) if boundary_cache is None
+                                else boundary_cache.get(pair, boundary_score, descriptors, geometry)
+                            )
                         clean = clean_scores[pair]
                     clean, reported = fit_reading(descriptors, config.get("noise_seed", world_seed), viewer, a, b, clean=clean, noise_bound=noise_bound)
                     write(

@@ -256,3 +256,21 @@ def test_legacy_solo_archive_replays_with_original_contract(tmp_path):
     obs = json.loads((public / "observations-01.json").read_text())
     header, _, _ = replay(game / "trial.jsonl", private / "fracture-01", obs, notes, None)
     assert "messaging_revision" not in header["manifest"]
+
+
+def test_report_excludes_ineligible_and_mismatched_pairs():
+    from scripts.report_validity_pilot import classify_pair
+
+    control = dict(pairing_key="same", exposure_ok=True, complete=True)
+    model = dict(control, complete=False)
+    assert classify_pair(model, control) == "control_only_solved"
+    assert classify_pair(model, dict(control, exposure_ok=False)) == "ineligible"
+    assert classify_pair(dict(model, exposure_ok=False), control) == "ineligible"
+    assert classify_pair(model, dict(control, pairing_key="other")) == "mismatched"
+    assert classify_pair(model, None) == "missing"
+
+
+def test_control_plans_are_distinct_only_on_new_interface():
+    assert study.control_plan({"policy": "first"}) == study.PLAN
+    assert study.control_plan({"policy": "first", "interface_revision": 3}) != study.PLAN
+    assert study.control_plan({"policy": "dimensions", "interface_revision": 3}) == study.PLAN

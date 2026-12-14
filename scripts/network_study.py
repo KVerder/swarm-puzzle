@@ -18,6 +18,7 @@ from scripts import logical_pilot as pilot
 from scripts import paired_trials
 from scripts.check_paired_trials import audit_full_events, audit_opportunities, replay, rows
 from swarm import model_calls, team
+from swarm.fitcache import BoundaryCache
 from swarm.assembly_protocol import reply_schema
 from swarm.search_workspace import worksheet, worksheet_page
 from swarm.study import cells, digest, outcomes, pin
@@ -135,7 +136,7 @@ def trial_manifest(args, cell, entry, study_hash):
     )
 
 
-def play(args, folder, cell, entry, study_hash):
+def play(args, folder, cell, entry, study_hash, *, boundary_cache=None):
     iteration = entry["iteration"]
     data = (args.root / f"observations-{iteration:02}.json").read_bytes()
     if digest(data) != entry["digest"]:
@@ -203,6 +204,7 @@ def play(args, folder, cell, entry, study_hash):
                     stream,
                     time.monotonic() + args.seconds,
                     strategies=plans,
+                    boundary_cache=boundary_cache,
                     manifest=manifest,
                     sample_turns=args.proposals,
                     call_log=folder / "calls.jsonl",
@@ -414,9 +416,13 @@ def run(args):
 
 
 def collect(args, design, fixtures, key):
+    # Warm geometry must not buy extra decisions in a timed or live arm.
+    fixed = args.proposals or getattr(args, "per_agent", None) or getattr(args, "horizon", None)
+    cache = BoundaryCache() if fixed and args.policy != "model" else None
     with (args.out / "scores.jsonl").open("x") as ledger:
         for i, cell in enumerate(design):
-            result = play(args, args.out / f"cell-{i:04}", cell, fixtures[cell["block"] - args.seed], key)
+            result = play(args, args.out / f"cell-{i:04}", cell, fixtures[cell["block"] - args.seed],
+                          key, boundary_cache=cache)
             print(json.dumps(result), file=ledger, flush=True)
 
 
@@ -428,6 +434,8 @@ def analyze(out, root, private):
     if len(observed) != len(design) or not design:
         raise ValueError("incomplete study")
     results = []
+    # Independent cold cache. Never trust measurements from the generation pass.
+    cache = BoundaryCache()
     first = min(cell["block"] for cell in design)
     for i, (cell, row) in enumerate(zip(design, observed, strict=True)):
         entry = settings["fixtures"][cell["block"] - first]
@@ -439,7 +447,7 @@ def analyze(out, root, private):
         live = settings["policy"] == "model"
         notes = [p["strategy"] for p in plans] if live else plans
         log = folder / "trial.jsonl"
-        header, _, _ = replay(log, asset, public, notes, None)
+        header, _, _ = replay(log, asset, public, notes, None, boundary_cache=cache)
         if (
             any(header["manifest"].get(k) != v for k, v in cell.items())
             or header["manifest"]["digest"] != entry["digest"]

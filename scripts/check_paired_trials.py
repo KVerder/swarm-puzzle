@@ -189,7 +189,7 @@ def verify_choice(row):
         raise ValueError("decoded command differs from model reply")
 
 
-def replay(log, asset, public, notes, previous_header):
+def replay(log, asset, public, notes, previous_header, *, boundary_cache=None):
     original = rows(log)
     header = original[0]
     meta = header["manifest"]
@@ -432,6 +432,7 @@ def replay(log, asset, public, notes, previous_header):
                     output,
                     float("inf"),
                     strategies=notes,
+                    boundary_cache=boundary_cache if meta.get("private_hashes") else None,
                     manifest=meta,
                     sample_turns=meta.get("proposal_limit", original[-1]["decisions"]
                                           if original[-1]["stop"] == "sample_complete" else None),

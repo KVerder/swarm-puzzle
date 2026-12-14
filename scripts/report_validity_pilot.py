@@ -8,6 +8,7 @@ from statistics import mean
 
 from scripts.validity_baselines import COHORTS, POLICIES
 from scripts.validity_metrics import summarize
+from swarm.study import digest
 
 FIELDS = (
     "trial",
@@ -53,6 +54,30 @@ def write_jsonl(path, items):
     temp.replace(path)
 
 
+def pairing_key(folder, score, number, policy):
+    """Match every non-policy condition, including both seeds and protocol revisions."""
+    with (folder / "game/trial.jsonl").open() as stream:
+        meta = json.loads(stream.readline())["manifest"]
+    pinned = (folder / "study.json").read_bytes()
+    if (digest(pinned) != score["study_hash"] or meta["study_hash"] != score["study_hash"]
+            or score["fixture"] != meta["digest"] or score["trial"] != number
+            or meta["iteration"] != number or (meta["policy"] or "model") != policy
+            or score["policy"] != policy):
+        raise ValueError("score identity differs from the study or trial")
+    conditions = {k: v for k, v in meta.items() if k not in ("policy", "study_hash")}
+    return digest(json.dumps(conditions, sort_keys=True).encode())
+
+
+def classify_pair(model, control):
+    if not model or not control:
+        return "missing"
+    if model["pairing_key"] != control["pairing_key"]:
+        return "mismatched"
+    if not (model["exposure_ok"] and control["exposure_ok"]):
+        return "ineligible"
+    return "control_only_solved" if control["complete"] and not model["complete"] else "other_eligible"
+
+
 def report(runs, fixtures, output):
     output.mkdir(parents=True, exist_ok=True)
     records, behavior, failures = [], [], []
@@ -86,7 +111,8 @@ def report(runs, fixtures, output):
                     continue
                 s = json.loads((folder / "score.json").read_bytes())
                 scores.append(s)
-                records.append(dict(cohort=cohort, **{key: s[key] for key in FIELDS}))
+                records.append(dict(cohort=cohort, pairing_key=pairing_key(folder, s, number, policy),
+                                    **{key: s[key] for key in FIELDS}))
                 detail = summarize(
                     folder, fixtures / str(shards) / "private" / f"fracture-{number:02}"
                 )
@@ -105,13 +131,9 @@ def report(runs, fixtures, output):
         for s in records
         if s["cohort"] == "1x10" and s["policy"] == "dimensions"
     }
-    losses = sum(
-        s["exposure_ok"]
-        and s["trial"] in control
-        and control[s["trial"]]["complete"]
-        and not s["complete"]
-        for s in primary
-    )
+    models = {s["trial"]: s for s in primary}
+    pairs = Counter(classify_pair(models.get(i), control.get(i)) for i in range(1, 11))
+    losses = pairs["control_only_solved"]
     mix = Counter()
     for s in primary:
         mix.update(s["action_mix"])
@@ -125,6 +147,9 @@ def report(runs, fixtures, output):
                 f"Mistral finished {sum(s['complete'] for s in primary)}/{len(primary)} observed fractures. "
                 f"There are {losses} matched fractures where the control solved and Mistral exhausted a valid allowance with an unfinished vase."
             ),
+            "",
+            f"Excluded pairs include {pairs['missing']} missing, {pairs['mismatched']} mismatched and "
+            f"{pairs['ineligible']} ineligible.",
             "",
             "Model command counts across these games follow.",
             "",

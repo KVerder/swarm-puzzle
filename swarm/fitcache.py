@@ -38,6 +38,44 @@ def puzzle_fingerprint(puzzle_dir: str | Path) -> str:
     return h.hexdigest()
 
 
+class BoundaryCache:
+    """One bounded, in-memory cache per sequential study pass.
+
+    Bind only after verification of both the public and private files. Neither
+    viewer noise nor exact match verdicts are cached. Never persist to disk.
+    """
+
+    def __init__(self, capacity=32768):
+        if capacity < 1:
+            raise ValueError("cache capacity must be positive")
+        self.capacity = capacity
+        self.fingerprint = None
+        self.scores = {}
+        self.version = code_fingerprint()
+        self.hits = self.misses = 0
+
+    def bind(self, manifest):
+        private = manifest["private_hashes"]
+        key = (manifest["digest"], private["puzzle.json"], private["puzzle.npz"], self.version)
+        if key != self.fingerprint:
+            self.scores.clear()
+            self.fingerprint = key
+
+    def get(self, pair, compute, faces, geometry):
+        if self.fingerprint is None:
+            raise ValueError("bind a verified fixture first")
+        if pair in self.scores:
+            self.hits += 1
+            return self.scores[pair]
+        self.misses += 1
+        value = compute(faces, geometry, *pair)
+        if len(self.scores) == self.capacity:
+            # Reset instead of carrying a full cache across long sweeps.
+            self.scores.clear()
+        self.scores[pair] = value
+        return value
+
+
 class FitCache:
     def __init__(self, path: str | Path, puzzle_fp: str, flush_every: int = 200):
         self.path = Path(path)

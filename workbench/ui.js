@@ -166,6 +166,14 @@ async function preview() {
     const data = await api('/api/preview', c);
     if (version !== counter) return;
     graph = data;
+    const notes = [];
+    if (adjustable && Math.abs(c.density - data.density) > 0.005)
+      notes.push('Target ' + Number(c.density).toFixed(2) + ' gives density ' +
+                 data.density.toFixed(3) + '. Compare networks by realized edge count.');
+    if (data.components > 1)
+      notes.push('Disconnected network. Messages cannot cross components.');
+    el('graph-note').textContent = notes.join(' ');
+    el('graph-note').hidden = !notes.length;
     el('family').textContent = el('graph').selectedOptions[0].text;
     for (const [id, value] of Object.entries({
            'v-agents': c.agents,
