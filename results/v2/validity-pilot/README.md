@@ -51,3 +51,11 @@ The apparatus check used two connected players on two 20-shard fractures. The re
 The integrated regression suite passed 312 tests. Two Python deprecation warnings came from the parallel physics renderer using fork in a multithreaded process. The GUI end-to-end smoke used ten players, five 45-shard fractures and two-second decision windows. It verified fifty notebook entries, last-game scoring, a single final video and a successful HTTP byte-range response for playback. Its short decision window makes it unsuitable as a competence baseline.
 
 The merged planning schema initially allowed the backend to emit numeric worksheet thresholds of 5 and 50, outside its declared range. Three of ten planning packets in a captured launch failed validation. Notebook revision 3 encodes a decimal string on the wire with an explicit 0–1 grammar, preserves agent-selected decimal precision and validates it before the score enters the worksheet. The live five-game smoke passed with the new format. Archived revision 2 remains independently verifiable. [Pinned model](model.json) · [Frozen model packets](frozen-calls.jsonl.gz) · [Paired helper traces](helper-public-traces.tar.gz)
+
+[Matched baseline results and collection status](BASELINES.md). The per-game ledger includes milestone times, token efficiency, opportunities, request outcomes, conflicts, suspensions and inference latency. The separate behavior ledger measures inspection classification against the private key after play, exact retests, within-agent conversion of strong readings, shared exploration, attachments per actor, explicit relay hops, and decision context use. Message text and recipients are retained for a qualitative audit. Pair reuse after a delivered clue measures temporal association and cannot establish causal adoption.
+
+During a local run, refresh the report from completed logs with the following command.
+
+```sh
+.venv/bin/python -m scripts.report_validity_pilot runs/validity "$PRIVATE" runs/validity/report
+```
