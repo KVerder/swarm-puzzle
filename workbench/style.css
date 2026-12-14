@@ -189,6 +189,9 @@ input[type=number],select {
 input[type=number] {
   width: 6em;
 }
+#seed, #puzzle_seed {
+  width: 9em;
+}
 select {
   max-width: 60%;
 }
@@ -341,4 +344,10 @@ video {
   .replayhead p {
     font-size: 13px;
   }
+}
+
+.seed-help {
+  margin: .5rem 0;
+  color: var(--muted);
+  font-size: .9rem;
 }

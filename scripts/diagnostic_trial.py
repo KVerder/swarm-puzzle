@@ -21,10 +21,14 @@ from swarm.skill_notes import record_game_reference, record_skill
 def run(root, private, out, host, config, *, solo_series=False, team_series=False, combined=False, grounded=None, render_last=True):
     start = time.monotonic()
     paired_trials.check_private_directory(private)
-    n = config.fracture
+    if config.puzzle_seed is not None and (solo_series or team_series):
+        raise ValueError("a custom puzzle seed selects one workbench trial")
+    n = config.fracture if config.puzzle_seed is None else 1
     label = f"{n:02}"
     asset = private / f"fracture-{label}"
     entry = rows(root / "fractures.jsonl")[n - 1]
+    if config.puzzle_seed is not None and entry["seed"] != config.puzzle_seed:
+        raise ValueError("prepared fracture differs from the requested puzzle seed")
     data = (root / f"observations-{label}.json").read_bytes()
     if entry["iteration"] != n or hashlib.sha256(data).hexdigest() != entry["digest"]:
         raise ValueError("fracture digest mismatch")
@@ -158,6 +162,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                             manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
             if n == 1:
                 (out / "agent-README.md").write_text(manual)
+        if config.puzzle_seed is not None:
+            manifest["world_seed"] = config.puzzle_seed
         if team_series:
             manifest.update(team_series_length=5, condition="strategy", single_attempt=False)
         log = out / f"trial-{label}.jsonl"

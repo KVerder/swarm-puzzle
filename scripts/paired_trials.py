@@ -177,7 +177,7 @@ def record_model(host, root):
     (root / "model.json").write_text(json.dumps(metadata, indent=2))
 
 
-def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30):
+def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30, attempts=100):
     import networkx as nx
     from swarm.asset import build_puzzle, load_vase, save_puzzle
 
@@ -188,7 +188,7 @@ def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30):
     with (root / "fractures.jsonl").open("x") as manifest:
         for iteration in range(1, count + 1):
             # Separate seed sequences keep regeneration independent across trials.
-            for attempt in range(100):
+            for attempt in range(attempts):
                 seed = seed_base + iteration + 10 * attempt
                 puzzle = build_puzzle(vase, shard_count, 0.0, seed)
                 graph = nx.Graph()
@@ -201,7 +201,7 @@ def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30):
                 ):
                     break
             else:
-                raise ValueError(f"no eligible fracture found for iteration {iteration}")
+                raise ValueError(f"No eligible fracture for iteration {iteration} (last seed {seed}). Try another puzzle seed.")
             asset = private / f"fracture-{iteration:02}"
             asset.mkdir()
             save_puzzle(puzzle, asset)

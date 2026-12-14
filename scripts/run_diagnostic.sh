@@ -9,7 +9,7 @@ export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CA
 export OLLAMA_HOST=127.0.0.1:11438
 OLLAMA_NUM_PARALLEL=$(.venv/bin/python -c 'import json,sys; from swarm.experiment import Experiment; print(min(10,Experiment(**json.load(open(sys.argv[1]))).agents))' "$4")
 export OLLAMA_NUM_PARALLEL
-exec 9>"$1/.diagnostic-gpu.lock"
+exec 9>"${SWARM_WORKBENCH_LOCK:-$1/.diagnostic-gpu.lock}"
 flock -n 9 || { echo "A diagnostic is already running." >&2; exit 1; }
 scripts/isolated_ollama.sh >"$3-service.log" 2>&1 &
 service_pid=$!

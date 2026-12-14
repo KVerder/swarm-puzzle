@@ -284,12 +284,13 @@ def trial(
     noise_bound = (manifest or {}).get("fit_noise", 0.1)
     if not 0 <= noise_bound <= 1:
         raise ValueError("invalid fit noise")
-    rng = random.Random(seed)
+    world_seed = (manifest or {}).get("world_seed", seed)
+    rng = random.Random(world_seed)
     placed = set(public["anchors"])
     shards = [shard for shard in range(public["shards"]) if shard not in placed]
     rng.shuffle(shards)
     owner = {shard: i % count for i, shard in enumerate(shards)}
-    hands, initial = station_layout(count, owner, seed, geometry)
+    hands, initial = station_layout(count, owner, world_seed, geometry)
     descriptors = public["faces"]
     shard_of = {face: int(face.split(".")[0]) for face in descriptors}
     neighbours = {i: sorted({(i - 1) % count, (i + 1) % count} - {i}) for i in range(count)}
@@ -374,7 +375,7 @@ def trial(
         shard, idx = map(int, face.split("."))
         desc = descriptors[face]
         area, perimeter = perceived_dimensions(
-            seed, agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
+            world_seed, agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
         )
         return [face, area, perimeter]
 
@@ -804,7 +805,7 @@ def trial(
                         if pair not in clean_scores:
                             clean_scores[pair] = boundary_score(descriptors, geometry, *pair)
                         clean = clean_scores[pair]
-                    clean, reported = fit_reading(descriptors, seed, viewer, a, b, clean=clean, noise_bound=noise_bound)
+                    clean, reported = fit_reading(descriptors, world_seed, viewer, a, b, clean=clean, noise_bound=noise_bound)
                     write(
                         "measurement",
                         agent=viewer,
@@ -839,7 +840,7 @@ def trial(
                 continue
             a, b = event["pair"]
             if event["kind"] == "fit":
-                clean, result = fit_reading(descriptors, seed, agent, a, b)
+                clean, result = fit_reading(descriptors, world_seed, agent, a, b)
                 write(
                     "measurement",
                     agent=agent,

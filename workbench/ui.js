@@ -2,11 +2,15 @@
 const el = id => document.getElementById(id);
 const keys = [
   'agents', 'graph', 'density', 'randomness', 'fit_noise', 'fracture', 'seed',
-  'decision_seconds'
+  'decision_seconds', 'puzzle_seed'
 ];
 const form = el('controls');
-const config = () => Object.fromEntries(
-    keys.map(id => [id, id === 'graph' ? el(id).value : Number(el(id).value)]));
+function config() {
+  const data = Object.fromEntries(keys.map(id => [id, id === 'graph' ? el(id).value : Number(el(id).value)]));
+  if (el('puzzle_seed').value === '') data.puzzle_seed = null;
+  else data.fracture = 1;
+  return data;
+}
 let graph, version = 0, poll, running = false;
 const dialog = el('viewer');
 function showFilm(name, url) {
@@ -139,6 +143,7 @@ async function preview() {
             ['random_edges', 'watts_strogatz', 'barabasi_albert'].includes(
                 c.graph) &&
       c.agents > 1;
+  el('fracture').disabled = c.puzzle_seed !== null;
   el('density').disabled = !adjustable;
   el('randomness').disabled = c.graph !== 'watts_strogatz' || c.agents < 3;
   for (const id of ['density', 'randomness', 'fit_noise'])
