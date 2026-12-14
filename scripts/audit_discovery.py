@@ -11,6 +11,35 @@ from swarm.disclosures import FACE, SHARD
 from swarm.solo_turn import model_view
 
 
+def snap_evidence(records):
+    """Relate each executed snap to the information available at the actor's decision."""
+    decisions, clean_scores, failed = {}, {}, defaultdict(set)
+    attempts = []
+    for row in records:
+        if row["type"] == "measurement":
+            clean_scores[frozenset(row["pair"])] = row["clean"]
+        elif row["type"] == "decision" and row["reply"].get("action") == "snap":
+            observation = row["observation"]
+            actor = row["agent"]
+            pair = frozenset((row["reply"]["source"], row["reply"]["target"]))
+            reading = next((value for a, b, value in observation["own_fit_readings"]
+                            if frozenset((a, b)) == pair), None)
+            threshold = observation.get("worksheet", {}).get("test_at_or_above")
+            clean = clean_scores.get(pair) if reading is not None else None
+            decisions[row["decision_id"]] = {
+                "prior_visible_reading": reading, "clean": clean, "threshold": threshold,
+                "noise_raised_reading_across_threshold":
+                    clean < threshold <= reading if None not in (clean, threshold, reading) else None,
+                "known_exact_failure": pair in failed[actor],
+            }
+        elif row["type"] == "completed" and row["kind"] == "snap":
+            attempts.append(dict(decision_id=row["decision_id"], agent=row["agent"], pair=row["pair"],
+                                 exact_match=row["result"], **decisions[row["decision_id"]]))
+            if row["result"] is False:
+                failed[row["agent"]].add(frozenset(row["pair"]))
+    return attempts
+
+
 def audit(records, siblings):
     neighbours = defaultdict(set)
     for a, b in records[0]["edges"]:
@@ -18,6 +47,7 @@ def audit(records, siblings):
         neighbours[b].add(a)
     faces, shards = defaultdict(set), defaultdict(set)
     messages, reads, requests = {}, defaultdict(set), set()
+    all_requests = set()
     shown = {}
     pending_requests = set()
     counts, cells, choices = Counter(), Counter(), Counter()
@@ -96,6 +126,19 @@ def audit(records, siblings):
             pending_requests.discard(r.get("request"))
         if phase != "completed":
             continue
+        if kind.startswith("request_"):
+            all_requests.add((a, r["recipient"], r["request"]))
+        if kind == "request_collaboration":
+            counts["collaboration_proposals_delivered"] += not r.get("reminder", False)
+            if r.get("reminder"):
+                status = r.get("receipt", {}).get("status")
+                counts["collaboration_reminders_already_resolved" if status == "already_resolved"
+                       else "collaboration_reminders_delivered"] += 1
+            counts["sender_notifications_elected"] += bool(r.get("notify_on_change"))
+        elif kind == "accept_collaboration":
+            counts["collaboration_proposals_accepted"] += 1
+        elif kind == "follow_request":
+            counts["local_request_subscriptions"] += 1
         deliveries = []
         if kind == "message":
             messages[r["event_id"]] = r
@@ -168,13 +211,15 @@ def audit(records, siblings):
     counts["pairs_tested_by_multiple_agents"] = len(
         set().union(*(x & y for x, y in combinations(search.values(), 2)))
     )
-    counts["unique_requests"] = len(requests)
+    counts["unique_requests"] = len(all_requests)
+    counts["unique_comparison_requests"] = len(requests)
     return {
         "trial": records[0]["trial"],
         "counts": dict(counts),
         "threshold_cells": dict(cells),
         "decisions_by_agent": dict(choices),
         "tagged_relays": relays,
+        **({"snap_evidence": snap_evidence(records)} if records[0].get("manifest", {}).get("verified_memory") else {}),
     }
 
 

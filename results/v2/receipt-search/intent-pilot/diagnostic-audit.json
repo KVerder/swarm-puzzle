@@ -1,0 +1,77 @@
+{
+  "score": {
+    "trial": 1,
+    "correct": 0,
+    "total": 7,
+    "decisions": 48,
+    "work_seconds": 10.715,
+    "elapsed_sim_seconds": 10.715,
+    "wall_seconds": 102.169,
+    "stop": "wall_deadline",
+    "solve_seconds": null,
+    "tokens": {
+      "planning_input": 2006,
+      "planning_output": 45,
+      "reflection_input": 7035,
+      "reflection_output": 58,
+      "decision_input": 338219,
+      "decision_output": 1971,
+      "prediction_input": 0,
+      "prediction_output": 0
+    },
+    "total_tokens": 349334,
+    "cumulative_tokens": 349334,
+    "compute_seconds": 111.489,
+    "scored": true
+  },
+  "replay": {
+    "turns_with_incoming_requests": 0,
+    "decisions": 48,
+    "completed_check": 48,
+    "initial_legal_snaps": 480,
+    "initial_correct_snap_options": 16,
+    "tested_sibling_measurements": 0,
+    "distinct_fit_readings": 0,
+    "requests_presented_to_recipient": 0,
+    "addressable_fit_pairs_across_turns": 60000,
+    "addressable_snap_pairs_across_turns": 23040
+  },
+  "terminal_digest": "bc3c1432b05dc9d1e82022514cdfab916079aaed31f0bc0daab916834cb23a16",
+  "network": [],
+  "held_shards": {
+    "0": 7
+  },
+  "discovery": {
+    "trial": 1,
+    "counts": {
+      "turns_with_compare_request": 0,
+      "observations_checked": 48,
+      "empty_openings_checked": 1,
+      "distinct_tested_pairs": 0,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 0
+    },
+    "threshold_cells": {},
+    "decisions_by_agent": {
+      "0": 48
+    },
+    "tagged_relays": []
+  },
+  "motion": {
+    "trial": 1,
+    "state_digest": "bc3c1432b05dc9d1e82022514cdfab916079aaed31f0bc0daab916834cb23a16",
+    "counts": {
+      "check": 48
+    },
+    "wrong_snaps": [],
+    "wrong_attempts_on_later_placed_shards": 0,
+    "paired_comparison_snap_seconds": [],
+    "solve_seconds": null,
+    "lowest_sampled_inspection_vertex_m": null
+  },
+  "selected_actions": {
+    "check": 48
+  },
+  "most_selected_fit_pairs": [],
+  "chosen_fits_with_prior_reading": 0
+}

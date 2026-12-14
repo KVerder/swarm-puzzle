@@ -337,6 +337,7 @@ def trial(
     history = ActionHistory() if (manifest or {}).get("action_history_revision") else None
 
     observer_choices = {}
+    subscriptions = {}
 
     def write(record_type, **fields):
         if record_type == "completed" and (manifest or {}).get("action_contract_revision"):
@@ -451,6 +452,13 @@ def trial(
                 or len(placed) == public["shards"]
             ):
                 continue
+            if agent in subscriptions:
+                last_placed, last_inbox, decision_id = subscriptions[agent]
+                if len(placed) == last_placed and len(inbox[agent]) == last_inbox:
+                    continue
+                write("notification", agent=agent, decision_id=decision_id, time=clock,
+                      reason="incoming item" if len(inbox[agent]) != last_inbox else "vase placement")
+                del subscriptions[agent]
             held = [
                 f
                 for f in faces
@@ -547,6 +555,8 @@ def trial(
                 from swarm.search_workspace import worksheet
                 observation["verified_memory"] = manifest["verified_memory"]
                 observation["worksheet"] = worksheet(observation)
+                if manifest["verified_memory"] >= 7 and not held and observation.get("outgoing_requests"):
+                    observation["actions"].append("follow_request")
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -660,6 +670,13 @@ def trial(
                     record, outcome = table.plan(
                         agent, physical_reply, held, exposed, reserved, busy, contacts, verify_pair, sent
                     )
+                    if record.get("notify_on_change") or reply.get("after_delivery") == "notify_on_change":
+                        record["notify_on_change"] = True
+                        # The sender receives one acknowledgment of its own. Any
+                        # additional delivery, even while sending, merits a wakeup.
+                        subscriptions[agent] = (
+                            len(placed), len(inbox[agent]) + 1, f"{seed}.{agent}.{turns[agent]}"
+                        )
                     if physical_reply is not reply:
                         record["agent_action"] = reply["action"]
                     if prices is not None:
@@ -742,6 +759,11 @@ def trial(
             )
         if not events:
             if pending:
+                continue
+            if subscriptions and admitting and len(placed) < public["shards"]:
+                for listener, (_, _, origin) in subscriptions.items():
+                    write("notification", agent=listener, decision_id=origin, time=clock, reason="no runnable peer")
+                subscriptions.clear()
                 continue
             if admitting and (decisions is None or any(turn < decisions for turn in turns)):
                 reason = "no_legal_options"

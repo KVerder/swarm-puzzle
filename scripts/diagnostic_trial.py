@@ -61,7 +61,7 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
             grounded = previous_revision
             combined = bool(first_manifest.get("combined_solo_turn"))
     if grounded is None:
-        grounded = 3 if solo else 4
+        grounded = 3 if solo else 7
     combined = combined or (solo and grounded >= 3)
     if solo and not solo_series:
         contract["solo_guidance_revision"] = 4
@@ -212,7 +212,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for arg in ("root", "private", "out", "config"):
         parser.add_argument(arg, type=Path)
-    parser.add_argument("--grounded", type=int, choices=(0,1,2,3,4), nargs="?", const=3)
+    parser.add_argument("--grounded", type=int, choices=range(8), nargs="?", const=3,
+                        help="pin a harness revision (default for new runs: solo 3, team 7; 0 selects legacy)")
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--combined", action="store_true")
     parser.add_argument("--solo-series", action="store_true")

@@ -26,6 +26,8 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
     messages = [row for row in actions if row["kind"] == "message"]
     fits = [row for row in actions if row["kind"] == "fit"]
     comparisons = [row for row in actions if row["kind"] in ("fit", "accept_compare")]
+    collaboration = [row for row in actions if row["kind"] == "request_collaboration"]
+    followed = [row for row in actions if row["kind"] == "follow_request"]
     saved = []
     settled = {}
     last_event = max((row["end"] for row in actions), default=0)
@@ -114,6 +116,11 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
             lines.append(
                 f"Model tokens, whole trial {final['total_tokens']:,}   |   group to date {final['cumulative_tokens']:,}"
             )
+        if (header.get("manifest") or {}).get("verified_memory", 0) >= 7 and (collaboration or followed):
+            sent = [row for row in collaboration if row["end"] <= now]
+            reminders = sum(bool(row.get("reminder")) for row in sent)
+            lines.append(f"Collaboration proposals {len(sent) - reminders}   reminders {reminders}"
+                         f"   local follows {sum(row['end'] <= now for row in followed)}")
         active = [row for row in comparisons if row["start"] <= now < row["end"]]
         last = max((row for row in comparisons if row["end"] <= now), key=lambda r: r["end"], default=None)
         if active:

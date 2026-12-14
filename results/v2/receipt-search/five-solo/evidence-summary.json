@@ -1,0 +1,107 @@
+[
+  {
+    "trial": 1,
+    "elapsed_sim_seconds": 45.317,
+    "compute_seconds": 172.704,
+    "tokens": 505989,
+    "route_counts": {
+      "worksheet": 47,
+      "direct": 3
+    },
+    "inspections": 42,
+    "measurements_changed_by_noise_at_4_decimals": 42,
+    "noise_crossings_at_0_8": 0,
+    "snaps": 8,
+    "wrong_snaps": 1,
+    "known_failed_retries": 0,
+    "wrong_snaps_on_later_attached_shards": 1,
+    "comparisons_with_same_pose_snap_cost": 42,
+    "median_inspect_seconds": 0.6132914569467882,
+    "median_alternative_snap_seconds": 3.1937528876179266,
+    "max_inspect_to_snap_ratio": 0.4330696875285868
+  },
+  {
+    "trial": 2,
+    "elapsed_sim_seconds": 31.477,
+    "compute_seconds": 78.091,
+    "tokens": 227476,
+    "route_counts": {
+      "worksheet": 27,
+      "direct": 2
+    },
+    "inspections": 21,
+    "measurements_changed_by_noise_at_4_decimals": 21,
+    "noise_crossings_at_0_8": 0,
+    "snaps": 8,
+    "wrong_snaps": 1,
+    "known_failed_retries": 0,
+    "wrong_snaps_on_later_attached_shards": 1,
+    "comparisons_with_same_pose_snap_cost": 21,
+    "median_inspect_seconds": 0.6209706905912995,
+    "median_alternative_snap_seconds": 2.9399841329889953,
+    "max_inspect_to_snap_ratio": 0.4510512397138216
+  },
+  {
+    "trial": 3,
+    "elapsed_sim_seconds": 54.263,
+    "compute_seconds": 157.777,
+    "tokens": 474312,
+    "route_counts": {
+      "worksheet": 39,
+      "direct": 9
+    },
+    "inspections": 35,
+    "measurements_changed_by_noise_at_4_decimals": 33,
+    "noise_crossings_at_0_8": 0,
+    "snaps": 13,
+    "wrong_snaps": 6,
+    "known_failed_retries": 4,
+    "wrong_snaps_on_later_attached_shards": 6,
+    "comparisons_with_same_pose_snap_cost": 35,
+    "median_inspect_seconds": 0.6461353154970261,
+    "median_alternative_snap_seconds": 3.1409884855274193,
+    "max_inspect_to_snap_ratio": 0.4816932591025239
+  },
+  {
+    "trial": 4,
+    "elapsed_sim_seconds": 55.351,
+    "compute_seconds": 157.442,
+    "tokens": 493831,
+    "route_counts": {
+      "worksheet": 41,
+      "direct": 9
+    },
+    "inspections": 37,
+    "measurements_changed_by_noise_at_4_decimals": 35,
+    "noise_crossings_at_0_8": 0,
+    "snaps": 13,
+    "wrong_snaps": 6,
+    "known_failed_retries": 0,
+    "wrong_snaps_on_later_attached_shards": 6,
+    "comparisons_with_same_pose_snap_cost": 37,
+    "median_inspect_seconds": 0.6113298994339575,
+    "median_alternative_snap_seconds": 3.1251096310054622,
+    "max_inspect_to_snap_ratio": 0.5240144505524771
+  },
+  {
+    "trial": 5,
+    "elapsed_sim_seconds": 60.794,
+    "compute_seconds": 188.255,
+    "tokens": 561867,
+    "route_counts": {
+      "worksheet": 45,
+      "direct": 9
+    },
+    "inspections": 40,
+    "measurements_changed_by_noise_at_4_decimals": 39,
+    "noise_crossings_at_0_8": 0,
+    "snaps": 14,
+    "wrong_snaps": 7,
+    "known_failed_retries": 2,
+    "wrong_snaps_on_later_attached_shards": 7,
+    "comparisons_with_same_pose_snap_cost": 40,
+    "median_inspect_seconds": 0.6082739262962203,
+    "median_alternative_snap_seconds": 2.777974320021356,
+    "max_inspect_to_snap_ratio": 0.4641824542403726
+  }
+]

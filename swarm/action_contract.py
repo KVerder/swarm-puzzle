@@ -40,5 +40,5 @@ def receipt(event, result, pieces_added):
     else:
         row["status"] = {"split": "split_on_bench", "end_collaboration": "collaboration_ended",
                          "decline": "request_declined", "message": "message_delivered",
-                         "communicate": "send_complete"}[kind]
+                         "follow_request": "notification_registered", "communicate": "send_complete"}[kind]
     return row

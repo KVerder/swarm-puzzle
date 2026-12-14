@@ -1,0 +1,398 @@
+{
+  "score": {
+    "trial": 5,
+    "correct": 7,
+    "total": 7,
+    "decisions": 40,
+    "work_seconds": 31.322,
+    "elapsed_sim_seconds": 18.626,
+    "wall_seconds": 50.819,
+    "stop": "solved",
+    "solve_seconds": 18.626057,
+    "tokens": {
+      "planning_input": 3624,
+      "planning_output": 94,
+      "reflection_input": 9735,
+      "reflection_output": 154,
+      "decision_input": 215956,
+      "decision_output": 1142
+    },
+    "total_tokens": 230705,
+    "cumulative_tokens": 230705,
+    "compute_seconds": 56.494,
+    "scored": true
+  },
+  "replay": {
+    "turns_with_incoming_requests": 4,
+    "decisions": 40,
+    "fits": 29,
+    "crossings": 0,
+    "snaps": 7,
+    "wrong_attempts_later_corrected": 0,
+    "completed_fit": 29,
+    "completed_snap": 7,
+    "completed_request_collaboration": 1,
+    "completed_follow_request": 3,
+    "initial_legal_snaps": 363,
+    "initial_correct_snap_options": 11,
+    "tested_sibling_measurements": 7,
+    "distinct_fit_readings": 29,
+    "requests_presented_to_recipient": 1,
+    "addressable_fit_pairs_across_turns": 9932,
+    "addressable_snap_pairs_across_turns": 5268
+  },
+  "terminal_digest": "4c73abeb35d2188831fb915aa98e796acddd50882964a798c9e408f44002ed6b",
+  "network": [
+    [
+      0,
+      1
+    ]
+  ],
+  "held_shards": {
+    "0": 4,
+    "1": 3
+  },
+  "discovery": {
+    "trial": 5,
+    "counts": {
+      "turns_with_compare_request": 0,
+      "observations_checked": 40,
+      "noisy_at_or_above_0.8": 7,
+      "noise_flipped_0.8_classification": 0,
+      "measurements": 29,
+      "selected_snaps": 7,
+      "physical_snaps": 7,
+      "physical_snaps_after_own_high_reading": 7,
+      "correct_snaps": 7,
+      "collaboration_proposals_delivered": 1,
+      "sender_notifications_elected": 0,
+      "local_request_subscriptions": 3,
+      "empty_openings_checked": 2,
+      "distinct_tested_pairs": 29,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 1,
+      "unique_comparison_requests": 0
+    },
+    "threshold_cells": {
+      "different_clean_0_reported_0": 22,
+      "sibling_clean_1_reported_1": 7
+    },
+    "decisions_by_agent": {
+      "1": 18,
+      "0": 22
+    },
+    "tagged_relays": [],
+    "snap_evidence": [
+      {
+        "decision_id": "4.1.4",
+        "agent": 1,
+        "pair": [
+          "4.5",
+          "3.1"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.999680327082844,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.1.10",
+        "agent": 1,
+        "pair": [
+          "7.1",
+          "1.2"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997109053623348,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.0.16",
+        "agent": 0,
+        "pair": [
+          "0.1",
+          "4.0"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997116925407735,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.1.14",
+        "agent": 1,
+        "pair": [
+          "5.2",
+          "6.1"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9417,
+        "clean": 0.9978923643607321,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.0.18",
+        "agent": 0,
+        "pair": [
+          "8.0",
+          "4.4"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9996994015613728,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.0.20",
+        "agent": 0,
+        "pair": [
+          "2.2",
+          "8.2"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9996671673745149,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.0.22",
+        "agent": 0,
+        "pair": [
+          "9.2",
+          "4.2"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9355,
+        "clean": 0.999722075265494,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      }
+    ]
+  },
+  "motion": {
+    "trial": 5,
+    "state_digest": "4c73abeb35d2188831fb915aa98e796acddd50882964a798c9e408f44002ed6b",
+    "counts": {
+      "fit": 29,
+      "verified_comparison_returns": 29,
+      "snap": 7,
+      "request_collaboration": 1,
+      "follow_request": 3
+    },
+    "wrong_snaps": [],
+    "wrong_attempts_on_later_placed_shards": 0,
+    "paired_comparison_snap_seconds": [
+      [
+        0.5788416886962489,
+        3.2911840582480885
+      ],
+      [
+        0.6003593838807184,
+        3.2174718951620083
+      ],
+      [
+        0.6093745414499423,
+        3.5174266481513605
+      ],
+      [
+        0.6006290366862737,
+        2.792562724995027
+      ],
+      [
+        0.36029148965371205,
+        1.9080690372516915
+      ],
+      [
+        0.6006290366862737,
+        3.226944758811354
+      ],
+      [
+        0.607199497847173,
+        3.29758255350105
+      ],
+      [
+        0.36029148965371205,
+        2.6536289553206687
+      ],
+      [
+        0.36029148965371205,
+        2.6030225265951827
+      ],
+      [
+        0.36029148965371205,
+        2.6839953142139503
+      ],
+      [
+        1.3555889463407351,
+        3.896122931660964
+      ],
+      [
+        0.7029322598367077,
+        2.78775793458135
+      ],
+      [
+        0.7029322598367077,
+        2.7807853491816896
+      ],
+      [
+        0.36029148965371205,
+        3.4371249638369323
+      ],
+      [
+        0.7029322598367077,
+        2.7272501949791077
+      ],
+      [
+        0.36029148965371205,
+        2.981801774717429
+      ],
+      [
+        0.6113639888197415,
+        3.4994495766530234
+      ],
+      [
+        0.8294335489175527,
+        2.8753845068451365
+      ],
+      [
+        0.6113639888197415,
+        2.211346594492985
+      ],
+      [
+        0.6138242905563289,
+        2.901824355618751
+      ],
+      [
+        0.607199497847173,
+        3.229316220185779
+      ],
+      [
+        0.6006290366862737,
+        2.842297024162845
+      ],
+      [
+        0.36029148965371205,
+        1.6441956236069295
+      ],
+      [
+        1.3923926701724156,
+        4.192682333701215
+      ],
+      [
+        0.36029148965371205,
+        2.5616911455722273
+      ],
+      [
+        1.087759062212662,
+        2.3035621273898057
+      ],
+      [
+        0.36029148965371205,
+        1.6669788244446913
+      ],
+      [
+        1.0313100943714022,
+        2.327384827600205
+      ],
+      [
+        1.189238918275626,
+        2.66017411754839
+      ]
+    ],
+    "solve_seconds": 18.626057232339207,
+    "lowest_sampled_inspection_vertex_m": 0.004999999999999921
+  },
+  "selected_actions": {
+    "inspect_edges": 29,
+    "snap": 7,
+    "request_collaboration": 1,
+    "follow_request": 3
+  },
+  "most_selected_fit_pairs": [
+    [
+      [
+        "5.2",
+        "3.2"
+      ],
+      1
+    ],
+    [
+      [
+        "2.4",
+        "6.1"
+      ],
+      1
+    ],
+    [
+      [
+        "4.4",
+        "6.2"
+      ],
+      1
+    ],
+    [
+      [
+        "0.0",
+        "3.2"
+      ],
+      1
+    ],
+    [
+      [
+        "4.5",
+        "3.1"
+      ],
+      1
+    ],
+    [
+      [
+        "2.2",
+        "1.5"
+      ],
+      1
+    ],
+    [
+      [
+        "8.2",
+        "1.5"
+      ],
+      1
+    ],
+    [
+      [
+        "8.1",
+        "3.2"
+      ],
+      1
+    ],
+    [
+      [
+        "8.1",
+        "6.4"
+      ],
+      1
+    ],
+    [
+      [
+        "8.0",
+        "3.2"
+      ],
+      1
+    ]
+  ],
+  "chosen_fits_with_prior_reading": 0
+}

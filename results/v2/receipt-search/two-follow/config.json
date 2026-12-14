@@ -1,0 +1,20 @@
+{
+  "config": {
+    "agents": 2,
+    "graph": "complete",
+    "density": 0.3,
+    "randomness": 0.2,
+    "seed": 0,
+    "fit_noise": 0.1,
+    "fracture": 5,
+    "decision_seconds": 360
+  },
+  "edges": [
+    [
+      0,
+      1
+    ]
+  ],
+  "density": 1.0,
+  "components": 1
+}

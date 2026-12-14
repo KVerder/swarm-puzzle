@@ -1,0 +1,128 @@
+[
+  {
+    "decision_id": "2.0.15",
+    "original": {
+      "action": "snap",
+      "source": "9.3",
+      "target": "4.0",
+      "execute": true,
+      "attached_after": 2
+    },
+    "original_interface": {
+      "command": {
+        "action": "snap",
+        "source": "9.3",
+        "target": "4.0",
+        "execute": true,
+        "attached_after": 2
+      },
+      "approves_known_failure": true
+    },
+    "receipt_on_target": {
+      "command": {
+        "action": "inspect_edges",
+        "source": "9.2",
+        "target": "8.0",
+        "execute": true,
+        "attached_after": 2,
+        "inspection": "new"
+      },
+      "approves_known_failure": false
+    }
+  },
+  {
+    "decision_id": "2.0.28",
+    "original": {
+      "action": "snap",
+      "source": "9.3",
+      "target": "4.0",
+      "execute": true,
+      "attached_after": 2
+    },
+    "receipt_on_target": {
+      "command": {
+        "action": "inspect_edges",
+        "source": "2.0",
+        "target": "8.0",
+        "execute": true,
+        "attached_after": 2,
+        "inspection": "new"
+      },
+      "approves_known_failure": false
+    },
+    "original_interface": {
+      "command": {
+        "action": "snap",
+        "source": "9.3",
+        "target": "8.2",
+        "execute": true,
+        "attached_after": 2
+      },
+      "approves_known_failure": false
+    }
+  },
+  {
+    "decision_id": "2.0.29",
+    "original": {
+      "action": "snap",
+      "source": "9.3",
+      "target": "4.0",
+      "execute": true,
+      "attached_after": 2
+    },
+    "original_interface": {
+      "command": {
+        "action": "inspect_edges",
+        "source": "2.0",
+        "target": "8.0",
+        "execute": true,
+        "attached_after": 0,
+        "inspection": "new"
+      },
+      "approves_known_failure": false
+    },
+    "receipt_on_target": {
+      "command": {
+        "action": "inspect_edges",
+        "source": "2.0",
+        "target": "8.0",
+        "execute": true,
+        "attached_after": 2,
+        "inspection": "new"
+      },
+      "approves_known_failure": false
+    }
+  },
+  {
+    "decision_id": "2.0.30",
+    "original": {
+      "action": "snap",
+      "source": "9.3",
+      "target": "4.0",
+      "execute": true,
+      "attached_after": 2
+    },
+    "receipt_on_target": {
+      "command": {
+        "action": "inspect_edges",
+        "source": "6.3",
+        "target": "4.6",
+        "execute": true,
+        "attached_after": 2,
+        "inspection": "new"
+      },
+      "approves_known_failure": false
+    },
+    "original_interface": {
+      "command": {
+        "action": "inspect_edges",
+        "source": "6.3",
+        "target": "4.6",
+        "execute": true,
+        "attached_after": 0,
+        "inspection": "new"
+      },
+      "approves_known_failure": false
+    }
+  }
+]

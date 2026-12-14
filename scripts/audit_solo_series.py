@@ -16,6 +16,7 @@ from scipy.spatial.transform import Rotation
 from swarm.motion import aligned_face_pose, placed_pose
 
 from scripts.audit_assembly import check_motion, verify_calls
+from scripts.audit_discovery import snap_evidence
 from scripts.check_paired_trials import replay, rows
 from swarm.skill_notes import skill_entry
 from swarm.solo_turn import decode_reply, sheet_prices
@@ -202,7 +203,8 @@ def verify_costs(events):
                 assert shown == [v["seconds"] for v in e["quote"].values()]
                 raw = json.loads(command["_audit"]["response"]["message"]["content"])
                 operand = raw["pair"] if "pair" in raw else raw["source"] if raw["action"] == "split" else raw["target"]
-                assert list(map(float, operand.split("|")[1:])) == shown
+                price_token = operand.split("|prior_exact=false@")[0]
+                assert list(map(float, price_token.split("|")[1:])) == shown
             if "_audit" in e["reply"]:
                 view = json.loads(e["reply"]["_audit"]["request"]["messages"][1]["content"])
                 proposed = {k:v for k,v in by_id[identity]["reply"].items() if k != "_audit"}
@@ -361,6 +363,7 @@ def run(root, private, dest):
         if header["manifest"].get("cost_quote_revision"):
             geometry_check = verify_mating_geometry(private / f"fracture-{label}", json.loads(public_path.read_bytes())["faces"])
         ledger.append(dict(history_checks=history_checks, geometry_check=geometry_check, exploration=explore_pieces(events),
+                           **({"snap_evidence": snap_evidence(events)} if header["manifest"].get("verified_memory") else {}),
                            predictions=verify_predictions(events) if header["manifest"].get("pre_action_prediction") else [],
                            cost_review=verify_costs(events) if header["manifest"].get("cost_quote_revision") else {}, score=score, fracture=fracture, manual_sha256=digest, final_state=state_digest,
                            prior_notebook_chars=len(planning["your_prior_summary"]),

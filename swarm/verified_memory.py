@@ -50,6 +50,9 @@ def own_receipts(events, agent):
             command_verb_ok = command_verb == kind
         if not command_verb_ok or command.get("execute") is False:
             raise ValueError("receipt conflicts with the actor's command or consent")
+        elected_notice = command_verb == "follow_request" or command.get("after_delivery") == "notify_on_change"
+        if bool(event.get("notify_on_change")) != elected_notice:
+            raise ValueError("decision schedule differs from the actor's election")
         if kind in ("fit", "inspect_edges", "snap", "join", "check"):
             if [command.get("source"), command.get("target")] != event.get("pair"):
                 raise ValueError("receipt operands differ from the actor's choice")

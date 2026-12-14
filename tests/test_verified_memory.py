@@ -198,3 +198,44 @@ def test_worksheet_uses_only_visible_measurements_and_preserves_direct_commands(
     rejected["own_failed_snaps"] = [["1.0", "0.0"]]
     rejected["worksheet"] = worksheet(rejected)
     assert not valid_command(wire, routed_schema(rejected, {"anyOf": [branch]}))
+
+
+def test_known_failure_marker_only_uses_completed_receipt_and_preserves_price_and_consent():
+    events, _ = failed_snap()
+    failed = events[3]["receipt"]
+    observation = dict(
+        combined_solo_turn=1,
+        verified_memory=5,
+        worksheet={"test_at_or_above": 0.8, "unmeasured_rows": [], "measured_rows": []},
+        action_history={"records": [{"events": [failed]}]},
+    )
+    fields = dict(
+        action={"const": "snap"},
+        source={"const": "1.0"},
+        target={"enum": ["0.0|2|3", "0.1|2|3"]},
+        execute={"type": "boolean"},
+        attached_after={"type": "integer"},
+    )
+    base = dict(
+        type="object",
+        properties=fields,
+        required=list(fields),
+        additionalProperties=False,
+    )
+    schema = routed_schema(observation, {"anyOf": [base]})
+    (direct,) = schema["anyOf"]
+    assert direct["properties"]["target"]["enum"] == [
+        "0.0|2|3|prior_exact=false@0",
+        "0.1|2|3",
+    ]
+    for approve in (False, True):
+        wire = dict(
+            route="direct",
+            action="snap",
+            source="1.0",
+            target="0.0|2|3|prior_exact=false@0",
+            execute=approve,
+            attached_after=0,
+        )
+        assert valid_command(wire, schema)
+        assert decode_routed(wire, observation)["target"] == "0.0"

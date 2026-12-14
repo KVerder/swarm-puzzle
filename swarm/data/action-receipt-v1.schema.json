@@ -28,6 +28,7 @@
     {"properties": {"kind": {"const": "split"}, "status": {"const": "split_on_bench"}}, "required": ["shard"]},
     {"properties": {"kind": {"const": "decline"}, "status": {"const": "request_declined"}}, "required": ["request"]},
     {"properties": {"kind": {"const": "message"}, "status": {"const": "message_delivered"}}, "required": ["recipients"]},
+    {"properties": {"kind": {"const": "follow_request"}, "status": {"const": "notification_registered"}}, "required": ["request"]},
     {"properties": {"kind": {"const": "communicate"}, "status": {"const": "send_complete"}}}
   ],
   "if": {"properties": {"piece_disposition": {"const": "attached_to_vase"}}, "required": ["piece_disposition"]},

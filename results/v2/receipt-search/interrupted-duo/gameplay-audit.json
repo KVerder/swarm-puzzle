@@ -1,0 +1,292 @@
+{
+  "terminal": {
+    "type": "final",
+    "trial": 2,
+    "correct": 7,
+    "total": 7,
+    "decisions": 73,
+    "work_seconds": 33.056,
+    "elapsed_sim_seconds": 16.531,
+    "wall_seconds": 126.879,
+    "stop": "solved",
+    "solve_seconds": 16.524995
+  },
+  "terminal_digest": "1a2ebd5728d0a2d55a54145ff54e76a2913117feb805449e0514568c9bb80849",
+  "replay": {
+    "turns_with_incoming_requests": 1,
+    "decisions": 73,
+    "fits": 25,
+    "crossings": 0,
+    "snaps": 7,
+    "wrong_attempts_later_corrected": 0,
+    "completed_fit": 25,
+    "completed_snap": 7,
+    "completed_request_collaboration": 41,
+    "initial_legal_snaps": 429,
+    "initial_correct_snap_options": 13,
+    "tested_sibling_measurements": 7,
+    "distinct_fit_readings": 25,
+    "requests_presented_to_recipient": 1,
+    "addressable_fit_pairs_across_turns": 8860,
+    "addressable_snap_pairs_across_turns": 4992
+  },
+  "motion": {
+    "trial": 2,
+    "state_digest": "1a2ebd5728d0a2d55a54145ff54e76a2913117feb805449e0514568c9bb80849",
+    "counts": {
+      "fit": 25,
+      "verified_comparison_returns": 25,
+      "snap": 7,
+      "request_collaboration": 41
+    },
+    "wrong_snaps": [],
+    "wrong_attempts_on_later_placed_shards": 0,
+    "paired_comparison_snap_seconds": [
+      [
+        0.6759974227707735,
+        3.4284359729899356
+      ],
+      [
+        0.672831725114466,
+        2.9612383508471636
+      ],
+      [
+        0.36029148965371205,
+        2.321956239615204
+      ],
+      [
+        0.6023982292473058,
+        2.8326766823076106
+      ],
+      [
+        0.7016322593186852,
+        3.0339498342226214
+      ],
+      [
+        0.7022688639369555,
+        3.572006395577883
+      ],
+      [
+        0.36029148965371205,
+        2.589640384442322
+      ],
+      [
+        0.8295898335872762,
+        3.520906211768153
+      ],
+      [
+        0.7016322593186852,
+        3.428291950136056
+      ],
+      [
+        0.6017735922652517,
+        2.8998368001978463
+      ],
+      [
+        0.6023982292473058,
+        2.7877779862845586
+      ],
+      [
+        0.6100779786119123,
+        2.610906636546713
+      ],
+      [
+        0.6023982292473058,
+        2.1536716217498078
+      ],
+      [
+        0.7016322593186852,
+        3.0040679871493774
+      ],
+      [
+        0.7016322593186852,
+        3.1429591268658887
+      ],
+      [
+        0.6100779786119123,
+        3.3918609852703128
+      ],
+      [
+        1.3112079989874945,
+        4.022260547205435
+      ],
+      [
+        0.6017735922652517,
+        2.18280866069258
+      ],
+      [
+        0.6091402577562568,
+        2.119483318348603
+      ],
+      [
+        1.3770533081629703,
+        2.6615279987050617
+      ],
+      [
+        1.3751761623648544,
+        4.175813454333245
+      ],
+      [
+        0.36029148965371205,
+        2.744530295235292
+      ],
+      [
+        0.36029148965371205,
+        1.7609590877543193
+      ],
+      [
+        1.1308817888347953,
+        2.534388735947632
+      ],
+      [
+        1.2278487599683343,
+        2.590387023849761
+      ]
+    ],
+    "solve_seconds": 16.524995240113014,
+    "lowest_sampled_inspection_vertex_m": 0.004999999999999935
+  },
+  "discovery": {
+    "trial": 2,
+    "counts": {
+      "turns_with_compare_request": 0,
+      "observations_checked": 73,
+      "noisy_at_or_above_0.8": 7,
+      "noise_flipped_0.8_classification": 0,
+      "measurements": 25,
+      "selected_snaps": 7,
+      "physical_snaps": 7,
+      "physical_snaps_after_own_high_reading": 7,
+      "correct_snaps": 7,
+      "collaboration_proposals_delivered": 1,
+      "sender_notifications_elected": 0,
+      "collaboration_reminders_delivered": 40,
+      "empty_openings_checked": 2,
+      "distinct_tested_pairs": 25,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 1,
+      "unique_comparison_requests": 0
+    },
+    "threshold_cells": {
+      "different_clean_0_reported_0": 18,
+      "sibling_clean_1_reported_1": 7
+    },
+    "decisions_by_agent": {
+      "0": 16,
+      "1": 57
+    },
+    "tagged_relays": [],
+    "snap_evidence": [
+      {
+        "decision_id": "1.0.7",
+        "agent": 0,
+        "pair": [
+          "1.2",
+          "3.1"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997116503093993,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "1.1.12",
+        "agent": 1,
+        "pair": [
+          "4.3",
+          "3.5"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9996931000347837,
+        "threshold": 0.85,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "1.0.10",
+        "agent": 0,
+        "pair": [
+          "2.3",
+          "3.4"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9373,
+        "clean": 0.9952975530681789,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "1.1.14",
+        "agent": 1,
+        "pair": [
+          "9.2",
+          "4.1"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997110886261703,
+        "threshold": 0.85,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "1.0.14",
+        "agent": 0,
+        "pair": [
+          "5.0",
+          "1.3"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997518248599805,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "1.1.16",
+        "agent": 1,
+        "pair": [
+          "6.0",
+          "7.2"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997414883273853,
+        "threshold": 0.85,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "1.0.16",
+        "agent": 0,
+        "pair": [
+          "8.1",
+          "9.5"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9849,
+        "clean": 0.9997241778253628,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      }
+    ]
+  },
+  "own_completed": [
+    {
+      "inspect_edges": 12,
+      "snap": 4
+    },
+    {
+      "inspect_edges": 13,
+      "snap": 3,
+      "request_collaboration": 41
+    }
+  ],
+  "reflection_status": "Notebook validation rejected a response after the simulated solve. Complete raw final reflections and end-to-end token/compute totals are unavailable."
+}

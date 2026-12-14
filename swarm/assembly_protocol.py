@@ -174,6 +174,20 @@ def rules_for(observation):
                           "An outstanding request has already reached the recipient. Repeating it sends a reminder. "
                           "Check the status before deciding whether you want to remind them.")
             rules += guide
+            if observation["verified_memory"] >= 5 and observation.get("combined_solo_turn"):
+                rules += (" A direct target marked prior_exact=false@N has already failed in your completed "
+                          "event N. The same pair must fail again. You may still approve or cancel it. "
+                          "Predict the actual attached count taking the cited receipt into account.")
+            if observation["verified_memory"] >= 6 and not observation.get("solo_diagnostic"):
+                rules += (" When your bench is empty and you send a collaboration request, choose when to "
+                          "take your next turn. notify_on_change resumes on a new inbox item or vase placement. "
+                          "Your request stays pending without reminders. decide_immediately keeps you active "
+                          "after delivery. This choice is yours. Messages and other legal actions remain available.")
+                if observation["verified_memory"] >= 7:
+                    rules += (" With no available loose edges, the worksheet lets you follow one of your "
+                              "already delivered requests by its ID. follow_request costs 0.05 simulated "
+                              "seconds to register locally. It sends nothing to the neighbour. You receive "
+                              "your next decision when your inbox or the vase changes. Direct mode remains open.")
         elif observation["verified_memory"] == 2:
             from swarm.search_workspace import EVIDENCE_GUIDE
             rules += EVIDENCE_GUIDE
@@ -302,6 +316,10 @@ def reply_schema(obs):
             if values:
                 props["target"] = {"type": "string", "enum": list(dict.fromkeys(values))}
         combined = ["execute", "attached_after"] if obs.get("combined_solo_turn") else []
+        notification = []
+        if obs.get("verified_memory", 0) >= 6 and not held and verb == "request_collaboration":
+            props["after_delivery"] = {"enum": ["notify_on_change", "decide_immediately"]}
+            notification = ["after_delivery"]
         if combined:
             props.update(execute={"type": "boolean"},
                          attached_after={"type": "integer", "minimum": 0, "maximum": obs["loose_count"]})
@@ -309,7 +327,7 @@ def reply_schema(obs):
             {
                 "type": "object",
                 "properties": props,
-                "required": ["action", *(["inspection"] if intent else []), *names, *combined],
+                "required": ["action", *(["inspection"] if intent else []), *names, *combined, *notification],
                 "additionalProperties": False,
             }
         )
@@ -329,6 +347,8 @@ def reply_schema(obs):
         if strict and verb == "message" and "relay_of" in fields:
             extra = ["relay_of"]
         add(verb, names, extra)
+    if "follow_request" in obs.get("actions", []):
+        add("follow_request", ["request"], request_ids=[q["request"] for q in obs["outgoing_requests"]])
     for verb in ("accept_compare", "accept_transfer", "accept_collaboration", "decline"):
         if verb == "accept_compare" and "outgoing_requests" in obs:
             for request in obs["requests"]:
@@ -450,6 +470,10 @@ class AssemblyTable(TableActions):
         ):
             raise ValueError("exclusive collaboration active; end it before this action")
         base = dict(kind=kind, agent=agent, participants=[agent], locks=[], duration=0.05)
+        if kind == "follow_request":
+            if held or not q or q["requester"] != agent:
+                raise ValueError("choose your own pending request while your bench is empty")
+            return dict(base, request=rid, notify_on_change=True), True
         if kind == "end_collaboration":
             if not partner:
                 raise ValueError("no active collaboration")

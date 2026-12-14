@@ -1,0 +1,19 @@
+{
+  "name": "mistral:latest",
+  "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+  "size": 4372824384,
+  "details": {
+    "parent_model": "",
+    "format": "gguf",
+    "family": "llama",
+    "families": [
+      "llama"
+    ],
+    "parameter_size": "7.2B",
+    "quantization_level": "Q4_K_M",
+    "context_length": 32768,
+    "embedding_length": 4096,
+    "runner": "ggml"
+  },
+  "parameter_count": 7248023552
+}

@@ -208,13 +208,19 @@ def routed_schema(obs, canonical):
 
     routes = []
     page = set(worksheet_page(obs))
+    failures = {}
+    if obs.get("verified_memory", 0) >= 5 and obs.get("combined_solo_turn"):
+        for turn in obs["action_history"]["records"]:
+            for event in turn["events"]:
+                if event.get("exact_match") is False:
+                    failures[frozenset(event["pair"])] = event["event_id"]
     for base in canonical["anyOf"]:
         props = base["properties"]
         op = props["action"]["const"]
         for route in ("worksheet", "direct"):
             branch = deepcopy(base)
             fields = branch["properties"]
-            if route == "worksheet":
+            if route == "worksheet" and op != "follow_request":
                 if op not in ("snap", "join", "inspect_edges"):
                     continue
                 sources = props["source"].get("enum", [props["source"].get("const")])
@@ -235,6 +241,15 @@ def routed_schema(obs, canonical):
                     **{k: v for k, v in fields.items() if k != "action"},
                 }
                 branch["required"] = list(fields)
+            elif failures and op in ("snap", "join"):
+                # A priced solo branch has a single source. Keep every legal target
+                # and append the actor's actual negative receipt before approval.
+                source = props["source"]["const"]
+                targets = fields["target"]["enum"]
+                for i, token in enumerate(targets):
+                    pair = frozenset((source, token.split("|")[0]))
+                    if pair in failures:
+                        targets[i] = f"{token}|prior_exact=false@{failures[pair]}"
             branch["properties"] = {"route": {"const": route}, **fields}
             branch["required"] = ["route", *branch["required"]]
             routes.append(branch)
@@ -246,6 +261,8 @@ def decode_routed(wire, obs):
 
     route = wire["route"]
     body = {k: v for k, v in wire.items() if k != "route"}
+    if body["action"] == "follow_request":
+        return body
     if route == "direct":
         return decode_reply(body) if obs.get("combined_solo_turn") else body
     a, encoded = body["pair"].split(">", 1)
