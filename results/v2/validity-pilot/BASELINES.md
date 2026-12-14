@@ -8,22 +8,22 @@ Each row covers ten planned independent fractures. Counts reflect completed file
 | 1x10 | first | 10 / 10 | 10 | 10 | 100.0% |
 | 1x10 | dimensions | 10 / 10 | 10 | 10 | 100.0% |
 | 1x10 | uniform-physical | 10 / 10 | 10 | 0 | 1.4% |
-| 2x20 | model | 0 / 10 | 0 | 0 | — |
+| 2x20 | model | 10 / 10 | 10 | 0 | 0.0% |
 | 2x20 | first | 10 / 10 | 10 | 2 | 70.0% |
 | 2x20 | dimensions | 10 / 10 | 10 | 2 | 70.0% |
 | 2x20 | uniform-physical | 10 / 10 | 10 | 0 | 0.6% |
-| 1x20 | model | 0 / 10 | 0 | 0 | — |
+| 1x20 | model | 1 / 10 | 1 | 0 | 0.0% |
 | 1x20 | first | 10 / 10 | 10 | 3 | 68.8% |
 | 1x20 | dimensions | 10 / 10 | 10 | 3 | 68.8% |
 | 1x20 | uniform-physical | 10 / 10 | 10 | 0 | 1.2% |
 | 1x45 | model | 0 / 10 | 0 | 0 | — |
-| 1x45 | first | 2 / 10 | 2 | 0 | 16.7% |
-| 1x45 | dimensions | 2 / 10 | 2 | 0 | 16.7% |
-| 1x45 | uniform-physical | 2 / 10 | 2 | 0 | 0.0% |
+| 1x45 | first | 10 / 10 | 10 | 0 | 21.4% |
+| 1x45 | dimensions | 10 / 10 | 10 | 0 | 21.4% |
+| 1x45 | uniform-physical | 10 / 10 | 10 | 0 | 0.0% |
 | 5x30 | model | 0 / 10 | 0 | 0 | — |
-| 5x30 | first | 0 / 10 | 0 | 0 | — |
-| 5x30 | dimensions | 0 / 10 | 0 | 0 | — |
-| 5x30 | uniform-physical | 0 / 10 | 0 | 0 | — |
+| 5x30 | first | 10 / 10 | 10 | 0 | 38.1% |
+| 5x30 | dimensions | 10 / 10 | 10 | 0 | 38.1% |
+| 5x30 | uniform-physical | 10 / 10 | 10 | 0 | 1.5% |
 
 ## Elementary solo comparison
 
@@ -39,6 +39,6 @@ The 60-run topology pilot is on hold. Even winning all remaining elementary solo
 
 ## Data coverage
 
-Scored baseline cells: 106/200. Recorded pre-game failures: 0. Scored live apparatus cells: 0/22. Recorded early apparatus failures: 0.
+Scored baseline cells: 171/200. Recorded pre-game failures: 0. Scored live apparatus cells: 22/22. Recorded early apparatus failures: 0.
 
 [Per-game scores](baseline-scores.jsonl) · [Behavior and delivered messages](baseline-behavior.jsonl) · [Model apparatus checks](apparatus-model.jsonl) · [Early failures](baseline-failures.jsonl)
