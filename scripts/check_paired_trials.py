@@ -431,7 +431,9 @@ def replay(log, asset, public, notes, previous_header):
                     manifest=meta,
                     sample_turns=meta.get("proposal_limit", original[-1]["decisions"]
                                           if original[-1]["stop"] == "sample_complete" else None),
+                    replay_discarded=any(r.get("discarded_epoch") for r in original if r["type"]=="admission_closed"),
                     replay_unadmitted=next((r.get("unadmitted", []) for r in original if r["type"]=="admission_closed"), []),
+                    replay_wall_time=next((r["time"] for r in original if r["type"] == "admission_closed"), None),
                     replay_wall_stop=next((r["decisions"] for r in original if r["type"]=="admission_closed"), None),
                 )
         finally:

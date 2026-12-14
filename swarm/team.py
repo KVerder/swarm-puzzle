@@ -23,6 +23,18 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
     )
 
 
+def current_protocol(**options):
+    """Explicit opt-in for new games. Keep the historical protocol replayable."""
+    return dict(protocol(**options), admission_revision=2)
+
+
+def matched_profile(assistance, notebook_revision):
+    profile = current_protocol(assistance=assistance)
+    del profile["communication"]  # assigned independently in each cell
+    profile["notebook_revision"] = notebook_revision
+    return profile
+
+
 class AdmissionError(ValueError):
     """Recoverable failure of a previously advertised action."""
 

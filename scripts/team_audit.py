@@ -20,7 +20,8 @@ def check_identity(folder, header, asset, public):
         path = folder.parent / "study.json"
     if not path.is_file() or digest(path.read_bytes()) != meta.get("study_hash"):
         raise ValueError("missing or changed study identity")
-    settings = read(path)["settings"]
+    identity = read(path)
+    settings = identity["settings"]
     keys = settings.get("fixtures", settings.get("fractures"))
     fixture = keys[meta["iteration"] - 1]
     if any(meta.get(k) != v for k, v in fixture.items()):
@@ -30,6 +31,22 @@ def check_identity(folder, header, asset, public):
         from scripts.network_study import trial_manifest
         from types import SimpleNamespace
 
+        if "protocol" not in settings:
+            # Before explicit pins, the study fingerprint included every swarm
+            # module. Threading first shipped with swarm/messaging.py.
+            sources = identity["sources"]
+            if "swarm/team.py" not in sources:
+                raise ValueError("missing historical team source identity")
+            profile = team.protocol(assistance=settings["assistance"])
+            del profile["communication"]
+            profile["notebook_revision"] = settings.get("notebook_revision", 2)
+            if "swarm/messaging.py" not in sources:
+                del profile["messaging_revision"]
+            settings = dict(settings, protocol=profile)
+        elif settings["protocol"] != team.matched_profile(
+            settings["assistance"], settings.get("notebook_revision", 2)
+        ):
+            raise ValueError("unsupported study protocol")
         cells = [c for c in settings["cells"] if all(meta.get(k) == v for k, v in c.items())]
         if len(cells) != 1 or meta != trial_manifest(
             SimpleNamespace(**settings), cells[0], fixture, meta["study_hash"]
@@ -74,7 +91,8 @@ def verify_ledger(path, records, plans, reflections=()):
         from swarm.messaging import expand_history
         obs = json.loads(attempt["request"]["messages"][1]["content"])
         a = obs["agent"]
-        if (not closure or not header["manifest"].get("workbench_horizon_s")
+        if (not closure or not (header["manifest"].get("workbench_horizon_s")
+                                or header["manifest"].get("admission_revision") == 2)
                 or type(a) is not int or not 0 <= a < header["agents"] or a in late_actors
                 or obs["simulated_seconds"] != round(closure["time"], 2)
                 or obs["action_history"]["turns"] != seen_turns[a]
@@ -100,6 +118,8 @@ def verify_ledger(path, records, plans, reflections=()):
         if e["type"] in ("decision", "model_error"):
             seen_turns[e["agent"]] += 1
         if e["type"] == "admission_closed" and "unadmitted" in e:
+            if header["manifest"].get("admission_revision") == 2 and not e.get("discarded_epoch"):
+                raise ValueError("late calls without a discarded epoch")
             for attempt in e["unadmitted"]:
                 add_late(attempt, e)
         if e["type"] == "decision":

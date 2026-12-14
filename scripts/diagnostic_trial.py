@@ -36,7 +36,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
     n = game or (config.fracture if config.uses_fixture_selector else 1)
     label = f"{n:02}"
     asset = private / f"fracture-{label}"
-    entry = rows(root / "fractures.jsonl")[n - 1]
+    ledger = rows(root / "fractures.jsonl")
+    entry = ledger[n - 1]
     if config.puzzle_seed is not None and entry["seed"] != config.puzzle_seed + n - 1:
         raise ValueError("prepared fracture differs from the requested puzzle seed")
     data = (root / f"observations-{label}.json").read_bytes()
@@ -87,7 +88,7 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
     if grounded is None:
         grounded = 3 if solo else 9
     if modern:
-        contract.update(team.protocol(assistance=config.search_assistance, communication=config.communication))
+        contract.update(team.current_protocol(assistance=config.search_assistance, communication=config.communication))
         if game is not None:
             contract["notebook_revision"] = first_manifest["notebook_revision"] if resume else 3
     combined = combined or (solo and grounded >= 3)
@@ -105,7 +106,19 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         contract["workbench_horizon_s"] = config.simulated_seconds
     goal.update(contract)
     from swarm.fixtures import load_entry
-    fixtures = [load_entry(root, private, e, i) for i,e in enumerate(rows(root / "fractures.jsonl"),1)]
+    if resume:
+        # Each invocation runs one game. The first invocation validated every
+        # asset. Re-bind the active game against those immutable hashes.
+        fixtures = json.loads((out / "study.json").read_bytes())["settings"]["fractures"]
+        if len(ledger) != len(fixtures) or any(
+            any(pinned.get(k) != v for k, v in raw.items())
+            for pinned, raw in zip(fixtures, ledger, strict=True)
+        ):
+            raise ValueError("fixture list changed during series")
+        if load_entry(root, private, fixtures[n-1], n) != fixtures[n-1]:
+            raise ValueError("active fixture differs from series")
+    else:
+        fixtures = [load_entry(root, private, e, i) for i, e in enumerate(ledger, 1)]
     entry = fixtures[n-1]
     metadata = paired_trials.record_model(host, out, resume=resume)
     settings = {k:v for k,v in preview["config"].items() if k != "fracture"}
@@ -185,7 +198,9 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
             (out / f"{prefix}-{label}.json").write_text(json.dumps(records, indent=1))
             return records
 
+        planning_start = time.monotonic()
         plans = summaries("before", previous, {}, [])
+        planning_end = time.monotonic()
         strategy = [r["strategy"] for r in plans]
         manifest = {
             **entry, "study_hash": study_hash,
@@ -244,7 +259,7 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                     None,
                     pool,
                     stream,
-                    (start if config.simulated_seconds is not None else time.monotonic()) + config.decision_seconds,
+                    (planning_start if config.simulated_seconds is not None else time.monotonic()) + config.decision_seconds,
                     observe_event=live.record, discarded_attempts=discarded_attempts,
                     call_log=out / "calls.jsonl",
                     strategies=strategy,
@@ -255,7 +270,9 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         events = rows(log)
         # Preserve the measured endpoint even if a later reflection or render fails.
         (out / f"gameplay-{label}.json").write_text(json.dumps(score, indent=2))
+        reflection_start = time.monotonic()
         reflections = summaries("after", strategy, score, events)
+        reflection_end = time.monotonic()
     for a, r in enumerate(reflections):
         iteration = n if series else 1
         record_skill(out, a, iteration, strategy[a], r["strategy"])
@@ -280,6 +297,9 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         tokens=usage,
         total_tokens=sum(usage.values()),
         cumulative_tokens=previous_total + sum(usage.values()),
+        preflight_seconds=round(planning_start - start, 3),
+        planning_seconds=round(planning_end - planning_start, 3),
+        reflection_seconds=round(reflection_end - reflection_start, 3),
         compute_seconds=round(time.monotonic() - start, 3),
         scored=not series or n == length,
     )

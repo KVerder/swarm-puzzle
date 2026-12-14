@@ -47,6 +47,10 @@ def identity(settings):
 
 
 def pin(path, settings, resume=False):
+    if "cells" in settings:
+        from .team import matched_profile
+        profile = matched_profile(settings["assistance"], settings.get("notebook_revision", 2))
+        settings = dict(settings, protocol=profile)
     data = json.dumps(identity(settings), sort_keys=True, indent=2)
     if resume:
         if not path.exists() or data != path.read_text():
@@ -176,6 +180,9 @@ def trajectory_digest(records):
     normalized = []
     for e in records[1:]:
         item = {k: v for k, v in e.items() if k not in ("attempt", "wall_seconds")}
+        if "unadmitted" in item:
+            # UUIDs, timing and raw backend packets are not physical transitions.
+            item["unadmitted"] = [a["identity"] for a in item["unadmitted"]]
         if "reply" in item:
             item["reply"] = {k: v for k, v in item["reply"].items() if k != "_audit"}
         normalized.append(item)

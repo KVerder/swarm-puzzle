@@ -292,7 +292,9 @@ def trial(
     strategies=None,
     manifest=None,
     replay_wall_stop=None,
+    replay_wall_time=None,
     replay_unadmitted=(),
+    replay_discarded=False,
     observe_completion=None,
     observe_event=None,
     discarded_attempts=None,
@@ -305,6 +307,8 @@ def trial(
         raise ValueError("invalid fit noise")
     config = manifest or {}
     hard_end = config.get("workbench_horizon_s", math.inf)
+    strict = config.get("admission_revision") == 2
+    enforce_deadline = strict or math.isfinite(hard_end)
     world_seed = config.get("world_seed", seed)
     modern = config.get("scheduler_revision") == 2
     if modern and not (config.get("full_actions") and config.get("action_contract_revision")
@@ -358,6 +362,7 @@ def trial(
     evidence = [{} for _ in range(count)]
     threaded = modern and config.get("messaging_revision") == 2
     late_batch = list(replay_unadmitted)
+    discarded_epoch = False
     from swarm.messaging import Inbox
     inbox = [Inbox(lambda: clock) if threaded else [] for _ in range(count)]
     turns = [0] * count
@@ -495,6 +500,16 @@ def trial(
         else "independent-face-addressing-v1",
         manifest=manifest,
     )
+
+    def dispatch(identity, obs, timeout):
+        # The executor can have fewer workers than players. Recheck here, not
+        # just when queueing, and never log a request that was not issued.
+        if enforce_deadline and math.isfinite(deadline):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("decision window closed before dispatch")
+            timeout = min(timeout, remaining)
+        return model_calls.traced(call_log, "decision", identity, policy or ask, host, obs, timeout)
 
     def resolve_batch(proposals):
         """Commit a seeded ordering of a frozen epoch. No inference during resolution."""
@@ -748,17 +763,19 @@ def trial(
             queue.advance(clock, busy, reserved, exposed_now, contacts, verify_pair, start_joint)
             retry_at = {a: t for a,t in retry_at.items() if t > clock}
         expired = (
-            sum(turns) >= replay_wall_stop
+            sum(turns) >= replay_wall_stop and (replay_wall_time is None or clock >= replay_wall_time)
             if replay_wall_stop is not None
             else time.monotonic() >= deadline - (2 if decisions is not None and not modern else 0)
         )
         sampled = sample_turns is not None and sum(turns) >= sample_turns
         at_horizon = clock >= config.get("horizon_s", math.inf)
-        if admitting and (expired or sampled or at_horizon):
+        rebuilding = replay_discarded and expired and not discarded_epoch
+        if admitting and (expired or sampled or at_horizon) and not rebuilding:
             admitting = False
             reason = "sample_complete" if sampled else "horizon" if at_horizon else "wall_deadline"
             if decisions is None or modern:
                 write("admission_closed", decisions=sum(turns), time=clock,
+                      **({"discarded_epoch": True} if strict and discarded_epoch else {}),
                       **({"unadmitted": late_batch} if threaded and late_batch else {}))
             if not events and not (queue and queue.bookings):
                 break
@@ -919,18 +936,32 @@ def trial(
                 observation["actions"] = sorted({b["properties"]["action"]["const"] for b in schema["anyOf"]})
                 if not observation["actions"]:
                     continue
+            if rebuilding:
+                pending.append((agent, observation))
+                continue
             timeout = 35 if decisions is None or modern else min(35, max(1, deadline - time.monotonic() - 2))
-            if math.isfinite(hard_end) and math.isfinite(deadline):
-                timeout = min(timeout, max(0.01, deadline - time.monotonic()))
             pending.append((agent, held, exposed, observation, pool.submit(
-                model_calls.traced, call_log, "decision", f"{seed}.{agent}.{turns[agent]+1}",
-                policy or ask, host, observation, timeout)))
+                dispatch, f"{seed}.{agent}.{turns[agent]+1}", observation, timeout)))
+        if rebuilding:
+            # Reconstruct the frozen observations (including wake notifications)
+            # without running any model or allowing a rejected epoch to mutate play.
+            if not pending or not strict:
+                raise ValueError("unexpected discarded epoch")
+            offered = dict(pending)
+            for packet in late_batch:
+                actor = int(packet["identity"].split(".")[1])
+                if actor not in offered or packet["request"] != decision_request(offered.pop(actor)):
+                    raise ValueError("discarded decision differs from frozen observation")
+            discarded_epoch = True
+            continue
         rng.shuffle(pending)
         proposals = team.collect(pending, modern)
-        if proposals and math.isfinite(hard_end) and time.monotonic() >= deadline:
+        if proposals and enforce_deadline and time.monotonic() >= deadline:
             # The simultaneous decision batch missed admission. All wire calls remain in calls.jsonl.
             late_batch = [getattr(error, "attempt", {}) if error else reply.get("_audit", {})
                           for _, _, _, _, reply, error in proposals]
+            discarded_epoch = True
+            late_batch = [packet for packet in late_batch if packet]
             if discarded_attempts is not None:
                 discarded_attempts.extend(late_batch)
             continue

@@ -269,7 +269,7 @@ def run(
         raise ValueError("ten unique validated fractures required")
     if not full and (graph_file or graph != "ring"):
         raise ValueError("the legacy limited interface supports only a ring")
-    profile = team.protocol() if full and agents > 1 and request_revision >= 2 and summary_mode == "natural" else {}
+    profile = team.current_protocol() if full and agents > 1 and request_revision >= 2 and summary_mode == "natural" else {}
     network = {"graph": graph, "graph_seed": graph_seed}
     if graph_file:
         specification = json.loads(graph_file.read_text())
@@ -414,6 +414,8 @@ def run(
                 phases = dict(planning=pre if full else [], reflection=reflections,
                               decision=[r["reply"]["_audit"] if r["type"] == "decision" else r.get("attempt", {})
                                         for r in events if r["type"] in ("decision", "model_error")])
+                phases["decision"].extend(a for e in events if e["type"] == "admission_closed"
+                                          for a in e.get("unadmitted", []))
                 tokens, unknown = model_calls.usage(phases)
                 score["calls_with_unknown_usage"] = unknown
                 total = sum(tokens.values())

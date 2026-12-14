@@ -76,8 +76,9 @@ def trial_manifest(args, cell, entry, study_hash):
     live = policy == "model"
     each = getattr(args, "per_agent", None)
     horizon = getattr(args, "horizon", None)
-    profile = team.protocol(communication=cell["communication"], assistance=args.assistance)
-    profile["notebook_revision"] = getattr(args, "notebook_revision", 2)
+    profile = getattr(args, "protocol", None)
+    if profile is None:
+        profile = team.matched_profile(args.assistance, getattr(args, "notebook_revision", 2))
     objective = (
         "Maximize the number of correctly attached loose pieces by the end of the team's "
         f"{args.proposals} decision budget."
@@ -91,7 +92,7 @@ def trial_manifest(args, cell, entry, study_hash):
     return dict(
         **entry,
         **cell,
-        **{k: v for k, v in profile.items() if k != "communication"},
+        **profile,
         graph="prescribed",
         full_actions=True,
         motion_revision=3,
@@ -226,6 +227,8 @@ def summarize(records, planning, cell, asset, public, elapsed):
         if live
         else []
     )
+    discarded = [a for e in records if e["type"] == "admission_closed" for a in e.get("unadmitted", [])]
+    attempts.extend(discarded)
     usage, unknown = model_calls.usage(dict(planning=planning, decision=attempts))
     return dict(
         **cell,
@@ -239,6 +242,7 @@ def summarize(records, planning, cell, asset, public, elapsed):
         horizon=horizon,
         restricted_seconds=restricted,
         **exposure(records),
+        **({"calls_after_deadline": len(discarded)} if meta.get("admission_revision") == 2 else {}),
         additions_per_1000_tokens=1000 * endpoint / sum(usage.values())
         if sum(usage.values()) and not unknown
         else None,

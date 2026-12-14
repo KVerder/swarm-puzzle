@@ -89,7 +89,7 @@ def test_distinct_speed_and_completion_effects():
         study.contrasts(data[:-1])
 
 
-def mock_play(puzzle, tmp_path, monkeypatch, *, invalid=False, cap=18, stop=None):
+def mock_play(puzzle, tmp_path, monkeypatch, *, invalid=False, cap=18, stop=None, late=False):
     root, asset, entry = puzzle
     folder = tmp_path / "study"
     folder.mkdir()
@@ -101,12 +101,17 @@ def mock_play(puzzle, tmp_path, monkeypatch, *, invalid=False, cap=18, stop=None
     key = pin(folder / "study.json", dict(cells=design, fixtures=[entry], model=model, **config))
     args = SimpleNamespace(root=root, private=asset.parent, host="http://mock.invalid", **config)
 
+    now = [0.0]
+
     def backend(req, timeout):
         body = json.loads(req.data)
         obs = json.loads(body["messages"][1]["content"])
         if "team_score" in obs:
             assert set(body["format"]["properties"]) == {"future_plan"}
             reply = dict(future_plan="Relay observations.")
+        elif late:
+            now[0] = 45.0
+            reply = dict(action="message", to="all", message="too late")
         elif invalid:
             reply = dict(action="fabricated")
         elif obs["agent"] < 4 and obs["action_history"]["turns"] == 0:
@@ -123,6 +128,9 @@ def mock_play(puzzle, tmp_path, monkeypatch, *, invalid=False, cap=18, stop=None
 
     folder = folder / "cell"
     with monkeypatch.context() as m:
+        if late:
+            m.setattr(pilot, "time", SimpleNamespace(monotonic=lambda: now[0]))
+            m.setattr(study, "time", pilot.time)
         m.setattr(pilot, "urlopen", backend)
         m.setattr(paired_trials, "urlopen", backend)
         if stop:
@@ -209,3 +217,42 @@ def test_modern_inspection_rank():
     counts, _, ranks, _, _ = audit([line(sheet("1.0>3.1")), line(sheet("1.0>4.1")), line(sheet()), line({})])
     assert ranks == {1: 1}
     assert counts["empty_page"] == counts["pair_off_page"] == counts["worksheet_disabled"] == 1
+
+
+@pytest.mark.parametrize("cap", [1, None])
+def test_late_epoch_is_atomic_counted_and_replayable(puzzle, tmp_path, monkeypatch, cap):
+    score, folder = mock_play(puzzle, tmp_path, monkeypatch, cap=cap, late=True)
+    root, asset, _ = puzzle
+    log = folder / "trial.jsonl"
+    events = rows(log)
+    assert [e["type"] for e in events] == ["header", "admission_closed", "final"]
+    assert score["decisions"] == 0 and score["stop"] == "wall_deadline"
+    assert not score["exposure_ok"] and events[1]["discarded_epoch"]
+    late = events[1]["unadmitted"]
+    assert len(late) == score["calls_after_deadline"] > 0
+    assert score["usage"]["decision_input"] == 5 * len(late)
+    notes = [p["strategy"] for p in json.loads((folder / "plans.json").read_text())]
+    public = json.loads((root / "observations-01.json").read_text())
+    replay(log, asset, public, notes, None)
+    events[0]["manifest"].pop("admission_revision")
+    log.write_text("".join(json.dumps(e) + "\n" for e in events))
+    with pytest.raises(ValueError, match="matched study"):
+        replay(log, asset, public, notes, None)
+
+
+def test_legacy_solo_archive_replays_with_original_contract(tmp_path):
+    import tarfile
+    from pathlib import Path
+
+    public, private = tmp_path / "public", tmp_path / "private"
+    paired_trials.prepare_fractures(public, private, 630000, count=1, shard_count=10)
+    game = tmp_path / "game"
+    game.mkdir()
+    archive = Path("results/v2/validity-pilot/solo-10-live.tar.gz")
+    with tarfile.open(archive) as bundle:
+        for name in ("study.json", "model.json", "game/trial.jsonl", "game/calls.jsonl", "game/plans.json"):
+            (tmp_path / name).write_bytes(bundle.extractfile("01/model/" + name).read())
+    notes = [p["strategy"] for p in json.loads((game / "plans.json").read_text())]
+    obs = json.loads((public / "observations-01.json").read_text())
+    header, _, _ = replay(game / "trial.jsonl", private / "fracture-01", obs, notes, None)
+    assert "messaging_revision" not in header["manifest"]
