@@ -216,3 +216,18 @@ def test_live_schematic_uses_only_confirmed_placements(tmp_path):
     observer.record("final", dict(correct=2, stop="wall_deadline", elapsed_sim_seconds=.55))
     LiveGame(tmp_path, 2, *params)
     assert snapshot()["game"] == 2 and snapshot()["placed"] == [] and snapshot()["events"] == []
+
+
+def test_barabasi_albert_preview_and_default_sweep():
+    import networkx as nx
+    from scripts.topology_sweep import TOPOLOGIES, make_graph
+
+    family = "barabasi_albert"
+    assert family in TOPOLOGIES
+    for n in (1, 2):
+        assert nx.utils.graphs_equal(make_graph(family, n, seed=17), nx.path_graph(n))
+    for target, m in ((.1, 1), (.3, 2), (.45, 4)):
+        config = Experiment(agents=14, graph=family, seed=17, density=target)
+        expected = nx.barabasi_albert_graph(14, m, seed=17)
+        assert nx.utils.graphs_equal(config.network(), expected)
+        assert config.preview()["edges"] == sorted(sorted(edge) for edge in expected.edges)

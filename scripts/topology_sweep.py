@@ -21,13 +21,18 @@ from swarm.asset import load_puzzle
 from swarm.baselines import run
 from swarm.engine import EngineConfig, World
 from swarm.fitcache import FitCache
+from swarm.graphs import GRAPHS, make_graph as model_graph
 from swarm.pooling import PoolAgent
 from swarm.runlog import RunLogger
 
-TOPOLOGIES = ["empty", "ring", "lattice4", "smallworld", "star", "complete"]
+TOPOLOGIES = ["empty", "ring", "lattice4", "smallworld", "barabasi_albert", "star", "complete"]
 
 
-from swarm.graphs import GRAPHS, make_graph  # noqa: E402,F401  (all models: swarm/graphs.py)
+def make_graph(name, n, seed=0):
+    if name == "barabasi_albert" and n in (1, 2):
+        # These team sizes have only one possible connected graph.
+        return nx.path_graph(n)
+    return model_graph(name, n, seed)
 
 
 def one(job):
@@ -59,7 +64,7 @@ def one(job):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--puzzle", default="build/p100_h0_s1")
-    ap.add_argument("--topo", nargs="+", default=TOPOLOGIES)
+    ap.add_argument("--topo", nargs="+", choices=GRAPHS, default=TOPOLOGIES)
     ap.add_argument("--agents", type=int, default=10)
     ap.add_argument("--noise", type=float, nargs="+", default=[0.2, 0.3])
     ap.add_argument("--z", type=float, nargs="+", default=[1.0, 2.0])

@@ -34,6 +34,8 @@ During play, **Live assembly** shows the current fracture and communication grap
 
 Only the last game determines the experiment score. Once rendering finishes, click **Watch final 3D replay**. The video also stays in **Final 3D replays**. An unfinished vase still gets a replay.
 
+For a hub-forming network, select **Barabási–Albert (preferential attachment)**. The workbench chooses the number of links each arriving agent makes to approximate the target density. The preview shows the realized density. The rule-based topology and physical sweeps also include this family by default.
+
 **Network seed** controls random graph generation. **Puzzle seed** sets the first fracture seed and also seeds assignment, starting poses, comparison noise and scheduling tie breaks. Subsequent games use consecutive seeds. Leave it blank for the reproducible default series, or to select an archived fracture in a single 30-shard game. Repeating a configuration reproduces its initial setups. The compute deadline can still affect the number of decisions. Target density and rewiring only apply to graph families that use them.
 
 The first trial prepares and caches its fixtures outside the checkout under `$XDG_CACHE_HOME/swarm-puzzle/fixtures-v1` (default `~/.cache/swarm-puzzle/fixtures-v1`). Later runs reuse them. The Linux trial runner requires Bubblewrap and the pinned local Ollama Mistral model. Preview and archived replays work without them. For prebuilt fixture directories, pass both paths to `./gui PUBLIC_FIXTURES PRIVATE_ASSETS`.
