@@ -1,0 +1,540 @@
+{
+  "score": {
+    "trial": 5,
+    "correct": 7,
+    "total": 7,
+    "decisions": 114,
+    "work_seconds": 35.466,
+    "elapsed_sim_seconds": 7.396,
+    "wall_seconds": 103.485,
+    "stop": "solved",
+    "solve_seconds": 7.395751,
+    "tokens": {
+      "planning_input": 18150,
+      "planning_output": 503,
+      "reflection_input": 34625,
+      "reflection_output": 777,
+      "decision_input": 439415,
+      "decision_output": 3545
+    },
+    "total_tokens": 497015,
+    "cumulative_tokens": 497015,
+    "compute_seconds": 167.161,
+    "scored": true
+  },
+  "replay": {
+    "turns_with_incoming_requests": 38,
+    "decisions": 114,
+    "rejected": 1,
+    "fits": 52,
+    "crossings": 0,
+    "snaps": 7,
+    "wrong_attempts_later_corrected": 0,
+    "completed_request_collaboration": 9,
+    "completed_follow_request": 45,
+    "completed_fit": 52,
+    "completed_snap": 7,
+    "initial_legal_snaps": 363,
+    "initial_correct_snap_options": 11,
+    "tested_sibling_measurements": 7,
+    "distinct_fit_readings": 52,
+    "requests_presented_to_recipient": 8,
+    "addressable_fit_pairs_across_turns": 1597,
+    "addressable_snap_pairs_across_turns": 1597
+  },
+  "terminal_digest": "d03443c1b9a4458755f9c99ff59e03ec8d08b14844c93ee9dd538af615a7f779",
+  "network": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      9
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      8,
+      9
+    ]
+  ],
+  "held_shards": {
+    "0": 1,
+    "1": 1,
+    "2": 1,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 1
+  },
+  "discovery": {
+    "trial": 5,
+    "counts": {
+      "turns_with_compare_request": 0,
+      "observations_checked": 114,
+      "collaboration_proposals_delivered": 9,
+      "sender_notifications_elected": 0,
+      "local_request_subscriptions": 45,
+      "noisy_at_or_above_0.8": 7,
+      "noise_flipped_0.8_classification": 0,
+      "measurements": 52,
+      "selected_snaps": 7,
+      "physical_snaps": 7,
+      "physical_snaps_after_own_high_reading": 7,
+      "correct_snaps": 7,
+      "empty_openings_checked": 10,
+      "distinct_tested_pairs": 52,
+      "pairs_tested_by_multiple_agents": 0,
+      "unique_requests": 9,
+      "unique_comparison_requests": 0
+    },
+    "threshold_cells": {
+      "sibling_clean_1_reported_1": 7,
+      "different_clean_0_reported_0": 45
+    },
+    "decisions_by_agent": {
+      "5": 9,
+      "8": 8,
+      "6": 15,
+      "7": 8,
+      "2": 8,
+      "4": 15,
+      "3": 11,
+      "0": 16,
+      "9": 8,
+      "1": 16
+    },
+    "tagged_relays": [],
+    "snap_evidence": [
+      {
+        "decision_id": "4.3.2",
+        "agent": 3,
+        "pair": [
+          "5.0",
+          "1.5"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9768,
+        "clean": 0.9996557212214484,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.2.2",
+        "agent": 2,
+        "pair": [
+          "9.1",
+          "3.3"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9182,
+        "clean": 0.9997062861139432,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.5.3",
+        "agent": 5,
+        "pair": [
+          "4.6",
+          "6.0"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9983,
+        "clean": 0.9997163461761187,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.6.11",
+        "agent": 6,
+        "pair": [
+          "2.0",
+          "4.3"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 0.9009,
+        "clean": 0.9997093038438765,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.4.12",
+        "agent": 4,
+        "pair": [
+          "0.0",
+          "6.2"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997093015694324,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.0.14",
+        "agent": 0,
+        "pair": [
+          "8.0",
+          "4.4"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9996994015613728,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      },
+      {
+        "decision_id": "4.1.16",
+        "agent": 1,
+        "pair": [
+          "7.1",
+          "1.2"
+        ],
+        "exact_match": true,
+        "prior_visible_reading": 1.0,
+        "clean": 0.9997109053623348,
+        "threshold": 0.8,
+        "noise_raised_reading_across_threshold": false,
+        "known_exact_failure": false
+      }
+    ]
+  },
+  "motion": {
+    "trial": 5,
+    "state_digest": "d03443c1b9a4458755f9c99ff59e03ec8d08b14844c93ee9dd538af615a7f779",
+    "counts": {
+      "request_collaboration": 9,
+      "follow_request": 45,
+      "fit": 52,
+      "verified_comparison_returns": 52,
+      "snap": 7
+    },
+    "wrong_snaps": [],
+    "wrong_attempts_on_later_placed_shards": 0,
+    "paired_comparison_snap_seconds": [
+      [
+        0.6433841398304376,
+        3.57186278322494
+      ],
+      [
+        0.6365190793727665,
+        3.4785009566610117
+      ],
+      [
+        0.6287078531410898,
+        1.9467074059523142
+      ],
+      [
+        0.6232570977620393,
+        1.818965923755843
+      ],
+      [
+        0.6574358515264737,
+        2.9468894996836514
+      ],
+      [
+        0.6461319454197805,
+        3.0847927811206683
+      ],
+      [
+        0.6349938416958678,
+        3.226126391506005
+      ],
+      [
+        0.36029148965371205,
+        3.057040696394632
+      ],
+      [
+        0.36029148965371205,
+        1.8980791540669888
+      ],
+      [
+        0.36029148965371205,
+        2.286889548207406
+      ],
+      [
+        0.36029148965371205,
+        2.5869302185390897
+      ],
+      [
+        0.36029148965371205,
+        3.254480284998919
+      ],
+      [
+        0.36029148965371205,
+        3.0083986715866597
+      ],
+      [
+        0.36029148965371205,
+        2.3768950394799964
+      ],
+      [
+        0.36029148965371205,
+        2.9791519125612984
+      ],
+      [
+        0.36029148965371205,
+        3.253260637079503
+      ],
+      [
+        0.36029148965371205,
+        3.142780283018826
+      ],
+      [
+        0.36029148965371205,
+        2.4418117952099885
+      ],
+      [
+        0.36029148965371205,
+        2.5044052488984514
+      ],
+      [
+        0.36029148965371205,
+        2.6318559721430073
+      ],
+      [
+        0.36029148965371205,
+        2.9164109626352657
+      ],
+      [
+        0.36029148965371205,
+        2.5685584495670386
+      ],
+      [
+        0.36029148965371205,
+        2.5677260945029965
+      ],
+      [
+        0.36029148965371205,
+        3.057883857876824
+      ],
+      [
+        0.36029148965371205,
+        2.8782757205716116
+      ],
+      [
+        0.36029148965371205,
+        2.5047955745285386
+      ],
+      [
+        0.36029148965371205,
+        2.7707113895766367
+      ],
+      [
+        0.36029148965371205,
+        3.1999676725745783
+      ],
+      [
+        0.36029148965371205,
+        3.131840232393747
+      ],
+      [
+        0.36029148965371205,
+        2.7692963955388157
+      ],
+      [
+        0.36029148965371205,
+        2.4987645850934883
+      ],
+      [
+        0.36029148965371205,
+        3.198526936359455
+      ],
+      [
+        0.36029148965371205,
+        3.2742745578653034
+      ],
+      [
+        0.36029148965371205,
+        2.438799462594208
+      ],
+      [
+        0.36029148965371205,
+        2.734300725729279
+      ],
+      [
+        0.36029148965371205,
+        2.9944570797811636
+      ],
+      [
+        0.36029148965371205,
+        3.270762019376328
+      ],
+      [
+        0.36029148965371205,
+        2.691593889347475
+      ],
+      [
+        0.36029148965371205,
+        2.5418535370908875
+      ],
+      [
+        0.36029148965371205,
+        3.2159868811220407
+      ],
+      [
+        0.36029148965371205,
+        1.7898044338870425
+      ],
+      [
+        0.36029148965371205,
+        2.5307885328027604
+      ],
+      [
+        0.36029148965371205,
+        2.7799796928612004
+      ],
+      [
+        0.36029148965371205,
+        1.8839180713731154
+      ],
+      [
+        0.36029148965371205,
+        2.630913519656444
+      ],
+      [
+        0.36029148965371205,
+        2.5441913993730707
+      ],
+      [
+        0.36029148965371205,
+        2.823421445346288
+      ],
+      [
+        0.36029148965371205,
+        2.421119886108251
+      ],
+      [
+        0.36029148965371205,
+        2.7575865832084405
+      ],
+      [
+        0.36029148965371205,
+        1.5703452434842506
+      ],
+      [
+        0.36029148965371205,
+        2.872810274722496
+      ],
+      [
+        0.36029148965371205,
+        1.7055379485021573
+      ]
+    ],
+    "solve_seconds": 7.395750749073907,
+    "lowest_sampled_inspection_vertex_m": 0.004999999999999921
+  },
+  "selected_actions": {
+    "inspect_edges": 53,
+    "request_collaboration": 9,
+    "follow_request": 45,
+    "snap": 7
+  },
+  "most_selected_fit_pairs": [
+    [
+      [
+        "0.0",
+        "6.2"
+      ],
+      2
+    ],
+    [
+      [
+        "4.5",
+        "6.2"
+      ],
+      1
+    ],
+    [
+      [
+        "2.1",
+        "1.2"
+      ],
+      1
+    ],
+    [
+      [
+        "9.1",
+        "3.3"
+      ],
+      1
+    ],
+    [
+      [
+        "5.0",
+        "1.5"
+      ],
+      1
+    ],
+    [
+      [
+        "8.0",
+        "6.4"
+      ],
+      1
+    ],
+    [
+      [
+        "7.1",
+        "6.1"
+      ],
+      1
+    ],
+    [
+      [
+        "0.3",
+        "3.1"
+      ],
+      1
+    ],
+    [
+      [
+        "2.3",
+        "1.3"
+      ],
+      1
+    ],
+    [
+      [
+        "4.6",
+        "6.0"
+      ],
+      1
+    ]
+  ],
+  "chosen_fits_with_prior_reading": 0
+}
