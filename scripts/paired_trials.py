@@ -134,11 +134,14 @@ def reflection_request(
                 "bench join. On this route your strong readings are available for an exact test before "
                 "further searching. Direct mode can always override this plan.")
             request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
-    if score.get("notebook_revision") == 2:
+    if score.get("notebook_revision", 1) >= 2:
         request["messages"][0]["content"] = (
             "Choose your own search settings and a short future_plan for this game or a fresh fracture. "
             "The plan can include how you work with other players. Avoid specific IDs. "
             "Historical evidence must cite your completed events. No threshold forces an action.")
+        if score["notebook_revision"] >= 3:
+            request["messages"][0]["content"] += (" Write test_at_or_above as a decimal string between 0 and 1 inclusive. "
+                "0 is the poorest edge reading and 1 is the strongest. Use one short sentence for future_plan.")
         feedback.pop("choice", None)
         request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
     if score.get("search_assistance") == "off":

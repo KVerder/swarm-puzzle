@@ -77,6 +77,7 @@ def trial_manifest(args, cell, entry, study_hash):
     each = getattr(args, "per_agent", None)
     horizon = getattr(args, "horizon", None)
     profile = team.protocol(communication=cell["communication"], assistance=args.assistance)
+    profile["notebook_revision"] = getattr(args, "notebook_revision", 2)
     objective = (
         "Maximize the number of correctly attached loose pieces by the end of the team's "
         f"{args.proposals} decision budget."
@@ -369,6 +370,7 @@ def run(args):
             cells=design,
             fixtures=fixtures[: args.blocks],
             policy=args.policy,
+            notebook_revision=getattr(args, "notebook_revision", 2),
             assistance=args.assistance,
             proposals=args.proposals,
             per_agent=getattr(args, "per_agent", None),
@@ -448,6 +450,7 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="http://127.0.0.1:11443")
     parser.add_argument("--noise", type=float, default=0.1)
     parser.add_argument("--verify", action="store_true", help="verify existing results without inference")
+    parser.set_defaults(notebook_revision=3)
     args = parser.parse_args()
     if args.verify:
         print(json.dumps(analyze(args.out, args.root, args.private), indent=2))

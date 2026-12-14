@@ -178,3 +178,20 @@ def test_series_memory_delivery_scoring_and_replay(tmp_path, monkeypatch, memory
     scores = runner.rows(output / "scores.jsonl")
     assert [s["scored"] for s in scores] == [False, True]
     assert scores[-1]["cumulative_tokens"] == sum(s["total_tokens"] for s in scores)
+
+
+def test_normalized_threshold_grammar_and_receipt_backed_reflection():
+    from swarm.verified_memory import notebook_response, memory_schema
+    from swarm.action_contract import valid_command
+    import json
+
+    settings = dict(worksheet_order="inventory order", search_location="vase first", future_plan="Look for mates.")
+    schema = memory_schema({}, 3)
+    for invalid in ("5", "50", "-0.1", "1.01", 5):
+        assert not valid_command(dict(settings, test_at_or_above=invalid), schema)
+    for threshold in ("0", "0.00000001", "0.8327", "1.0"):
+        goal = dict(notebook_revision=3, correct=0, total=7, elapsed_sim_seconds=0, solve_seconds=None)
+        plan, _ = notebook_response(json.dumps(dict(settings, test_at_or_above=threshold)), {}, goal, "before", "")
+        assert json.loads(plan.splitlines()[0].removeprefix("Next search settings "))["test_at_or_above"] == float(threshold)
+        retained, flags = notebook_response("malformed", {}, goal, "after", plan)
+        assert retained.startswith(plan) and flags["strategy_source"] == "retained_pretrial_plan"

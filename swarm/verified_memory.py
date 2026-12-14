@@ -97,6 +97,9 @@ def memory_schema(receipts, revision=1, assistance=None):
         "search_location": {"enum": list(LOCATIONS)},
         "test_at_or_above": {"type": "number", "minimum": 0, "maximum": 1},
     }
+    if revision >= 3:
+        # Ollama constrains string grammars but can emit out-of-range JSON numbers.
+        properties["test_at_or_above"] = {"type": "string", "pattern": r"^(0(\.[0-9]+)?|1(\.0+)?)$"}
     if assistance == "off":
         properties = {}
     if revision >= 2:
@@ -120,6 +123,8 @@ def verified_entry(choice, receipts, score, phase):
     lines = []
     if score.get("search_assistance") != "off":
         policy = {k: choice[k] for k in ("worksheet_order", "search_location", "test_at_or_above")}
+        if score.get("notebook_revision", 1) >= 3:
+            policy["test_at_or_above"] = float(policy["test_at_or_above"])
         lines.append("Next search settings " + json.dumps(policy, separators=(",", ":")))
     if "future_plan" in choice:
         lines.append("Private future plan (unverified) " + json.dumps(choice["future_plan"]))
@@ -182,6 +187,9 @@ def notebook_response(raw_text, receipts, score, phase, previous):
         policy = {} if score.get("search_assistance") == "off" else json.loads(
             previous.splitlines()[0].removeprefix("Next search settings ")
         )
+        if "test_at_or_above" in policy and score.get("notebook_revision", 1) >= 3:
+            from decimal import Decimal
+            policy["test_at_or_above"] = format(Decimal(str(policy["test_at_or_above"])), "f")
         choice = {**policy, **({"cite_events": []} if receipts else {})}
         if score.get("notebook_revision", 1) >= 2:
             prefix = "Private future plan (unverified) "
