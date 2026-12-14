@@ -18,6 +18,12 @@
     "recipients": {"type": "array", "items": {"type": "integer", "minimum": 0}}
   },
   "oneOf": [
+    {"properties": {"kind": {"const": "quote"}, "status": {"const": "quoted"},
+      "operation": {"enum": ["inspect_edges", "snap", "join"]},
+      "seconds": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "number", "minimum": 0}}},
+      "required": ["pair", "operation", "seconds"]},
+    {"properties": {"kind": {"const": "browse"}, "status": {"const": "page_changed"}}},
+    {"properties": {"kind": {"const": "withdraw"}, "status": {"const": "withdrawn"}}, "required": ["request"]},
     {"properties": {"kind": {"enum": ["inspect_edges", "accept_compare"]}, "status": {"const": "inspected"}, "similarity_0_to_1": {"type": "number", "minimum": 0, "maximum": 1}, "piece_disposition": {"const": "returned"}}, "required": ["pair", "similarity_0_to_1", "piece_disposition"]},
     {"properties": {"kind": {"enum": ["snap", "join"]}, "status": {"const": "tested"}, "exact_match": {"type": "boolean"}, "piece_disposition": {"enum": ["returned", "attached_to_vase", "joined_on_bench"]}}, "required": ["pair", "exact_match", "piece_disposition"]},
     {"properties": {"kind": {"const": "check"}, "status": {"const": "seam_checked"}, "seam_present": {"type": "boolean"}}, "required": ["pair", "seam_present"]},

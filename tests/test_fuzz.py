@@ -55,6 +55,11 @@ def random_action(w: World, a: int, rng: np.random.Generator, part):
             return ("join", x, int(rng.integers(w.n_faces(x))), y, int(rng.integers(w.n_faces(y))))
         if k < 0.7:
             return ("split", int(rng.choice(held)) if held else any_shard)
+        # Deliberately sample actual seams as well as arbitrary invalid pairs.
+        if k < 0.88:
+            seams = [(u,f,v,g) for u in placed for f,(v,g) in w.mated_faces(u).items()]
+            if seams:
+                return ("check", *seams[int(rng.integers(len(seams)))])
         pl = placed or [any_shard]
         u, v = int(rng.choice(pl)), int(rng.choice(pl))
         return ("check", u, int(rng.integers(6)), v, int(rng.integers(6)))

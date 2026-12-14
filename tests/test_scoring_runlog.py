@@ -134,3 +134,10 @@ def test_log_has_every_action(tmp_path, pz16):
     ticks = [r for r in recs if r["type"] == "tick"]
     assert len(ticks) == w.tick
     assert any("scores" in r for r in ticks)
+
+
+def test_header_only_is_incomplete(tmp_path,pz16):
+    w=World(pz16,nx.path_graph(2),EngineConfig())
+    path=tmp_path/"header.jsonl"
+    RunLogger(path,w,{}).close()
+    assert not replay(path,pz16)[1]

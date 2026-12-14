@@ -1,5 +1,7 @@
 # Swarm puzzle
 
+[Current team protocol and matched network runner](docs/TEAM_HARNESS.md) · [Agent harness sources](docs/HARNESS_SOURCES.md)
+
 LLM agent swarms on static communication networks reassemble a broken 3D vase. The experiment measures how network topology (ring, small-world, scale-free, random, complete) affects the speed, token cost and quality of collective problem-solving.
 
 ![exploded 30-shard puzzle](docs/exploded_30.png)
@@ -28,7 +30,7 @@ PYTHONPATH=. .venv/bin/python scripts/workbench.py runs/llm/communicated-ring /p
 
 The current event-driven protocol tests ten agents on ten different Voronoi fractures, paired across two groups. Each agent chooses its own comparison, exact placement or graph-local communication. Only the strategy group carries summaries across resets. The primary score is the shared simulated time to complete **iteration 10**. A group that does not finish has no solve time. Tokens are metered without a cumulative limit.
 
-The measured configuration for this PC uses ten concurrent 8K contexts on Ollama, a Q8 attention cache, an RTX 3080 and system RAM. The canonical launcher gives each of iterations 1–9 a 32-second decision-admission window and each final iteration 180 seconds, lets admitted actions finish, and applies a 30-minute batch watchdog. Each individual trial is limited to ten minutes of compute. The final 3D recordings use the same two cameras and trajectory logs. [Results, plots and final videos](results/v2/moving-fit/) · [Architecture review and restructuring plan](docs/ARCHITECTURE_REVIEW.md)
+The measured configuration for this PC uses ten concurrent 8K contexts on Ollama, a Q8 attention cache, an RTX 3080 and system RAM. The canonical launcher gives each of iterations 1–9 a 32-second decision-admission window and each final iteration 180 seconds, lets admitted actions finish, and applies a 12,000-second batch safety watchdog. Each trial has an independent admission window. Review the ten-minute compute check when auditing completed games. The final 3D recordings use the same two cameras and trajectory logs. [Results, plots and final videos](results/v2/moving-fit/) · [Architecture review and restructuring plan](docs/ARCHITECTURE_REVIEW.md)
 
 From the checkout on this Linux host, use a new results directory and an owner-only private directory outside the checkout. The isolation launcher needs Bubblewrap, the locally installed pinned Mistral model and its read-only model store.
 

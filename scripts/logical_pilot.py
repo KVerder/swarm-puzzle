@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from swarm import action_contract, assembly_protocol, events as action_events, solo_turn
+from swarm import model_calls, team, action_contract, assembly_protocol, events as action_events, solo_turn
 from swarm.action_history import ActionHistory
 from swarm.disclosures import inventory_reports, validate_references
 from swarm.fit import boundary_score, outline_handedness
@@ -139,6 +139,13 @@ def ask(host, observation, timeout):
         body["options"]["num_predict"] = -1
     if observation.get("solo_diagnostic"):
         body["options"]["num_ctx"] = 16384
+    if observation.get("capability_revision") == 2:
+        body["options"].update(num_ctx=32768, seed=observation.get("model_seed", 42))
+        with model_calls.exchange(host, body, timeout, urlopen) as (raw, audit):
+            command = json.loads(raw)
+            if not action_contract.valid_command(command, body["format"]):
+                raise ValueError("response outside the current command schema")
+            return {**command, "_audit": audit}
     if observation.get("verified_memory", 0) >= 2:
         from swarm.search_workspace import choice_schema, decode_choice, routed_schema, decode_routed
         base = body["format"]
@@ -280,16 +287,31 @@ def trial(
     replay_wall_stop=None,
     observe_completion=None,
     sample_turns=None,
+    call_log=None,
+    policy=None,
 ):
     noise_bound = (manifest or {}).get("fit_noise", 0.1)
     if not 0 <= noise_bound <= 1:
         raise ValueError("invalid fit noise")
-    rng = random.Random(seed)
+    config = manifest or {}
+    modern = config.get("scheduler_revision") == 2
+    if modern and not (config.get("full_actions") and config.get("action_contract_revision")
+                       and config.get("motion_revision", 1) >= 3 and config.get("request_revision", 1) >= 2):
+        raise ValueError("queued scheduling needs moving actions and a request ledger")
+    rng = random.Random(config.get("deal_seed", seed))
     placed = set(public["anchors"])
     shards = [shard for shard in range(public["shards"]) if shard not in placed]
     rng.shuffle(shards)
-    owner = {shard: i % count for i, shard in enumerate(shards)}
-    hands, initial = station_layout(count, owner, seed, geometry)
+    ids = list(range(count))
+    roles, seats = config.get("deal_order", ids), config.get("seats", ids)
+    if sorted(roles) != ids or sorted(seats) != ids:
+        raise ValueError("deal and seat assignments must be permutations")
+    owner = {shard: roles[i % count] for i, shard in enumerate(shards)}
+    hands, initial = station_layout(count, {s: seats[a] for s,a in owner.items()},
+                                    config.get("pose_seed", seed), geometry)
+    hands = {a: hands[seats[a]] for a in ids}
+    if modern:
+        rng = random.Random(config.get("tie_seed", seed))
     descriptors = public["faces"]
     shard_of = {face: int(face.split(".")[0]) for face in descriptors}
     neighbours = {i: sorted({(i - 1) % count, (i + 1) % count} - {i}) for i in range(count)}
@@ -347,19 +369,40 @@ def trial(
             history.record(record_type, fields)
         print(json.dumps({"type": record_type, **fields}), file=log, flush=True)
 
+    queue = team.Rendezvous(table, inbox, write, config.get("request_lifetime_s", 15)) if modern else None
+    retry_at, failures_in_row = {}, [0] * count
+    pages = [{} for _ in range(count)]
+
+    def retry(agent):
+        if modern:
+            failures_in_row[agent] += 1
+            retry_at[agent] = clock + 0.05
+            write("retry", agent=agent, time=clock, eligible=retry_at[agent],
+                  decision_id=f"{seed}.{agent}.{turns[agent]}")
+
     def reject(agent, command, code, reason):
+        retry(agent)
         identity = f"{seed}.{agent}.{turns[agent]}"
         write("rejected", agent=agent, decision_id=identity, time=clock, code=code, reason=reason)
         inbox[agent].append({"type":"action_rejection", "decision_id":identity, "status":"rejected",
                              "code":code, "reason":reason, "submitted":command})
 
-    def schedule(at, record):
+    def schedule(at, record, identity=None):
         if current:
             actor = record["agent"]
-            record = action_events.admit(record, len(actions), f"{seed}.{actor}.{turns[actor]}")
+            record = action_events.admit(record, len(actions), identity or f"{seed}.{actor}.{turns[actor]}")
         heapq.heappush(events, (at, len(actions), record))
         actions.append(record)
         write("scheduled", **record)
+
+    def start_joint(record, outcome, identity):
+        nonlocal work
+        reserved.update(record["locks"])
+        busy.update(record["participants"])
+        duration = record["duration"]
+        snap_results[record["agent"]] = outcome
+        work += duration
+        schedule(clock + duration, dict(record, start=clock, end=clock+duration), identity)
 
     def verify_pair(action, pair, agent):
         verifier.stdin.write(
@@ -374,7 +417,7 @@ def trial(
         shard, idx = map(int, face.split("."))
         desc = descriptors[face]
         area, perimeter = perceived_dimensions(
-            seed, agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
+            config.get("noise_seed", seed), agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
         )
         return [face, area, perimeter]
 
@@ -403,10 +446,11 @@ def trial(
     inventories = [{f: inventory_row(agent, f) for f in faces} for agent in range(count)]
 
     if moving:
+        table.visible_placement = config.get("movement_revision", 4 if modern else 3) >= 4
         table.structured_receipts = bool(manifest.get("action_contract_revision"))
         table.private_benches = manifest.get("inventory_visibility") == "communicated"
         table.inventory = inventories
-        table.request_interface = manifest.get("verified_memory", 0)
+        table.request_interface = 8 if modern else manifest.get("verified_memory", 0)
         table.request_ledger = manifest.get("request_revision", 1) >= 2
     write(
         "header",
@@ -429,7 +473,12 @@ def trial(
         else "independent-face-addressing-v1",
         manifest=manifest,
     )
-    while len(placed) < public["shards"] or (full and events):
+    while len(placed) < public["shards"] or (full and events) or (queue and queue.bookings):
+        if modern:
+            table.now = clock
+            exposed_now = [f for f in faces if shard_of[f] in placed and f not in occupied and f not in reserved]
+            queue.advance(clock, busy, reserved, exposed_now, contacts, verify_pair, start_joint)
+            retry_at = {a: t for a,t in retry_at.items() if t > clock}
         expired = (
             sum(turns) >= replay_wall_stop
             if replay_wall_stop is not None
@@ -441,15 +490,21 @@ def trial(
             reason = "sample_complete" if sampled else "wall_deadline"
             if decisions is None:
                 write("admission_closed", decisions=sum(turns), time=clock)
-            if not events:
+            if not events and not (queue and queue.bookings):
                 break
         if moving:
             table.now = clock
         pending = []
-        for agent in range(count):
+        order = list(range(count))
+        if modern and sample_turns is not None and sample_turns-sum(turns) < count:
+            random.Random(f"{config.get('tie_seed',seed)}-{sum(turns)}").shuffle(order)
+        for agent in order:
+            if modern and sample_turns is not None and sum(turns)+len(pending)>=sample_turns:
+                break
             if (
                 not admitting
                 or agent in busy
+                or (modern and (agent in queue.waiting or agent in retry_at or failures_in_row[agent] >= 3))
                 or (decisions is not None and turns[agent] >= decisions)
                 or len(placed) == public["shards"]
             ):
@@ -490,7 +545,7 @@ def trial(
             if full:
                 observation.update(table.observed(agent, reserved, occupied, contacts))
                 if moving and table.private_benches:
-                    observation["inventory_reports"] = inventory_reports(inbox[agent], neighbours[agent])
+                    observation["inventory_reports"] = inventory_reports(inbox[agent], neighbours[agent], typed=modern)
                 if decisions is not None:
                     observation["turns_including_this_one"] = decisions - turns[agent]
                 observation["scoring"] = (
@@ -557,23 +612,43 @@ def trial(
                                    anchor_count=len(public["anchors"]), attached_now=len(placed) - len(public["anchors"]),
                                    decision_window_s=manifest["decision_window_s"],
                                    price_sheet=solo_turn.price_sheet(table, agent, held, exposed, reserved, busy, contacts))
+            if modern:
+                observation.update(capability_revision=2, model_seed=config.get("model_seed", 42), search_assistance=config["search_assistance"],
+                                   communication=config["communication"], fit_noise=noise_bound,
+                                   request_lifetime_s=queue.lifetime,
+                                   peer_readings=[e for e in inbox[agent] if e.get("type") == "comparison_result"])
+                if config.get("objective"):
+                    observation["memory_condition"] = "Independent trial, no previous-game memory."
+                    observation["scoring"] = config["objective"]
             if manifest and manifest.get("verified_memory"):
                 from swarm.search_workspace import worksheet
                 observation["verified_memory"] = manifest["verified_memory"]
-                observation["worksheet"] = worksheet(observation)
+                if not modern or config["search_assistance"] != "off":
+                    if modern:
+                        observation["page"] = pages[agent]
+                    observation["worksheet"] = worksheet(observation)
                 if manifest["verified_memory"] >= 7 and not held and observation.get("outgoing_requests"):
                     observation["actions"].append("wait_for_update" if manifest["verified_memory"] >= 8 else "follow_request")
                 if manifest["verified_memory"] >= 8 and agent in wake_reasons:
                     observation["wake_reason"] = wake_reasons.pop(agent)
+            if modern:
+                schema = assembly_protocol.reply_schema(observation)
+                observation["actions"] = sorted({b["properties"]["action"]["const"] for b in schema["anyOf"]})
+                if not observation["actions"]:
+                    continue
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
-            pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
+            pending.append((agent, held, exposed, observation, pool.submit(
+                model_calls.traced, call_log, "decision", f"{seed}.{agent}.{turns[agent]+1}",
+                policy or ask, host, observation, timeout)))
         rng.shuffle(pending)
         for agent, held, exposed, observation, job in pending:
             turns[agent] += 1
             try:
                 reply = job.result()
             except (OSError, ValueError) as error:
+                retry(agent)
                 write("model_error", agent=agent, time=clock, error=str(error),
+                      **({"attempt": error.attempt} if hasattr(error, "attempt") else {}),
                       **({"decision_id": f"{seed}.{agent}.{turns[agent]}", "observation": observation}
                          if current else {}))
                 continue
@@ -588,8 +663,7 @@ def trial(
             if observation.get("action_contract_revision"):
                 command = {k:v for k,v in reply.items() if k != "_audit"}
                 if not action_contract.valid_command(command, assembly_protocol.reply_schema(observation)):
-                    reason = "Command does not match any available JSON action."
-                    reject(agent, command, "invalid_command", reason)
+                    reject(agent, command, "invalid_command", "Command does not match any available JSON action.")
                     continue
             message = reply.get("message")
             to = reply.get("to", "all") if full else "all"
@@ -614,10 +688,9 @@ def trial(
                     write("message_rejected", agent=agent, time=clock, tokens=length, reason=reason_text)
                     inbox[agent].append({"error": reason_text})
                     sent = False
+            delivery = None
             if sent:
-                schedule(
-                    clock + MESSAGE_S,
-                    {
+                delivery = {
                         "kind": "message",
                         "agent": agent,
                         "text": message if moving else message[: 600 if full else 240],
@@ -626,11 +699,12 @@ def trial(
                         **({"relay_of": relay} if current and relay is not None else {}),
                         "start": clock,
                         "end": clock + MESSAGE_S,
-                    },
-                )
+                    }
+                if modern and "disclose" in reply:
+                    delivery["disclose"] = reply["disclose"]
+                if not full:
+                    schedule(clock + MESSAGE_S, delivery)
             if full:
-                if isinstance(reply.get("note"), str):
-                    table.notes[agent] = reply["note"] if current else reply["note"][:600]
                 try:
                     if agent in busy:
                         raise ValueError("agent participating in a simultaneous transfer")
@@ -675,9 +749,44 @@ def trial(
                                     prediction = {"error": str(error)}
                             write("prediction", agent=agent, decision_id=f"{seed}.{agent}.{turns[agent]}",
                                   time=clock, attached_before=attached, reply=prediction)
-                    record, outcome = table.plan(
-                        agent, physical_reply, held, exposed, reserved, busy, contacts, verify_pair, sent
-                    )
+                    verb = reply.get("action")
+                    if modern and verb in ("accept_compare", "accept_collaboration", "accept_transfer"):
+                        queue.book(agent, command, f"{seed}.{agent}.{turns[agent]}", clock)
+                        failures_in_row[agent] = 0
+                        work += MESSAGE_S
+                        if observe_completion is not None:
+                            observer_choices[agent] = reply["_audit"]
+                        continue
+                    if modern and verb in ("withdraw", "browse", "quote"):
+                        record = dict(kind=verb, agent=agent, participants=[agent], locks=[], duration=MESSAGE_S)
+                        outcome = True
+                        if verb == "quote":
+                            op = command["operation"]
+                            pair = [command["source"], command["target"]]
+                            preview = dict(action="fit" if op=="inspect_edges" else op, source=pair[0], target=pair[1])
+                            prices_for_pair = table.quote_solo(agent, preview, held, exposed, reserved, busy, contacts)
+                            record.update(pair=pair, operation=op,
+                                          seconds={k:v["seconds"] for k,v in prices_for_pair.items()})
+                        elif verb == "withdraw":
+                            rid = command["request"]
+                            if rid not in table.requests or table.requests[rid]["requester"] != agent:
+                                raise ValueError("request already closed")
+                            record["request"] = rid
+                            queue.close(rid, "withdrawn", clock)
+                        else:
+                            record["page"] = {k:v for k,v in command.items() if k != "action"}
+                    else:
+                        planned = team.draft(table) if modern else table
+                        record, outcome = planned.plan(
+                            agent, physical_reply, held, exposed, reserved, busy, contacts, verify_pair, sent
+                        )
+                        if modern:
+                            team.commit(table, planned)
+                    if delivery:
+                        schedule(clock + MESSAGE_S, delivery)
+                    if isinstance(reply.get("note"), str):
+                        table.notes[agent] = reply["note"] if current else reply["note"][:600]
+                    failures_in_row[agent] = 0
                     if record.get("notify_on_change") or reply.get("after_delivery") == "notify_on_change":
                         record["notify_on_change"] = True
                         # The sender receives one acknowledgment of its own. Any
@@ -693,7 +802,10 @@ def trial(
                             raise RuntimeError("quoted and charged simulated time differ")
                 except ValueError as err:
                     if observation.get("action_contract_revision"):
-                        reject(agent, command, "action_unavailable", str(err))
+                        conflict = modern and any(w in str(err) for w in ("reserved", "motion", "simultaneous", "busy"))
+                        reject(agent, command, "resource_conflict" if conflict else "action_unavailable", str(err))
+                        if conflict:
+                            failures_in_row[agent] = 0
                         continue
                     write("rejected", agent=agent, time=clock, reason=str(err))
                     inbox[agent].append(
@@ -765,6 +877,15 @@ def trial(
                     **details,
                 },
             )
+        if modern:
+            next_event = events[0][0] if events else math.inf
+            wake = queue.next_time(clock) if (admitting or queue.bookings) else math.inf
+            if admitting:
+                wake = min([wake, *(t for a,t in retry_at.items() if failures_in_row[a] < 3
+                                    and (decisions is None or turns[a] < decisions))])
+            if wake < next_event:
+                clock = wake
+                continue
         if not events:
             if pending:
                 continue
@@ -775,7 +896,7 @@ def trial(
                 subscriptions.clear()
                 continue
             if admitting and (decisions is None or any(turn < decisions for turn in turns)):
-                reason = "no_legal_options"
+                reason = "retry_limit" if any(n>=3 for n in failures_in_row) else "no_legal_options"
             break
         clock = events[0][0]
         while events and events[0][0] == clock:
@@ -788,6 +909,8 @@ def trial(
                         delivered["message_id"] = event["event_id"]
                     if moving and table.structured_receipts:
                         delivered.update(type="peer_message", to=recipient)
+                        if "disclose" in event:
+                            delivered["disclose"] = event["disclose"]
                         if "relay_of" in event:
                             delivered["relay_of"] = event["relay_of"]
                     inbox[recipient].append(delivered)
@@ -804,7 +927,7 @@ def trial(
                         if pair not in clean_scores:
                             clean_scores[pair] = boundary_score(descriptors, geometry, *pair)
                         clean = clean_scores[pair]
-                    clean, reported = fit_reading(descriptors, seed, viewer, a, b, clean=clean, noise_bound=noise_bound)
+                    clean, reported = fit_reading(descriptors, config.get("noise_seed", seed), viewer, a, b, clean=clean, noise_bound=noise_bound)
                     write(
                         "measurement",
                         agent=viewer,
@@ -820,6 +943,15 @@ def trial(
                 result = table.complete(
                     event, snap_results.pop(agent), evidence, inbox, failures, occupied, measure
                 )
+                if modern:
+                    if event["kind"] == "browse":
+                        pages[agent] = event["page"]
+                    if "request_kind" in event:
+                        queue.delivered(event["request"], clock)
+                    if event["kind"].startswith("accept_") or event["kind"] == "decline":
+                        queue.notify(dict(request=event["request"], requester=event["requester"], recipient=agent),
+                                     "declined" if event["kind"] == "decline" else "completed", clock,
+                                     decision_id=event["decision_id"])
                 if event["kind"] == "snap" and result:
                     close_contacting_faces()
                     if len(placed) == public["shards"] and solve_at is None:
@@ -862,6 +994,9 @@ def trial(
                     failures[agent].append([a, b])
             inbox[agent].append({"action": event["kind"], "pair": [a, b], "result": result})
             write("completed", **event, result=result)
+    if modern:
+        for rid in list(table.requests):
+            queue.close(rid, "closed", clock, "trial ended")
     if len(placed) == public["shards"]:
         reason = "solved"
     score = {

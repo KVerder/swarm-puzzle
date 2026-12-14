@@ -15,6 +15,8 @@ from scripts.check_paired_trials import rows
 from scripts.render_logical_trial import render
 from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL, team_goal
 from swarm.experiment import Experiment
+from swarm import team, model_calls
+from swarm.study import pin
 from swarm.skill_notes import record_game_reference, record_skill
 
 
@@ -33,9 +35,7 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
     series = solo_series or team_series
     out.mkdir(parents=True, exist_ok=series and n > 1)
     preview = config.preview()
-    (out / "config.json").write_text(json.dumps(preview, indent=2))
-    if not series or n == 1:
-        paired_trials.record_model(host, out)
+    resume = series and n > 1
     with np.load(asset / "puzzle.npz") as z:
         geometry = {
             k: z[k] for k in z.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))
@@ -66,8 +66,13 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                 raise ValueError("cannot change memory revisions mid-series")
             grounded = previous_revision
             combined = bool(first_manifest.get("combined_solo_turn"))
+    modern = not solo and (grounded is None or grounded == 9)
+    if resume:
+        modern = first_manifest.get("scheduler_revision") == 2
     if grounded is None:
-        grounded = 3 if solo else 8
+        grounded = 3 if solo else 9
+    if modern:
+        contract.update(team.protocol(assistance=config.search_assistance, communication=config.communication))
     combined = combined or (solo and grounded >= 3)
     if solo and not solo_series:
         contract["solo_guidance_revision"] = 4
@@ -80,6 +85,13 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         contract.update(combined_solo_turn=1, loose_count=public["shards"] - len(public["anchors"]),
                         anchor_count=len(public["anchors"]), decision_window_s=config.decision_seconds)
     goal.update(contract)
+    metadata = paired_trials.record_model(host, out, resume=resume)
+    settings = {k:v for k,v in preview["config"].items() if k != "fracture"}
+    study_hash = pin(out / "study.json", dict(config=settings, model=metadata, contract=contract,
+                     edges=preview["edges"], series=series, manual=series_manual,
+                     fractures=rows(root / "fractures.jsonl")), resume=resume)
+    if not resume:
+        (out / "config.json").write_text(json.dumps(preview, indent=2))
     goal["action_history_revision"] = 1
     if solo:
         goal.update(cost_quote_revision=1, inspection_action="inspect_edges")
@@ -112,8 +124,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
 
         def summaries(phase, previous, feedback, events):
             def write(a):
-                return paired_trials.reflect(
-                    host,
+                return model_calls.traced(out / "calls.jsonl", "planning" if phase=="before" else "reflection",
+                    f"{n-1}.{a}", paired_trials.reflect, host,
                     a,
                     previous[a],
                     {**feedback, **goal, "neighbours": sorted(network[a])},
@@ -132,7 +144,7 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         plans = summaries("before", previous, {}, [])
         strategy = [r["strategy"] for r in plans]
         manifest = {
-            **entry,
+            **entry, "study_hash": study_hash,
             **contract,
             "condition": "diagnostic",
             "graph": "prescribed",
@@ -186,7 +198,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                     None,
                     pool,
                     stream,
-                    min(start + 520, time.monotonic() + config.decision_seconds),
+                    time.monotonic() + config.decision_seconds,
+                    call_log=out / "calls.jsonl",
                     strategies=strategy,
                     manifest=manifest,
                 )
@@ -207,9 +220,9 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
     if solo:
         phases["prediction"] = [r["reply"]["_audit"] for r in events
                                 if r["type"] == "prediction" and "_audit" in r["reply"]]
-    for phase, packets in phases.items():
-        for key, prop in (("input", "prompt_eval_count"), ("output", "eval_count")):
-            usage[f"{phase}_{key}"] = sum(r["response"][prop] for r in packets)
+    phases["decision"].extend(r.get("attempt", {}) for r in events if r["type"] == "model_error")
+    usage, unknown = model_calls.usage(phases)
+    score["calls_with_unknown_usage"] = unknown
     ledger = out / "scores.jsonl"
     previous_total = rows(ledger)[-1]["cumulative_tokens"] if series and n > 1 else 0
     score.update(
@@ -230,8 +243,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for arg in ("root", "private", "out", "config"):
         parser.add_argument(arg, type=Path)
-    parser.add_argument("--grounded", type=int, choices=range(9), nargs="?", const=3,
-                        help="pin a harness revision (default for new runs: solo 3, team 8; 0 selects legacy)")
+    parser.add_argument("--grounded", type=int, choices=range(10), nargs="?", const=3,
+                        help="pin a harness revision (default for new runs: solo 3, team 9; 0 selects legacy)")
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--combined", action="store_true")
     parser.add_argument("--team-series", action="store_true")

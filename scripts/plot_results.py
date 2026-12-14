@@ -31,6 +31,7 @@ from scipy import stats
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from swarm.analysis import placement_events
 from swarm.runlog import read_log  # noqa: E402
 
 ORDER = ["empty", "ring", "smallworld", "lattice4", "watts_strogatz", "barabasi_albert", "scale_free",
@@ -58,11 +59,17 @@ def series(log_path, cap_s):
     tokens, msgs = np.zeros(T), np.zeros(T)
     think = np.zeros(T)
     acts = {a: np.zeros(T) for a in ACTIONS}
+    placed = {}
+    for event in placement_events(recs):
+        sid, second = event["shard"], sec(event["tick"])
+        if sid in placed:
+            (correct if placed.pop(sid) else wrong)[second] -= 1
+        if event["event"] == "placed":
+            placed[sid] = event["correct"]
+            (correct if event["correct"] else wrong)[second] += 1
     for r in recs:
         t = r["type"]
-        if t == "eval" and r.get("event") == "landed":
-            (correct if r["correct"] else wrong)[sec(r["tick"])] += 1
-        elif t == "action" and "message" in r and r["result"].get("ok"):
+        if t == "action" and "message" in r and r["result"].get("ok"):
             tokens[sec(r["tick"])] += r["result"]["cost"]
             msgs[sec(r["tick"])] += 1
         elif t == "action" and "action" in r and r["result"].get("ok") and r["action"][0] in acts:

@@ -28,7 +28,7 @@ Mechanics:
 - check inspects a seam between two pieces that are attached (on the vase, or joined on your bench). It is almost noise-free.
 - snap attaches your piece (and anything joined to it) to the vase, face against face. Any agent may remove any attached piece (anchors excepted); it then goes into the remover's hands.
 - join attaches two of your own pieces to each other on your bench; split detaches one.
-- You can see which shards your neighbours hold. You can ask a neighbour to compare one of your pieces with one of theirs, with one of your own, or with a piece on the vase (request_compare); they decide whether to accept. You can give a piece (with anything joined to it) to a neighbour.
+- You can see which shards your neighbours hold. You can ask a neighbour to compare one of your pieces with one of theirs, with one of your own, or with a piece on the vase (request_compare); they decide whether to accept. Each reader receives their own score. The helper can send their independent score by message. You can give a piece (with anything joined to it) to a neighbour.
 - Every action takes physical time (your hand moves pieces). Thinking takes no game time. Messages cost tokens; a message reaches neighbours on the next tick.
 - Goal: as many shards correctly attached to the vase as possible before time runs out.
 
@@ -123,13 +123,16 @@ class LLMAgent:
         L.append("Open faces on the vase (shard, face, perceived area/perimeter):")
         L.append(", ".join(f"{s}.f{f} {a}/{p}" for s, f in w.open_faces() for a, p in [w.perceived_face_size(me, s, f)])
                  or "none")
-        reqs = w.open_requests(me)
+        reqs = [dict(q, remaining_seconds=round((q["expires_tick"]-w.tick)*self.tick_s, 4))
+                for q in w.open_requests(me)]
         L.append("Compare requests open to you: " + (json.dumps(reqs) if reqs else "none"))
         if self.results:
             L.append("Your recent actions and results (oldest first):")
             for x in self.results:
                 L.append(f"- {json.dumps(x['action'])} -> {json.dumps(x['result'])}")
-        msgs = [m for m in self.inbox if m["type"] != "compare_result"] + [m for m in self.inbox if m["type"] == "compare_result"]
+        # The live list already describes all actionable requests. A notice
+        # buffered during a long movement may have expired in the meantime.
+        msgs = [m for m in self.inbox if m["type"] != "compare_request"]
         if msgs:
             L.append("New since your last turn:")
             for m in msgs:
@@ -156,32 +159,57 @@ class LLMAgent:
         self.calls += 1
         w.record_cognition(me, phase="round", **usage)
         action = None
-        sent = False
+        message = note = None
+        errors = []
+
+        def invalid(name, reason):
+            errors.append({"action": [name], "result": {"ok": False, "error": reason}})
+
         for call in msg.get("tool_calls") or []:
-            fn = call.get("function", {})
-            name, args = fn.get("name"), fn.get("arguments") or {}
+            fn = call.get("function") if isinstance(call, dict) else None
+            if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
+                invalid(None, "malformed tool call")
+                continue
+            name, args = fn["name"], fn.get("arguments", {})
             if isinstance(args, str):
                 try:
                     args = json.loads(args)
                 except json.JSONDecodeError:
                     args = None
             if not isinstance(args, dict):
-                self.invalid_calls += 1
-                self.results.append({"action": [name], "result": {"ok": False, "error": "arguments must be an object"}})
-                continue
-            if name == "send_message" and not sent:
-                to = str(args.get("to", "all")).strip()
-                to = int(to) if to.lstrip("-").isdigit() else "all"
-                w.submit_message(me, to, str(args.get("text", ""))[: self.msg_cap_chars])
-                sent = True
-            elif name == "write_note":
-                self.note = str(args.get("text", ""))[: self.note_cap]
+                invalid(name, "arguments must be an object")
+            elif name == "send_message" and message is None:
+                to = args.get("to")
+                recipients = {str(n): n for n in w.neighbours(me)}
+                if to != "all" and str(to) not in recipients:
+                    invalid(name, "choose one neighbour ID or all")
+                elif set(args) != {"text","to"} or not isinstance(args["text"],str) or not args["text"].strip():
+                    invalid(name, "supply a destination and message text")
+                else:
+                    message = recipients.get(str(to), "all"), args["text"][:self.msg_cap_chars]
+            elif name == "write_note" and note is None:
+                if set(args) != {"text"} or not isinstance(args["text"],str):
+                    invalid(name, "supply note text")
+                else:
+                    note = args["text"][:self.note_cap]
             elif name in ARGS and action is None:
-                try:
+                if not set(ARGS[name]) <= set(args):
+                    invalid(name, "missing arguments")
+                elif set(ARGS[name]) != set(args) or any(type(value) is not int for value in args.values()):
+                    invalid(name, "incorrect action arguments")
+                else:
                     action = (name, *[args[k] for k in ARGS[name]])
-                except KeyError:
-                    self.invalid_calls += 1
-                    self.results.append({"action": [name, args], "result": {"ok": False, "error": "missing arguments"}})
+            else:
+                invalid(name, "duplicate or unknown tool")
+        if errors:
+            self.invalid_calls += len(errors)
+            self.results.extend(errors)
+            action = None
+        else:
+            if message is not None:
+                w.submit_message(me, *message)
+            if note is not None:
+                self.note = note
         if action is None:
             action = ("wait",)
         self._last = action

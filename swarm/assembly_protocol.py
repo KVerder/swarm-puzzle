@@ -161,6 +161,9 @@ def _base_rules(observation):
 
 
 def rules_for(observation):
+    if observation.get("capability_revision") == 2:
+        from .capabilities import team_rules
+        return team_rules(observation)
     rules = _base_rules(observation)
     if observation.get("combined_solo_turn"):
         rules = rules.replace("27 loose pieces to the three anchors",
@@ -254,6 +257,9 @@ def inspection_groups(held, targets, readings):
 
 def reply_schema(obs):
     """Constrain argument types and request addresses, without suggesting a pair."""
+    if obs.get("capability_revision") == 2:
+        from .capabilities import capabilities
+        return capabilities(obs)
     fields = {
         "source": {"type": "string"},
         "target": {"type": "string"},

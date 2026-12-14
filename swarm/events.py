@@ -27,6 +27,7 @@ def completed_actions(header, records):
     if (header.get("manifest") or {}).get("assembly_revision", 1) < 2:
         return completed
     pending, seen, decisions = {}, set(), set()
+    rejected = {r["decision_id"] for r in records if r["type"]=="rejected" and "decision_id" in r}
     for row in records:
         phase = row["type"]
         if phase == "decision":
@@ -37,6 +38,8 @@ def completed_actions(header, records):
         completion_fields = ("type", "result", "receipt") if phase == "completed" else ("type", "result")
         payload = {k: v for k, v in row.items() if k not in completion_fields}
         if phase == "scheduled":
+            if row["decision_id"] in rejected:
+                raise ValueError("rejected command produced a side effect")
             if event_id in seen or (row["decision_id"], row["agent"]) not in decisions:
                 raise ValueError("duplicate or unattributed event")
             seen.add(event_id)

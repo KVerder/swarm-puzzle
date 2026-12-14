@@ -158,6 +158,8 @@ def replay(path: str | Path, puzzle, on_tick=None) -> tuple[World, bool, list[st
                 problems.append(f"action results differ at tick {t}")
             if w.state_digest() != r["digest"]:
                 problems.append(f"digest mismatch at tick {r['tick']}")
+    if recs[-1]["type"] != "final" or pending or extend:
+        problems.append("incomplete run log")
     real = [p for p in problems if not p.startswith("note:")]
     ok = not real and (recs[-1]["type"] != "final" or recs[-1]["digest"] == w.state_digest())
     if recs[-1]["type"] == "final" and recs[-1]["digest"] != w.state_digest():

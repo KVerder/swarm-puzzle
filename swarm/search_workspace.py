@@ -7,6 +7,9 @@ import math
 def worksheet(obs):
     plan = obs["strategy"].splitlines()[0]
     settings = json.loads(plan.removeprefix("Next search settings "))
+    page = obs.get("page", {})
+    settings.update(page)
+    offset = page.get("offset", 0)
     vase = {r[0] for r in obs["on_vase"]}
     closed = {f for p in obs["seams"] for f in p}
     failed = {frozenset(p) for p in obs["own_failed_snaps"]}
@@ -52,7 +55,9 @@ def worksheet(obs):
                     if order == "one source at a time"
                     else (a, b)
                 )
-                new.append(((priority, ranks), a, b, location))
+                source = page.get("source", "all")
+                if source in ("all", a, b):
+                    new.append(((priority, ranks), a, b, location))
     if obs.get("verified_memory", 0) >= 2:
         return {
             "unmeasured_count": len(new),
@@ -62,7 +67,7 @@ def worksheet(obs):
             ],
             "unmeasured_rows": [
                 {"pair": a + ">" + b, "target_location": loc}
-                for _, a, b, loc in sorted(new)[:10]
+                for _, a, b, loc in sorted(new)[offset:offset+10]
             ],
             "measured_rows": [
                 {"pair": a + ">" + b, "target_location": loc, "similarity": v}

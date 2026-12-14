@@ -1,5 +1,7 @@
 # Assembly harness JSON contract
 
+For the current team protocol see [team capabilities, queuing, verification and budgets](TEAM_HARNESS.md).
+
 New full-interface trials record `action_contract_revision: 1` in their manifest. A five-game series inherits the contract of game one. Replays use the manifest saved with the original game.
 
 ## Commands

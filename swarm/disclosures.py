@@ -6,7 +6,7 @@ FACE = re.compile(r"(?<![\w.])(\d+\.\d+)(?!\w|\.\d)")
 SHARD = re.compile(r"\b(?:shard|piece)\s*#?\s*(\d+)\b", re.I)
 
 
-def inventory_reports(inbox, neighbours):
+def inventory_reports(inbox, neighbours, *, typed=False):
     reports = {str(n): {"faces": set(), "shards": set()} for n in neighbours}
     for entry in inbox:
         if entry.get("type") == "action_receipt":
@@ -15,7 +15,10 @@ def inventory_reports(inbox, neighbours):
         if str(sender) not in reports:
             continue
         refs = reports[str(sender)]
-        text = entry.get("text", "")
+        text = "" if typed else entry.get("text", "")
+        if typed and "disclose" in entry:
+            refs["faces"].add(entry["disclose"])
+            refs["shards"].add(entry["disclose"].split(".")[0])
         faces = set(FACE.findall(text))
         faces.update(entry.get("pair", []))
         refs["faces"].update(faces)

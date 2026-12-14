@@ -27,8 +27,8 @@ def audit(stream):
             wire = json.loads(packet["response"]["message"]["content"])
             prompt_tokens.append(packet["response"]["prompt_eval_count"])
             counts["decisions"] += 1
-            counts["worksheet_decisions"] += wire["route"] == "worksheet"
-            if wire["action"] == "inspect_edges":
+            counts["worksheet_decisions"] += wire.get("route") == "worksheet"
+            if wire["action"] == "inspect_edges" and "worksheet" in view:
                 sheet = view["worksheet"]
                 rows = sheet["unmeasured_rows"]
                 pool_sizes.append(sheet["unmeasured_count"])
@@ -44,7 +44,10 @@ def audit(stream):
                 for branch in packet["request"]["format"]["anyOf"]:
                     fields = branch["properties"]
                     if fields["action"]["const"] == "accept_compare" and request["request"] in fields["request"]["enum"]:
-                        routes.add(fields["route"]["const"])
+                        if "route" in fields:
+                            routes.add(fields["route"]["const"])
+                        else:
+                            requester_windows["accept_offered"] += 1
                 requester_windows["both_routes_offer_accept"] += routes == {"direct", "worksheet"}
                 requester_windows["sender_busy_at_admission"] += request["requester"] in busy
     return counts, requester_windows, ranks, pool_sizes, prompt_tokens

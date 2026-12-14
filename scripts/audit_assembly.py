@@ -22,6 +22,7 @@ def motion_audit(records, public, geometry, siblings):
     poses = {int(k): v for k, v in header["poses"].items()}
     hands = {int(k): v for k, v in header["hands"].items()}
     table = TableActions(owner, placed, geometry, public["faces"], poses, hands, {a: [] for a in hands})
+    table.visible_placement = header.get("manifest", {}).get("movement_revision",3) >= 4
     counts = Counter()
     comparisons, wrong, corrected = [], [], []
     uncorrected = {}
@@ -178,7 +179,10 @@ def verify_calls(records, plans, reflections, score, previous_total):
         if obs.get("combined_solo_turn"):
             expected_schema = priced_schema(r["observation"], expected_schema)
         version = obs.get("verified_memory", 0)
-        if version >= 2:
+        if obs.get("capability_revision") == 2:
+            from scripts.check_paired_trials import verify_choice
+            verify_choice(r)
+        elif version >= 2:
             from swarm.search_workspace import choice_schema, decode_choice, routed_schema, decode_routed
             from swarm.action_contract import valid_command
             expected_schema = (routed_schema if version >= 3 else choice_schema)(r["observation"], expected_schema)
@@ -194,11 +198,16 @@ def verify_calls(records, plans, reflections, score, previous_total):
         ):
             raise ValueError("unexpected model-facing instructions, schema, observation or tools")
         decisions.append(packet)
+    decisions.extend(r.get("attempt", {}) for r in records if r["type"] == "model_error")
+    unknown = 0
     for phase, packets in (("decision", decisions), ("planning", plans), ("reflection", reflections)):
         for audit in packets:
-            response = audit["response"]
-            usage[phase + "_input"] += response["prompt_eval_count"]
-            usage[phase + "_output"] += response["eval_count"]
+            response = audit.get("response", {})
+            unknown += any(response.get(k) is None for k in ("prompt_eval_count","eval_count"))
+            usage[phase + "_input"] += response.get("prompt_eval_count") or 0
+            usage[phase + "_output"] += response.get("eval_count") or 0
+    if unknown != score.get("calls_with_unknown_usage", 0):
+        raise ValueError("missing calls in usage ledger")
     total = sum(usage.values())
     if (
         dict(usage) != score["tokens"]

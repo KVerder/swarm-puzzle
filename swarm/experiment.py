@@ -17,8 +17,12 @@ class Experiment:
     fit_noise: float = 0.1
     fracture: int = 10
     decision_seconds: int = 100
+    communication: str = "full"
+    search_assistance: str = "optional"
 
     def __post_init__(self):
+        from .team import protocol
+        protocol(assistance=self.search_assistance, communication=self.communication)
         for name, low, high in (
             ("agents", 1, 100),
             ("fracture", 1, 10),
@@ -78,4 +82,6 @@ class Experiment:
             "edges": sorted(sorted(edge) for edge in graph.edges),
             "density": nx.density(graph),
             "components": nx.number_connected_components(graph),
+            "edge_count": graph.number_of_edges(),
+            "clustering": nx.average_clustering(graph),
         }

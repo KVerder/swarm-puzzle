@@ -25,6 +25,6 @@ for attempt in $(seq 1 20); do
     fi
 done
 test "$ready" -eq 1
-timeout --kill-after=2s 1797s .venv/bin/python scripts/paired_trials.py \
+timeout --kill-after=2s 12000s .venv/bin/python scripts/paired_trials.py \
     "$results_dir" "$private_assets" --host "http://$OLLAMA_HOST" --agents 10 \
     --graph ring --trial-seconds "${SWARM_PRACTICE_SECONDS:-32}" --final-seconds "${SWARM_FINAL_SECONDS:-180}" --summary-mode "${SWARM_SUMMARY_MODE:-natural}" --request-revision "${SWARM_REQUEST_REVISION:-2}"

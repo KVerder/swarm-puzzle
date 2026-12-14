@@ -45,6 +45,10 @@ def audit_opportunities(header, records, asset, public):
         held = [f for f, *_ in obs["held"]]
         legal += len(held) * len(exposed)
         true += sum(frozenset((a, b)) in pairs for a in held for b in exposed)
+    for r in records:
+        if r["type"]=="completed" and r["kind"] in ("join","snap"):
+            if r["result"] is not (frozenset(r["pair"]) in pairs):
+                raise ValueError("placement verdict conflicts with private fracture map")
     tested = [r for r in records if r["type"] == "measurement"]
     return {
         "initial_legal_snaps": legal,
@@ -72,6 +76,8 @@ def audit_full_events(header, records):
     requests = {}
     counts = Counter()
     for e in records:
+        if e["type"] == "request_status" and e["status"] in ("withdrawn","stale","expired","closed"):
+            requests.pop(e["request"], None)
         if e["type"] not in ("scheduled", "completed"):
             continue
         agent, kind = e["agent"], e["kind"]
@@ -149,6 +155,28 @@ def audit_full_events(header, records):
     return dict(counts), hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
+def verify_choice(row):
+    """Replay the model's wire choice before trusting the decoded decision."""
+    from swarm.action_contract import valid_command
+    from swarm.assembly_protocol import reply_schema, rules_for
+    from swarm.search_workspace import routed_schema, decode_routed
+    obs = row["observation"]
+    audit = row["reply"]["_audit"]
+    request = audit["request"]
+    raw = json.loads(audit["response"]["message"]["content"])
+    schema = reply_schema(obs)
+    routed = obs.get("capability_revision") != 2
+    if routed:
+        schema = routed_schema(obs, schema)
+    if (schema != request["format"] or not valid_command(raw, schema)
+            or request["messages"][0]["content"] != rules_for(obs)
+            or json.loads(request["messages"][1]["content"]) != obs):
+        raise ValueError("model-facing schema, prompt or reply differs")
+    command = decode_routed(raw, obs) if routed else raw
+    if command != {k:v for k,v in row["reply"].items() if k!="_audit"}:
+        raise ValueError("decoded command differs from model reply")
+
+
 def replay(log, asset, public, notes, previous_header):
     original = rows(log)
     header = original[0]
@@ -183,13 +211,14 @@ def replay(log, asset, public, notes, previous_header):
                 "recent_events",
                 "strategy",
             }
+            scripted = meta.get("policy") in ("first", "uniform", "dimensions")
             if meta.get("motion_revision",1) >= 3:
                 expected_fields.update(("collaboration","iteration","memory_condition"))
                 if meta.get("request_revision",1)>=2: expected_fields.add("outgoing_requests")
                 if meta.get("assembly_revision",1)>=2: expected_fields.update(("group_size","outline_handedness"))
-                packet=row["reply"]["_audit"]["request"]
+                packet=row["reply"].get("_audit",{}).get("request",{})
                 from swarm.solo_turn import model_view
-                if json.loads(packet["messages"][-1]["content"]) != model_view(observation) or "tools" in packet:
+                if not scripted and (json.loads(packet["messages"][-1]["content"]) != model_view(observation) or "tools" in packet):
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
             if meta.get("show_budget"):
                 expected_fields.update(["turns_including_this_one", "scoring"])
@@ -201,7 +230,14 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("inventory_visibility") == "communicated":
                     expected_fields.remove("neighbour_faces")
                     expected_fields.add("inventory_reports")
-                if meta.get("verified_memory"):
+                if meta.get("scheduler_revision") == 2:
+                    expected_fields.update(("capability_revision","communication","fit_noise","request_lifetime_s",
+                                            "search_assistance","model_seed","peer_readings"))
+                    if meta["search_assistance"] == "optional":
+                        expected_fields.add("page")
+                    if meta.get("verified_memory"):
+                        expected_fields.add("verified_memory")
+                if meta.get("verified_memory") and meta.get("search_assistance") != "off":
                     from swarm.search_workspace import worksheet
                     if observation["worksheet"] != worksheet(observation):
                         raise ValueError("worksheet differs from the player's public evidence and plan")
@@ -233,6 +269,11 @@ def replay(log, asset, public, notes, previous_header):
                     expected_fields.add("solo_diagnostic")
                     if set(observation["actions"]) != {meta.get("inspection_action","fit"),"snap","join","split","check"} or observation["neighbours"]:
                         raise ValueError("unexpected solo action or neighbour")
+                elif meta.get("scheduler_revision") == 2:
+                    from swarm.assembly_protocol import reply_schema
+                    verbs = {b["properties"]["action"]["const"] for b in reply_schema(observation)["anyOf"]}
+                    if not verbs or set(observation["actions"]) != verbs:
+                        raise ValueError("action list differs from capabilities")
                 elif "wait" in observation["actions"] or not {
                     meta.get("inspection_action", "fit"),
                     "snap",
@@ -253,6 +294,13 @@ def replay(log, asset, public, notes, previous_header):
                 on_vase = len(observation["on_vase"])
                 snap_counts.append(len(free) * on_vase)
                 fit_counts.append(len(held) * (on_vase + len(held)) - sum(n * n for n in by_shard.values()))
+                if scripted:
+                    from scripts.network_study import selector
+                    expected = selector(meta["policy"],meta["model_seed"])(None,observation,0)
+                    if expected != row["reply"]:
+                        raise ValueError("scripted policy choice differs")
+                elif meta.get("verified_memory", 0) >= 8 and not meta.get("solo_diagnostic"):
+                    verify_choice(row)
                 wire = row["reply"].get("_audit", {})
                 window = wire.get("request", {}).get("options", {}).get("num_ctx", 8192)
                 if wire.get("response", {}).get("prompt_eval_count", 0) >= window:
@@ -310,6 +358,9 @@ def replay(log, asset, public, notes, previous_header):
     def recorded(host, observation, timeout):
         old = choices[observation["agent"]].popleft()
         if old["type"]=="model_error":
+            if "attempt" in old:
+                from swarm.model_calls import CallError
+                raise CallError(old["error"], old["attempt"])
             raise OSError(old["error"])
         if old["observation"] != observation:
             raise ValueError("observations diverged during replay")

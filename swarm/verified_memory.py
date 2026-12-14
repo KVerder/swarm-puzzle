@@ -17,6 +17,8 @@ def own_receipts(events, agent):
     receipts = {}
     pending = set()
     for event in events:
+        if event["type"] == "request_status" and event["status"] in ("expired", "stale", "withdrawn", "closed"):
+            pending.discard(event["request"])
         if event["type"] == "scheduled" and event.get("kind") in (
             "accept_compare",
             "decline",
@@ -89,12 +91,14 @@ def own_receipts(events, agent):
     return receipts
 
 
-def memory_schema(receipts):
+def memory_schema(receipts, revision=1):
     properties = {
         "worksheet_order": {"enum": list(ORDERS)},
         "search_location": {"enum": list(LOCATIONS)},
         "test_at_or_above": {"type": "number", "minimum": 0, "maximum": 1},
     }
+    if revision >= 2:
+        properties["future_plan"] = {"type": "string", "maxLength": 480}
     if receipts:
         properties["cite_events"] = {
             "type": "array",
@@ -109,12 +113,14 @@ def memory_schema(receipts):
 
 
 def verified_entry(choice, receipts, score, phase):
-    if not valid_command(choice, memory_schema(receipts)):
+    if not valid_command(choice, memory_schema(receipts, score.get("notebook_revision", 1))):
         raise ValueError("unsupported notebook claim, citation or strategy setting")
     policy = {
         k: choice[k] for k in ("worksheet_order", "search_location", "test_at_or_above")
     }
     lines = ["Next search settings " + json.dumps(policy, separators=(",", ":"))]
+    if "future_plan" in choice:
+        lines.append("Private future plan (unverified) " + json.dumps(choice["future_plan"]))
     if phase == "after":
         counts = Counter(r["kind"] for r in receipts.values())
         lines.append("Own completed actions " + json.dumps(counts, sort_keys=True))
@@ -175,6 +181,10 @@ def notebook_response(raw_text, receipts, score, phase, previous):
             previous.splitlines()[0].removeprefix("Next search settings ")
         )
         choice = {**policy, **({"cite_events": []} if receipts else {})}
+        if score.get("notebook_revision", 1) >= 2:
+            prefix = "Private future plan (unverified) "
+            choice["future_plan"] = next((json.loads(line[len(prefix):]) for line in previous.splitlines()
+                                          if line.startswith(prefix)), "")
         note = verified_entry(choice, receipts, score, phase)
         note += (
             "\nNo valid new strategy was recorded. The pre-game settings were retained."
@@ -232,7 +242,8 @@ def verify_packet(packet, events, agent, score, phase):
     receipts = own_receipts(events, agent)
     if phase == "after":
         verify_terminal(events, score)
-    if packet["request"].get("format") != memory_schema(receipts):
+    score = dict(score, notebook_revision=feedback["team_score"].get("notebook_revision", 1))
+    if packet["request"].get("format") != memory_schema(receipts, score["notebook_revision"]):
         raise ValueError("notebook offered an unsupported citation")
     note, flags = notebook_response(
         packet["response"]["message"]["content"],

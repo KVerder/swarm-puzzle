@@ -17,7 +17,7 @@ import numpy as np
 
 from swarm.action_history import ActionHistory
 from swarm.full_actions import RULES
-from swarm import assembly_protocol
+from swarm import assembly_protocol, model_calls, team
 from swarm.skill_notes import record_game_reference, record_skill, skill_entry
 from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
@@ -115,7 +115,7 @@ def reflect(
         if phase == "after":
             verify_terminal(events, score)
         receipts = own_receipts(events, agent)
-        request["format"] = memory_schema(receipts)
+        request["format"] = memory_schema(receipts, score.get("notebook_revision", 1))
         request["messages"][0]["content"] = (
             "Write your prospective search settings. Choose how to order your public comparison worksheet "
             "and the minimum noisy reading worth an exact placement. 0.8 is strong evidence. "
@@ -133,16 +133,19 @@ def reflect(
                 "bench join. On this route your strong readings are available for an exact test before "
                 "further searching. Direct mode can always override this plan.")
             request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
-    with urlopen(
-        Request(host + "/api/chat", json.dumps(request).encode(), {"Content-Type": "application/json"}),
-        timeout=140,
-    ) as response:
-        packet = json.load(response)
-    note = packet["message"]["content"]
+    if score.get("notebook_revision") == 2:
+        request["messages"][0]["content"] = (
+            "Choose your own search settings and a short future_plan for this game or a fresh fracture. "
+            "The plan can include how you work with other players. Avoid specific IDs. "
+            "Historical evidence must cite your completed events. No threshold forces an action.")
+        feedback.pop("choice", None)
+        request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
     flags = {}
-    if score.get("verified_memory"):
-        from swarm.verified_memory import notebook_response
-        note, flags = notebook_response(note, receipts, score, phase, previous)
+    with model_calls.exchange(host, request, 140, urlopen) as (note, audit):
+        packet = audit["response"]
+        if score.get("verified_memory"):
+            from swarm.verified_memory import notebook_response
+            note, flags = notebook_response(note, receipts, score, phase, previous)
     if not natural_summary:
         note = re.sub(r"\b\d+\.\d+\b", "[number]", note)[:600]
     return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note,
@@ -157,7 +160,7 @@ def check_private_directory(private):
         raise ValueError("private asset directory must be owned by you and restricted to you")
 
 
-def record_model(host, root):
+def record_model(host, root, *, resume=False):
     with urlopen(host + "/api/tags", timeout=15) as response:
         installed = json.load(response)["models"]
     model = next((m for m in installed if m["name"] == pilot.MODEL), None)
@@ -174,7 +177,14 @@ def record_model(host, root):
         info = json.load(response)["model_info"]
     metadata = {k: model[k] for k in ("name", "digest", "size", "details")}
     metadata["parameter_count"] = info["general.parameter_count"]
-    (root / "model.json").write_text(json.dumps(metadata, indent=2))
+    path = root / "model.json"
+    if resume:
+        if json.loads(path.read_text()) != metadata:
+            raise ValueError("inference model changed")
+    else:
+        with path.open("x") as stream:
+            stream.write(json.dumps(metadata, indent=2))
+    return metadata
 
 
 def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30):
@@ -240,6 +250,9 @@ def run(
     manifest = [json.loads(l) for l in (root / "fractures.jsonl").read_text().splitlines()]
     if len(manifest) != 10 or len({r["digest"] for r in manifest}) != 10:
         raise ValueError("ten unique validated fractures required")
+    if not full and (graph_file or graph != "ring"):
+        raise ValueError("the legacy limited interface supports only a ring")
+    profile = team.protocol() if full and agents > 1 and request_revision >= 2 and summary_mode == "natural" else {}
     network = {"graph": graph, "graph_seed": graph_seed}
     if graph_file:
         specification = json.loads(graph_file.read_text())
@@ -253,9 +266,18 @@ def run(
     group_info = [{"group_size": agents, "neighbours": sorted(set(graph_instance[a]) - {a})}
                   for a in range(agents)]
     check_private_directory(private)
-    record_model(host, root)
+    from swarm.study import pin
+    metadata = record_model(host, root)
+    study_hash = pin(root / "study.json", dict(network=network, agents=agents, model=metadata,
+                     graph_edges=sorted(sorted(e) for e in graph_instance.edges), fractures=manifest,
+                     profile=profile, practice=trial_seconds, final=final_seconds, full=full,
+                     request_revision=request_revision, summary=summary_mode))
+    import random
     start = time.monotonic()
-    for condition in ("strategy", "no-memory"):
+    conditions = ["strategy", "no-memory"]
+    random.Random(graph_seed).shuffle(conditions)
+    (root / "order.json").write_text(json.dumps(conditions))
+    for condition in conditions:
         out = root / condition
         out.mkdir()
         notes = [""] * agents
@@ -271,7 +293,7 @@ def run(
                     geom = {k: geometry_file[k] for k in geometry_file.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))}
                 trial_start = time.monotonic()
                 window = final_seconds if i == 9 else trial_seconds
-                goal = {"iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
+                goal = {**profile, "iteration": i + 1, "scoring": assembly_protocol.GOAL, "memory_condition": condition}
                 if full:
                     goal.update(action_history_revision=1, action_contract_revision=1, inspection_action="inspect_edges")
                     if summary_mode == "natural":
@@ -280,7 +302,7 @@ def run(
                 if full:
                     pre = list(
                         pool.map(
-                            lambda a: reflect(
+                            lambda a: model_calls.traced(out / "calls.jsonl", "planning", f"{i}.{a}", reflect,
                                 host, a, notes[a], {**goal, **group_info[a]}, [], "before", True, True, summary_mode == "natural"
                             ),
                             range(agents),
@@ -307,7 +329,8 @@ def run(
                                 None,
                                 pool,
                                 stream,
-                                min(start + 1750, trial_start + 500, time.monotonic() + window),
+                                time.monotonic() + window,
+                                call_log=out / "calls.jsonl",
                                 strategies=current,
                                 manifest={
                                     **entry,
@@ -324,7 +347,7 @@ def run(
                                     "inventory_visibility": "communicated" if full else "legacy",
                                     "summary_mode": summary_mode,
                                     "request_revision": request_revision,
-                                    **network,
+                                    "study_hash": study_hash, **network, **profile,
                                 },
                             )
                     finally:
@@ -332,7 +355,7 @@ def run(
                 events = [json.loads(l) for l in log.read_text().splitlines()]
                 reflections = list(
                     pool.map(
-                        lambda a: reflect(
+                        lambda a: model_calls.traced(out / "calls.jsonl", "reflection", f"{i}.{a}", reflect,
                             host,
                             a,
                             current[a],
@@ -363,15 +386,11 @@ def run(
                             if notebook != expected:
                                 raise ValueError("saved notebook differs from the verified series")
                         notes[a] = notebook
-                packets = [(r["response"], "planning") for r in (pre if full else [])]
-                packets += [
-                    (r["reply"]["_audit"]["response"], "decision") for r in events if r["type"] == "decision"
-                ]
-                packets += [(r["response"], "reflection") for r in reflections]
-                tokens = Counter()
-                for packet, phase in packets:
-                    for key, field in (("input", "prompt_eval_count"), ("output", "eval_count")):
-                        tokens[phase + "_" + key] += packet[field]
+                phases = dict(planning=pre if full else [], reflection=reflections,
+                              decision=[r["reply"]["_audit"] if r["type"] == "decision" else r.get("attempt", {})
+                                        for r in events if r["type"] in ("decision", "model_error")])
+                tokens, unknown = model_calls.usage(phases)
+                score["calls_with_unknown_usage"] = unknown
                 total = sum(tokens.values())
                 cumulative_tokens += total
                 score.update(
@@ -411,13 +430,14 @@ if __name__ == "__main__":
     parser.add_argument("--request-revision", type=int, choices=(1, 2), default=2)
     parser.add_argument("--final-seconds", type=float, default=180)
     parser.add_argument("--prepare", action="store_true", help="generate 10 assets and exit")
+    parser.add_argument("--shard-count", type=int, default=30)
     parser.add_argument("--seed-base", type=int, default=60000)
     parser.add_argument(
         "--limited-interface", action="store_true", help="reproduce the historical independent pilot"
     )
     args = parser.parse_args()
     if args.prepare:
-        prepare_fractures(args.root, args.private, args.seed_base)
+        prepare_fractures(args.root, args.private, args.seed_base, shard_count=args.shard_count)
     else:
         run(
             args.root,

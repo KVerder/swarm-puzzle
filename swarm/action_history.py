@@ -10,6 +10,10 @@ class ActionHistory:
         self.by_id = {}
 
     def record(self, kind, event):
+        if kind == "request_status" and event.get("decision_id") in self.by_id:
+            entry = self.by_id[event["decision_id"]]
+            entry["events"].append({k:event[k] for k in ("request","status","time","reason") if k in event})
+            return
         if kind not in {"decision", "model_error", "cost_review", "completed", "rejected", "message_rejected"}:
             return
         agent = event["agent"]

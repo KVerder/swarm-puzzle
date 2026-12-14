@@ -59,3 +59,23 @@ def test_observation_and_tool_calls(pz30):
     assert len(cog) == ag.calls >= 3 and cog[0]["cognition"]["phase"] == "round"
     waits = [h for h in w.history if "action" in h and h["action"] == ["wait"] and h["agent"] == 0]
     assert waits                                     # no tool call -> wait
+
+
+def test_malformed_destination_cannot_broadcast_or_change_note(pz16):
+    w = World(pz16, nx.complete_graph(3))
+    for address in ("--1", "agent 1", None, 10):
+        ag = LLMAgent(backend=Scripted([]),cap_s=60)
+        reply = {"tool_calls":[call("write_note",text="unsafe"),call("send_message",to=address,text="hello")]}
+        ag.apply_reply(w,0,(reply,{}))
+        assert not w._pending_msgs and ag.note != "unsafe" and ag.invalid_calls==1
+
+
+def test_expired_inbox_request_is_not_presented_as_new(pz16):
+    w = World(pz16, nx.path_graph(2), EngineConfig(request_ttl=2))
+    w.submit(0, ("request_compare",w.held(0)[0],0,1,w.held(1)[0],0))
+    w.step()
+    agent = LLMAgent(backend=Scripted([]),cap_s=60)
+    agent.before_tick(w,1)
+    assert "remaining_seconds" in agent.observation(w,1)
+    w.step()
+    assert "compare_request" not in agent.observation(w,1)

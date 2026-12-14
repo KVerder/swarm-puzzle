@@ -192,6 +192,8 @@ class World:
         self._manifold: dict[int, m3.Manifold] = {}
         self._requests: dict[int, CompareRequest] = {}
         self._next_rid = 0
+        self._closed_requests = {}
+        self._attachments = set()
         self._pending: dict[int, tuple] = {}
         self._pending_msgs: dict[int, list[tuple]] = {}
         self.tokens_used = 0
@@ -242,11 +244,18 @@ class World:
         """Which shards each neighbour holds (visible to agents; decided 2026-12-10)."""
         return {b: self.held(b) for b in self.neighbours(agent)}
 
+    def _request_live(self, q):
+        if q.expires <= self.tick or not self.holds(q.frm, q.frm_shard):
+            return False
+        if q.kind == "placed":
+            return self.shards[q.to_shard].placed
+        return self.holds(q.frm if q.kind == "own" else q.to, q.to_shard)
+
     def open_requests(self, agent: int) -> list[dict]:
         """Compare requests addressed to this agent that can still be accepted."""
         return [{"request_id": q.rid, "from": q.frm, "their_shard": q.frm_shard, "their_face": q.frm_face,
                  "your_shard": q.to_shard, "your_face": q.to_face, "kind": q.kind, "expires_tick": q.expires}
-                for q in sorted(self._requests.values(), key=lambda q: q.rid) if q.to == agent and q.expires > self.tick]
+                for q in sorted(self._requests.values(), key=lambda q: q.rid) if q.to == agent and self._request_live(q)]
 
     def group_members(self, sid: int) -> list[int]:
         """Shards joined with sid on someone's bench (sid itself if not joined)."""
@@ -481,11 +490,18 @@ class World:
                                 m["deliver_at"] = self.astate[req].busy_until
             self.history.append(rec)
         self._pending.clear()
-        # expire requests
-        for rid in [r for r, q in self._requests.items() if q.expires <= self.tick]:
-            q = self._requests.pop(rid)
-            self.astate[q.frm].inbox.append({"type": "compare_expired", "rid": rid, "tick": self.tick})
         self.tick += 1
+        # Expire before building the next snapshot. Stale ownership also closes the request.
+        self._closed_requests = {k:v for k,v in self._closed_requests.items() if v[0] >= self.tick}
+        for rid in [r for r, q in self._requests.items() if not self._request_live(q)]:
+            q = self._requests.pop(rid)
+            if self.tick < q.expires:
+                reason = (f"shard {q.to_shard} is no longer placed"
+                          if q.kind == "placed" and not self.shards[q.to_shard].placed
+                          else "comparison inventory changed")
+                self._closed_requests[q.to, rid] = (q.expires, reason)
+            self.astate[q.frm].inbox.append({"type": "compare_expired", "rid": rid, "tick": self.tick,
+                                            "reason": "expired" if q.expires <= self.tick else "stale"})
         return results
 
     def record_cognition(self, agent: int, phase: str = "round", **usage) -> None:
@@ -561,12 +577,14 @@ class World:
         if their_shard not in self.shards:
             raise ActionError(f"no shard {their_shard}")
         self._require_face(their_shard, their_face)
-        rid = self._next_rid
-        self._next_rid += 1
         to_placed = self.shards[their_shard].placed
         if their_shard == my_shard:
             raise ActionError("cannot compare a shard with itself")
         kind = "placed" if to_placed else ("own" if self.holds(agent, their_shard) else "theirs")
+        if kind == "theirs":
+            self._require_held(to, their_shard)
+        rid = self._next_rid
+        self._next_rid += 1
         q = CompareRequest(rid, agent, to, my_shard, my_face, their_shard, their_face,
                            self.tick + self.cfg.request_ttl, to_placed, kind)
         self._requests[rid] = q
@@ -579,24 +597,14 @@ class World:
 
     def _act_accept_compare(self, agent: int, rid: int) -> dict:
         q = self._requests.get(rid)
+        if (agent, rid) in self._closed_requests:
+            raise ActionError(self._closed_requests[agent, rid][1])
         if q is None or q.to != agent:
             raise ActionError(f"no open compare request {rid} for agent {agent}")
         if not self.graph.has_edge(q.frm, q.to):
             raise ActionError("agents are not neighbours")
-        if q.kind == "placed":
-            if not self.shards[q.to_shard].placed:
-                self._requests.pop(rid)
-                raise ActionError(f"shard {q.to_shard} is no longer placed")
-        elif q.kind == "own":
-            if not self.holds(q.frm, q.to_shard):
-                self._requests.pop(rid)
-                raise ActionError(f"requester no longer holds shard {q.to_shard}")
-        else:
-            self._require_held(agent, q.to_shard)
-        st = self.shards[q.frm_shard]
-        if st.owner != q.frm or st.placed:
-            self._requests.pop(rid)
-            raise ActionError(f"requester no longer holds shard {q.frm_shard}")
+        if not self._request_live(q):
+            raise ActionError("expired request or ownership changed")
         self._requests.pop(rid)
         # The compare starts when the requester finishes its current action (the acceptor
         # waits for it); both are then busy for the cost. Requiring both to be idle in the same
@@ -635,6 +643,20 @@ class World:
         same_group = a in self.group_of and self.group_of.get(a) == self.group_of.get(b)
         if not (both_placed or same_group):
             raise ActionError("check needs two placed shards, or two shards joined on one bench")
+        if both_placed:
+            touching = (b, fb) in self._face_index().get((a, fa), ())
+        else:
+            self._require_held(agent, a)
+            poses = self.groups[self.group_of[a]]["rel"]
+            keys = [(a, fa), (b, fb)]
+            faces = [self.pz.shards[x].faces[i] for x, i in keys]
+            centres = [G.apply(poses[x], f.centroid[None])[0] for x, f in zip((a, b), faces)]
+            normals = [G.apply_dir(poses[x], f.normal[None])[0] for x, f in zip((a, b), faces)]
+            touching = bool(touching_faces(keys, centres, normals, self.cfg.mate_dist))
+        # An imperfect snap can leave a gap. Its deliberately joined faces still
+        # have to be inspectable so the player can diagnose a wrong placement.
+        if not touching and frozenset(((a,fa),(b,fb))) not in self._attachments:
+            raise ActionError("choose two faces on an attached seam")
         self._busy(agent, self.cfg.cost_check)
         return {"score": round(self.check_score(agent, a, fa, b, fb), 4)}
 
@@ -667,6 +689,7 @@ class World:
         for x in B:
             self.groups[ga]["rel"][x] = new[x]
             self.group_of[x] = ga
+        self._attachments.add(frozenset(((a,fa),(b,fb))))
         return {"joined": True, "members": sorted(self.groups[ga]["rel"])}
 
     def _act_split(self, agent: int, sid: int) -> dict:
@@ -677,6 +700,7 @@ class World:
             raise ActionError(f"shard {sid} is not joined to anything")
         self._busy(agent, self.cfg.cost_split)
         grp = self.groups[g]
+        self._detach(sid)
         grp["rel"].pop(sid)
         self.group_of.pop(sid)
         if len(grp["rel"]) == 1:
@@ -731,7 +755,11 @@ class World:
             for x in self.groups.pop(g)["rel"]:
                 self.group_of.pop(x, None)
         self._fidx = None
+        self._attachments.add(frozenset(((sid,f),(target,tf))))
         return {"placed": True, "members": members} if len(members) > 1 else {"placed": True}
+
+    def _detach(self, sid):
+        self._attachments = {pair for pair in self._attachments if all(s != sid for s, _ in pair)}
 
     def _act_remove(self, agent: int, sid: int) -> dict:
         st = self.shards.get(sid)
@@ -743,6 +771,7 @@ class World:
         if st.owner is not None and st.owner != agent:
             self.astate[st.owner].inbox.append({"type": "removed_by", "shard": sid, "by": agent, "tick": self.tick})
         st.owner = agent
+        self._detach(sid)
         st.placed, st.pose = False, None
         self._placed.discard(sid)
         self._held[agent].add(sid)
@@ -758,7 +787,7 @@ class World:
         box = self.astate[agent].inbox
         now = [m for m in box if m.get("deliver_at", 0) <= self.tick]
         self.astate[agent].inbox = [m for m in box if m.get("deliver_at", 0) > self.tick]
-        return now
+        return [m for m in now if m["type"] != "compare_request" or m["rid"] in self._requests]
 
     def poses(self) -> dict[int, np.ndarray]:
         return {sid: s.pose for sid, s in self.shards.items() if s.placed}

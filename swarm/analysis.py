@@ -10,6 +10,17 @@ import numpy as np
 from .runlog import read_log
 
 
+def placement_events(recs):
+    """Select the physical clock when present. Older physical logs lack a pickup timestamp."""
+    physical = bool(recs[0].get("meta", {}).get("physics")) or any(
+        r.get("event") == "landed" or "physical_correct" in r.get("scores", {}) for r in recs)
+    add = "landed" if physical else "placed"
+    remove = "lifted" if recs[-1].get("physical_events")==2 else "removed"
+    for event in sorted((r for r in recs if r["type"]=="eval"),key=lambda r:r["tick"]):
+        if event["event"] in (add,remove):
+            yield dict(event,event="placed" if event["event"]==add else "removed")
+
+
 def timeline(path) -> dict:
     recs = read_log(path)
     hdr = recs[0]
@@ -18,7 +29,7 @@ def timeline(path) -> dict:
     correct = np.zeros(end + 1, int)
     wrong = np.zeros(end + 1, int)
     state: dict[int, bool] = {}   # placed shard -> correct?
-    events = sorted((r for r in recs if r["type"] == "eval"), key=lambda r: r["tick"])
+    events = list(placement_events(recs))
     k = 0
     c = w = 0
     for t in range(end + 1):

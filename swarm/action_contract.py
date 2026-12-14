@@ -24,6 +24,8 @@ def receipt(event, result, pieces_added):
     row.update(type="action_receipt", kind=event.get("agent_action", kind), pieces_added_to_vase=pieces_added)
     if kind in ("fit", "accept_compare"):
         row.update(status="inspected", similarity_0_to_1=result, piece_disposition="returned")
+    elif kind == "quote":
+        row.update(status="quoted", operation=event["operation"], seconds=event["seconds"])
     elif kind in ("snap", "join"):
         success = "attached_to_vase" if kind == "snap" else "joined_on_bench"
         row.update(status="tested", exact_match=result, piece_disposition=success if result else "returned")
@@ -39,7 +41,7 @@ def receipt(event, result, pieces_added):
         from swarm.assembly_protocol import collaboration_end
         row.update(status="collaborating", until_simulated_s=collaboration_end(event))
     else:
-        row["status"] = {"split": "split_on_bench", "end_collaboration": "collaboration_ended",
+        row["status"] = {"browse": "page_changed", "withdraw": "withdrawn", "split": "split_on_bench", "end_collaboration": "collaboration_ended",
                          "decline": "request_declined", "message": "message_delivered",
                          "wait_for_update": "notification_registered", "follow_request": "notification_registered", "communicate": "send_complete"}[kind]
     return row

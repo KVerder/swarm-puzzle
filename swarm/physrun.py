@@ -68,9 +68,12 @@ def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60
                 submitted += 1
         pending.update(world.step())
         n_ev = len(table.place_events)
+        before = set(table.physically_placed()) if logger else set()
         table.advance(world)
         if logger:
             logger.after_step()
+            for sid in sorted(before.difference(table.physically_placed())):
+                logger.write({"type": "eval", "tick": world.tick, "event": "lifted", "shard": sid})
             for tk, sid in table.place_events[n_ev:]:   # analysis-only: physically landed
                 logger.write({"type": "eval", "tick": tk, "event": "landed", "shard": sid,
                               "correct": bool(pose_ok(table.vase_T[sid], world.pz.shards[sid].true_pose))})
@@ -86,7 +89,7 @@ def run_physical(world: World, agents, table: PhysicalTable, seconds: float = 60
     final.update(physical_correct=ok, physical_wrong=bad, seconds=world.tick * table.c.tick_s,
                  extensions=table.n_extend, max_track_err_mm=round(table.max_track_err * 1000, 2))
     if logger:
-        logger.final(final)
+        logger.final(final, {"physical_events": 2})
     return final
 
 

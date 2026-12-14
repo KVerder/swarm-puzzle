@@ -460,3 +460,13 @@ def test_accept_waits_for_busy_requester(pz30, path3):
     assert w.astate[1].busy_until == busy_until + 2
     assert any(m["type"] == "compare_result" for m in w.read_inbox(0))
     assert t_req < busy_until
+
+
+def test_request_deadline_and_holder_agree_with_open_list(pz30,path3):
+    w = world(pz30,path3,request_ttl=2)
+    a,b,c = (w.held(i)[0] for i in range(3))
+    assert not do(w,0,("request_compare",a,0,1,c,0))["ok"]
+    rid = do(w,0,("request_compare",a,0,1,b,0))["rid"]
+    w.step()
+    assert not w.open_requests(1) and not w.read_inbox(1)
+    assert not do(w,1,("accept_compare",rid))["ok"]

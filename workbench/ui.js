@@ -2,11 +2,11 @@
 const el = id => document.getElementById(id);
 const keys = [
   'agents', 'graph', 'density', 'randomness', 'fit_noise', 'fracture', 'seed',
-  'decision_seconds'
+  'decision_seconds', 'search_assistance', 'communication'
 ];
 const form = el('controls');
 const config = () => Object.fromEntries(
-    keys.map(id => [id, id === 'graph' ? el(id).value : Number(el(id).value)]));
+    keys.map(id => [id, el(id).tagName === 'SELECT' ? el(id).value : Number(el(id).value)]));
 let graph, version = 0, poll, running = false;
 const dialog = el('viewer');
 function showFilm(name, url) {
@@ -140,6 +140,8 @@ async function preview() {
                 c.graph) &&
       c.agents > 1;
   el('density').disabled = !adjustable;
+  el("communication").disabled = c.agents === 1;
+  el("search_assistance").disabled = c.agents === 1;
   el('randomness').disabled = c.graph !== 'watts_strogatz' || c.agents < 3;
   for (const id of ['density', 'randomness', 'fit_noise'])
     el(id + 'Value').textContent = el(id).disabled ?

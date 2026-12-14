@@ -1,5 +1,7 @@
 # Agent harness review of the five 45-piece games
 
+This review describes the original archive. See the [implemented changes and test results](TEAM_HARNESS.md) and [extended review of earlier design guidance](HARNESS_SOURCES.md).
+
 Reviewed simulator revision `faf0c29`, including the model-facing prompts, constrained replies, planning and reflection packets, reservations, physical events, scoring and replay. The cohort used ten Mistral 7B agents on a ring, five fresh fractures with three anchors each, private strategy memory and 260 real seconds of decision admission per game. Only the fifth game counted toward the contest score.
 
 **Fix how a voluntary request can become joint work before interpreting network effects.** The two comparison requests were visible on 22 recipient decisions. Both routes advertised acceptance on every turn. At the actual point of admission, the requester was busy on all 22. The recipients chose other actions. Their willingness to help if acceptance could succeed remains unknown. [Opportunity counts](../results/v2/ten-agent-ring-45-five/opportunity-audit.json)
