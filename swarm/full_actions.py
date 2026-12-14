@@ -6,6 +6,7 @@ import networkx as nx
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from swarm.team import AdmissionError, Conflict
 from swarm.motion import duration, placed_pose, snap_motion
 
 ACTIONS = (
@@ -199,7 +200,7 @@ class TableActions:
                     if single:
                         return {"shard": source, "motion": motion, "followers": {}}
                     return self.with_followers(source, motion)
-        raise ValueError("receiving bench has no free position")
+        raise Conflict("receiving bench has no free position")
 
     def settle(self, event):
         motion, source = event["motion"], event["shard"]
@@ -301,9 +302,11 @@ class TableActions:
                         (b in held and loose(y, agent) and y not in self.group(x)) if bench else b in exposed,
                         "choose a free face on a separate owned group for join, or on the vase for snap",
                     )
-                    require(b not in reserved and y not in reserved, "target reserved")
+                    if b in reserved or y in reserved:
+                        raise Conflict("target reserved")
                     locks = self.group(x) + (self.group(y) if bench else [b])
-                    require(not any(k in reserved for k in locks), "group reserved")
+                    if any(k in reserved for k in locks):
+                        raise Conflict("group reserved")
                     outcome = verify("snap", [a, b], agent)
                     event.update(self.placement(a, b, agent, outcome, bench), locks=locks)
         elif kind in ("give", "request_give", "request_receive", "split"):
@@ -320,7 +323,8 @@ class TableActions:
             else:
                 neighbour()
                 holder, receiver = (n, agent) if kind == "request_receive" else (agent, n)
-                require(loose(x, holder), "specified owner does not hold the available shard")
+                if not loose(x, holder):
+                    raise AdmissionError("specified owner does not hold the available shard")
                 event.update(holder=holder, receiver=receiver, recipient=n)
                 if kind == "give":
                     event.update(self.transfer(x, receiver, agent), locks=self.group(x))

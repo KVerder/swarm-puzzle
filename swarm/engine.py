@@ -30,6 +30,7 @@ returns the same value and agents genuinely hold different beliefs.
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
@@ -701,17 +702,27 @@ class World:
         self._busy(agent, self.cfg.cost_split)
         grp = self.groups[g]
         self._detach(sid)
-        grp["rel"].pop(sid)
-        self.group_of.pop(sid)
-        if len(grp["rel"]) == 1:
-            (x,) = grp["rel"]
-            self.group_of.pop(x)
-            self.groups.pop(g)
-        elif grp["root"] == sid:                         # re-express in a new root frame
-            r = min(grp["rel"])
-            inv = np.linalg.inv(grp["rel"][r])
-            grp["rel"] = {x: inv @ T for x, T in grp["rel"].items()}
-            grp["root"] = r
+        self.groups.pop(g)
+        for member in grp["rel"]:
+            self.group_of.pop(member)
+        remaining = set(grp["rel"]) - {sid}
+        graph = nx.Graph()
+        graph.add_nodes_from(sorted(remaining))
+        for pair in self._attachments:
+            a, b = (piece for piece, face in pair)
+            if a in remaining and b in remaining:
+                graph.add_edge(a, b)
+        for component in nx.connected_components(graph):
+            if len(component) < 2:
+                continue
+            root = grp["root"] if grp["root"] in component else min(component)
+            inv = np.linalg.inv(grp["rel"][root])
+            gid = self._next_gid
+            self._next_gid += 1
+            self.groups[gid] = {"root": root, "rel": {
+                x: inv @ grp["rel"][x] for x in sorted(component)}}
+            for member in component:
+                self.group_of[member] = gid
         return {}
 
     def _act_give(self, agent: int, sid: int, to: int) -> dict:
@@ -806,6 +817,13 @@ class World:
                 h.update(np.round(self.groups[g]["rel"][x], 6).tobytes())
         h.update(f"{self.tick}|{self.tokens_used}".encode())
         return h.hexdigest()
+
+    def behavior_digest(self) -> str:
+        """Include non-geometric constraints without changing the historical physical digest."""
+        data = [self.state_digest(), sorted(sorted(pair) for pair in self._attachments),
+                sorted((i, asdict(q)) for i, q in self._requests.items()),
+                sorted(self._closed_requests.items()), self._next_rid, self._next_gid]
+        return hashlib.sha256(json.dumps(_jsonable(data), sort_keys=True).encode()).hexdigest()
 
     def config_dict(self) -> dict:
         return asdict(self.cfg)

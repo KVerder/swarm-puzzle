@@ -153,11 +153,13 @@ def verify_calls(records, plans, reflections, score, previous_total):
     if records[0].get("manifest", {}).get("verified_memory"):
         from swarm.verified_memory import verify_packet
         for agent in range(records[0]["agents"]):
-            verify_packet(plans[agent], [], agent, {}, "before")
+            from swarm.team import player_goal
+            goal = player_goal(records[0],agent)
+            verify_packet(plans[agent], [], agent, {}, "before", goal)
             feedback = json.loads(reflections[agent]["request"]["messages"][1]["content"])
             if feedback["your_prior_summary"] != plans[agent]["strategy"]:
                 raise ValueError("reflection received a different plan")
-            verify_packet(reflections[agent], records, agent, score, "after")
+            verify_packet(reflections[agent], records, agent, score, "after", goal)
     decisions = []
     for r in records:
         if r["type"] == "prediction" and "_audit" in r["reply"]:

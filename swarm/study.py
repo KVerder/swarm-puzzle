@@ -22,7 +22,14 @@ def identity(settings):
         *sorted((root / "swarm").glob("*.py")),
         *(
             root / "scripts" / name
-            for name in ("logical_pilot.py", "diagnostic_trial.py", "paired_trials.py", "network_study.py")
+            for name in (
+                "logical_pilot.py",
+                "diagnostic_trial.py",
+                "paired_trials.py",
+                "network_study.py",
+                "team_audit.py",
+                "check_paired_trials.py",
+            )
         ),
         root / "uv.lock",
         root / "agents/solo/README.md",
@@ -162,3 +169,74 @@ def outcomes(records):
     if attached != records[-1]["correct"]:
         raise ValueError("progress differs from final score")
     return dict(requests=chains, milestones_s=milestones, wrong_tests=errors)
+
+
+def trajectory_digest(records):
+    """Semantic decisions, observations and effects, excluding backend and wall timings."""
+    normalized = []
+    for e in records[1:]:
+        item = {k: v for k, v in e.items() if k not in ("attempt", "wall_seconds")}
+        if "reply" in item:
+            item["reply"] = {k: v for k, v in item["reply"].items() if k != "_audit"}
+        normalized.append(item)
+    return digest(json.dumps(normalized, sort_keys=True).encode())
+
+
+def exposure(records):
+    """Keep compute attempts separate from participation and executable decisions."""
+    from collections import Counter
+
+    meta = records[0]["manifest"]
+    end = records[-1]
+    attempts = Counter({i: 0 for i in range(records[0]["agents"])})
+    admitted = set()
+    failures = Counter()
+    suspended = []
+    decoded = 0
+    diagnostics = []
+    for e in records:
+        if e["type"] in ("decision", "model_error"):
+            attempts[e["agent"]] += 1
+            decoded += e["type"] == "decision"
+            packet = e.get("attempt", e.get("reply", {}).get("_audit", {}))
+            if packet:
+                diagnostics.append(packet)
+            if e["type"] == "model_error":
+                failures[packet.get("failure_kind", "backend")] += 1
+        elif e["type"] == "scheduled":
+            admitted.add(e["decision_id"])
+        elif e["type"] == "suspended":
+            suspended.append(e["agent"])
+    cap = meta.get("proposal_limit")
+    each = meta.get("decision_budget")
+    stop = end["stop"]
+    if cap:
+        complete = stop == "sample_complete" and sum(attempts.values()) == cap
+    elif each:
+        complete = stop == "decision_budget" and all(n == each for n in attempts.values())
+    elif meta.get("horizon_s"):
+        complete = stop == "horizon"
+    else:
+        complete = stop == "wall_deadline"
+    attempted = sum(attempts.values())
+    if attempted != end["decisions"]:
+        raise ValueError("attempt count differs from score")
+    errors = sum(failures.values())
+    latencies = [p["seconds"] for p in diagnostics if "seconds" in p]
+    return dict(
+        exposure_ok=bool((complete or stop == "solved") and admitted and not errors and not suspended),
+        model_errors=errors,
+        failure_kinds=failures,
+        suspended=suspended,
+        decoded=decoded,
+        executable=len(admitted),
+        opportunities=attempts,
+        largest_actor_share=max(attempts.values()) / attempted if attempted else None,
+        retry_agent_seconds=sum(e["eligible"] - e["time"] for e in records if e["type"] == "retry"),
+        latency_mean_s=sum(latencies) / len(latencies) if latencies else None,
+        max_prompt_tokens=max(
+            (p.get("response", {}).get("prompt_eval_count") or 0 for p in diagnostics), default=None
+        ),
+        action_mix=Counter(e["reply"]["action"] for e in records if e["type"] == "decision"),
+        trajectory=trajectory_digest(records),
+    )

@@ -91,12 +91,14 @@ def own_receipts(events, agent):
     return receipts
 
 
-def memory_schema(receipts, revision=1):
+def memory_schema(receipts, revision=1, assistance=None):
     properties = {
         "worksheet_order": {"enum": list(ORDERS)},
         "search_location": {"enum": list(LOCATIONS)},
         "test_at_or_above": {"type": "number", "minimum": 0, "maximum": 1},
     }
+    if assistance == "off":
+        properties = {}
     if revision >= 2:
         properties["future_plan"] = {"type": "string", "maxLength": 480}
     if receipts:
@@ -113,12 +115,12 @@ def memory_schema(receipts, revision=1):
 
 
 def verified_entry(choice, receipts, score, phase):
-    if not valid_command(choice, memory_schema(receipts, score.get("notebook_revision", 1))):
+    if not valid_command(choice, memory_schema(receipts, score.get("notebook_revision", 1), score.get("search_assistance"))):
         raise ValueError("unsupported notebook claim, citation or strategy setting")
-    policy = {
-        k: choice[k] for k in ("worksheet_order", "search_location", "test_at_or_above")
-    }
-    lines = ["Next search settings " + json.dumps(policy, separators=(",", ":"))]
+    lines = []
+    if score.get("search_assistance") != "off":
+        policy = {k: choice[k] for k in ("worksheet_order", "search_location", "test_at_or_above")}
+        lines.append("Next search settings " + json.dumps(policy, separators=(",", ":")))
     if "future_plan" in choice:
         lines.append("Private future plan (unverified) " + json.dumps(choice["future_plan"]))
     if phase == "after":
@@ -177,7 +179,7 @@ def notebook_response(raw_text, receipts, score, phase, previous):
     except ValueError:
         if phase != "after":
             raise
-        policy = json.loads(
+        policy = {} if score.get("search_assistance") == "off" else json.loads(
             previous.splitlines()[0].removeprefix("Next search settings ")
         )
         choice = {**policy, **({"cite_events": []} if receipts else {})}
@@ -226,7 +228,7 @@ def verify_terminal(events, score):
         raise ValueError("terminal attachment claim differs from completed snaps")
 
 
-def verify_packet(packet, events, agent, score, phase):
+def verify_packet(packet, events, agent, score, phase, goal=None):
     """Reconstruct a notebook entry from the same player's completed events."""
     if packet["agent"] != agent or packet["phase"] != phase:
         raise ValueError("notebook author or phase mismatch")
@@ -242,8 +244,18 @@ def verify_packet(packet, events, agent, score, phase):
     receipts = own_receipts(events, agent)
     if phase == "after":
         verify_terminal(events, score)
-    score = dict(score, notebook_revision=feedback["team_score"].get("notebook_revision", 1))
-    if packet["request"].get("format") != memory_schema(receipts, score["notebook_revision"]):
+    if goal is not None:
+        from scripts.paired_trials import reflection_request
+        actual = {**({k:v for k,v in events[-1].items() if k != "type"} if phase=="after" else {}), **goal}
+        request, _ = reflection_request(agent, feedback["your_prior_summary"], actual, events, phase, True, True, True)
+        if packet["request"] != request:
+            raise ValueError("notebook request differs from the trial contract")
+        score = actual
+    elif feedback["team_score"].get("notebook_revision", 1) >= 2:
+        raise ValueError("missing trusted notebook contract")
+    else:
+        score = dict(score, notebook_revision=1)
+    if packet["request"].get("format") != memory_schema(receipts, score["notebook_revision"], score.get("search_assistance")):
         raise ValueError("notebook offered an unsupported citation")
     note, flags = notebook_response(
         packet["response"]["message"]["content"],
@@ -279,6 +291,9 @@ def read_verified_skills(group, agents, scores):
             events = [json.loads(line) for line in stream]
         plans = json.loads((group / f"before-{label}.json").read_text())
         reflections = json.loads((group / f"strategy-{label}.json").read_text())
+        if events[0].get("manifest",{}).get("scheduler_revision")==2:
+            from scripts.team_audit import verify_ledger
+            verify_ledger(group / "calls.jsonl",events,plans,reflections)
         for agent, previous in notebooks.items():
             plan = plans[agent]
             reflection = reflections[agent]
@@ -287,8 +302,10 @@ def read_verified_skills(group, agents, scores):
             prior = "" if iteration == 1 else previous
             if before_prompt["your_prior_summary"] != prior or after_prompt["your_prior_summary"] != plan["strategy"]:
                 raise ValueError("previous strategy was not the verified actor notebook or plan")
-            before = verify_packet(plan, [], agent, score, "before")
-            after = verify_packet(reflection, events, agent, score, "after")
+            from .team import player_goal
+            goal = player_goal(events[0],agent)
+            before = verify_packet(plan, [], agent, score, "before", goal)
+            after = verify_packet(reflection, events, agent, score, "after", goal)
             notebooks[agent] = previous + skill_entry(iteration, before, after)
     for agent, expected in notebooks.items():
         if skill_path(group, agent).read_text() != expected:

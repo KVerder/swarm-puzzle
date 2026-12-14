@@ -13,7 +13,7 @@ The [scheduler tests](../tests/test_team_scheduler.py) use simulated actors with
 - Each idle player sees its own inventory, the public vase, private evidence, current requests and legal actions. One command identifies the action and operands. Optional worksheet suggestions can be paged and sorted with browse. A high reading leaves other actions accessible. The worksheet uses public measurements only. A quote can estimate a particular comparison or both placement outcomes without calling the verifier. Both browse and quote cost 0.05 simulated seconds. Cost estimates refer to the current pose.
 - Model calls within an epoch use the same physical snapshot. Seeded resolution validates commands against the current locks. The planner stages its request mutations and bench reservations on a copy. Accepted actions commit, then produce completion receipts. A message has a delivery event and a sender-time event under one decision ID. Rejections have neither. Retrying costs 0.05 simulated seconds. Three consecutive model or invalid-command failures suspend that actor for the remainder of the attempt. Resource conflicts do not count toward this limit.
 - A delivered request remains optional. The sender can withdraw it before commitment and the recipient may decline or ignore it. Acceptance records the recipient's chosen counterpart even during a sender's existing action. A participant can have one queued commitment. A choice already made in the same simultaneous batch may finish. Subsequent fresh tasks wait behind the booking. Registration costs 0.05 seconds. The clock checks expiry, ownership, partner constraints and locks before starting. Joint work acquires all participants and resources together. Stale, withdrawn, expired and completed states reach both parties. Pending requests close at trial end. The initial request lifetime is 15 simulated seconds from delivery and can be varied through the manifest. This is a design parameter to test.
-- A message's optional disclose field names a face the sender holds. Plain prose is never interpreted as inventory. Peer readings keep their reader, request, target pair and recipient for the game. A new fracture resets usable evidence. The private notebook distinguishes unverified future plans from facts reconstructed from receipts. The model still chooses its own worksheet settings.
+- A message's optional disclose field names a face the sender holds. Plain prose is never interpreted as inventory. Peer readings keep their reader, request, target pair and recipient for the game. A new fracture resets usable evidence. The private notebook distinguishes unverified future plans from facts reconstructed from receipts. With assistance enabled the model chooses its own worksheet settings.
 - The local calls ledger records starts, failures and responses, including invalid responses. Only known token counts contribute to sums. Check calls_with_unknown_usage or unknown alongside those totals. Do not treat unknown use as a zero-cost generation. Logs contain private model-facing observations. Keep them out of other actors' contexts.
 - The trial header records the study hash. The study file pins settings, source hashes, inference settings, model metadata and fixture hashes. A continuation with drift stops before overwriting the existing configuration. Old series without a study file remain replayable and should be finished with their original code. Use fresh output directories.
 
@@ -32,7 +32,7 @@ The second command regenerates all five fractures outside the repository, checks
 
 ## Run matched blocks
 
-One block uses a fresh fracture, deal, seat assignment, noise, model and tie-breaking draws. The same non-treatment draws are used throughout that block. A regular lattice and a connected random regular graph have identical degree sequences within each density. With fourteen players, degree four gives 28 edges and degree six gives 42. For 45 pieces with three anchors this also gives each player three loose pieces. Each topology appears in silent, messages-only and full interaction conditions. The public vase remains visible throughout. Silent players still know who their neighbors are.
+One block uses a fresh fracture, deal, seat assignment, noise, model and tie-breaking draws. The same non-treatment draws are used throughout that block. A regular lattice and a connected random regular graph have identical degree sequences within each density. With fourteen players, degree four gives 28 edges and degree six gives 42. For 45 pieces with three anchors this also gives each player three loose pieces. Each topology appears in silent, messages-only and full interaction conditions. The public vase remains visible throughout. Silent players know their neighbors by default.
 
 Start with an offline check. Use a new folder under runs and a private fixture directory outside the checkout. Preparation generates ten fresh fractures. Preserve both directories to replay later.
 
@@ -46,11 +46,11 @@ PUBLIC=runs/matched-fixtures
 
 Use --policy uniform for a seeded random worksheet control. The dimensions policy computes an independent nearest-dimensions view from public observations, even with --assistance off. It shares the first-row rule under the default settings. First and uniform require suggestions. For the model, select --policy model and point --host at a separately running isolated Ollama server with the pinned model. Use scripts/isolated_ollama.sh with a dedicated loopback port and a read-only model store. The model receives its private plan for a single fresh attempt. The matched runner does not carry plans across cells.
 
-A proposal cap includes attempts that fail to decode and rejected commands. A seeded subset of available agents fills the final partial batch. The independent --seconds wall limit still applies. Without --proposals, wall admission defines the experiment. Actions already admitted drain. Keep the two budget regimes in different output directories. The program refuses paired analysis when a capped arm is cut short. A complete solve can end early. Check per-actor opportunities, errors and pending work as well as endpoint scores.
+A proposal cap includes attempts that fail to decode and rejected commands. A seeded subset of available agents fills the final partial batch. The independent --seconds wall limit still applies. With no budget option, wall admission defines the experiment. Actions already admitted drain. Keep the budget regimes in different output directories. The program refuses paired analysis when a capped arm is cut short. A complete solve can end early. Check per-actor opportunities, errors and pending work as well as endpoint scores.
 
 Compare messages-only with silent for the incremental value of messages under shared public observation. Full versus silent bundles messages, help and material exchange. Compare matched families at each degree and vary degree within each family. The interaction is the difference between the two family contrasts. The bootstrap resamples paired block differences. One block has no uncertainty interval, and a handful of blocks cannot support a precise scientific conclusion. A repeated measure from the same cohort needs sequence-level blocking. Use paired_trials.py for retention versus reset, which has separate admission budgets and seeded arm order.
 
-## Offline verification results
+## Initial offline verification before the study safeguards
 
 The first-row control ignored all graph-local interaction. Across two fractures at 57 decisions, each set of twelve cells produced one identical final state per fracture. Neither block made an attachment. At 183 decisions on the first fracture, each of the twelve cells made one attachment and ended at 7.297 simulated seconds. One replay independently checked 172 inspection returns, one correct snap and ten rejected attempts. This is a consistency test with low progress. It cannot measure intelligent coordination, model skill or the effect of topology. No live model measurements are reported here.
 
@@ -65,3 +65,47 @@ PYTHONPATH=. .venv/bin/python scripts/frozen_team_choices.py runs/opening-roundt
 ```
 
 This reconstructs the 50 initial choices from the archived V2 protocol. It changes worksheet row order or shard labels separately and inverts the mapping. The offline check passed all 150 command validations. This checks the transformation. Model preferences require new inferences. To measure sensitivity, supply --host with an isolated local model endpoint and a fresh output folder. This runs 150 model calls including fresh unchanged controls. The script uses only public opening observations and never executes a physical choice. Keep these results separate from live closed-loop assembly runs.
+
+## Safeguards for new studies
+
+Use a fresh output directory for each configuration. A trial log, its plans, the original study and the model call ledger belong together. Keep the matching fixture directories. A legacy public ledger is accepted after reconstructing the observations and sibling map from the saved puzzle. New studies additionally pin the bytes of puzzle.json, puzzle.npz and siblings.json. The verifier compares both views with the saved puzzle before inference and again during study replay. The model never receives the answer map.
+
+Every new matched study replays every planned cell before producing contrasts. Repeat this check offline with the following command.
+
+```sh
+.venv/bin/python scripts/network_study.py "$PUBLIC" "$PRIVATE" runs/control --verify
+```
+
+Replay checks the study hash, fixture, assignment, original proposal cap, admission cutoff, ordered prompts, options, decoded actions, call starts and terminal records. It reconstructs each outcome before comparing it with scores.jsonl. The state digest tracks physical and ownership state. The trajectory digest also includes observations, decisions and effects. Backend timings and raw calls are separate. These are local consistency checks. Keep an independent copy of the study and code revision for provenance.
+
+A lost booking race or a stale observation incurs the retry delay and leaves the invalid-command counter unchanged. An existing commitment takes priority over a later withdrawal. Three model or invalid-command failures in sequence produce an explicit suspension and a corresponding trial-end event. Inventory reports use possession claims from disclosures, shown sources and offers. A comparison target alone provides no ownership evidence. A changed page filter or inventory resets an unavailable offset. Disabling assistance removes worksheet settings from the model's notebook as well as hiding the page.
+
+### Choose the endpoint before collecting data
+
+All regimes have a wall admission limit from --seconds. Use one of the following budget options per study. Keep results from different policies or budgets separate.
+
+| Option | Intended comparison |
+|---|---|
+| --proposals 182 | Progress and completion after a global allowance, including invalid attempts. A fast actor can use more than its share. |
+| --per-agent 13 | Same total allowance with 14 actors. Each player gets its own cap. An unfinished cell where a player cannot use the assigned opportunities fails the exposure check. |
+| --horizon 60 | Progress, probability of completion and time spent unsolved in the first 60 simulated seconds. Each team contributes the smaller of its solve time and 60 seconds. A team unfinished at 60 contributes 60 seconds of unsolved time. Its completion indicator is zero. |
+| Omit the budget option | Progress and completion under the wall limit. Unrestricted solve-time contrasts are available only when every cell solves. Different simulated observation windows make successful-only speed comparisons misleading. |
+
+The recorded final physical state includes the drain of admitted work. In horizon mode use endpoint_correct, progress and complete for the prespecified time point. A late attachment can appear in correct and still earn zero at the endpoint. The score file includes attempted opportunities by actor, decoded commands, distinct scheduled decisions, failure kinds, retry time summed over actors, suspensions, latency, prompt use, action mix and the largest actor share. The top-level effect names describe progress. Additional groups report completion probability and the applicable time measure, in seconds. Full minus messages tests the incremental bundle of transfers and joint work.
+
+The primary analysis refuses an incomplete block, a mismatched design, any model failure, any suspension, or a cell with zero scheduled actions. A complete solve may end early. Failed runs remain on disk. Inspect failure.json and the raw ledgers, record the failure rate by treatment, and diagnose the cause before repeating whole blocks. Avoid retrying individual cells until they look favorable. If operational reliability is itself an endpoint, report the failed attempts in a separately specified analysis.
+
+### Check for harness effects
+
+```sh
+.venv/bin/python scripts/network_study.py "$PUBLIC" "$PRIVATE" runs/equal --per-agent 13 --blind-silent --hide-reservations
+.venv/bin/python scripts/network_study.py "$PUBLIC" "$PRIVATE" runs/speed --horizon 60 --seconds 480
+.venv/bin/python scripts/frozen_team_choices.py runs/current-choices --current-trial runs/equal/cell-0000/trial.jsonl
+```
+
+- With --blind-silent the silent model and planner see no neighbor list or per-neighbor inventory slots. With --hide-reservations a temporarily reserved vase face remains visible to every condition. Admission still respects locks. Contention and public attachments can still convey information.
+- Compare --policy broadcast with --policy local using identical seeds and budgets. Player 0 broadcasts a greeting when possible or performs a local browse of equal duration. Local always uses that browse. All other players follow the first-row rule. The uniform-physical control samples physical actions with their operands. The uniform control samples only the recommended page.
+- The three-player relay test in tests/test_team_scheduler.py assigns a true match to a sender. A scripted relay enables the owner to attach over two edges. Silence and a missing edge prevent the transfer of the clue. This is a positive control of the harness.
+- The current opening diagnostic changes neighbor order, shard labels and available worksheet rows separately. Pass --host for fresh inference. The offline round trip checks legality only. The row audit reports one-based displayed rank, off-page selections, empty pages and disabled worksheets. Choosing a pair displayed at rank one cannot establish that a player consulted the worksheet.
+
+Use fresh held-out pilot blocks to estimate variation and the incidence of failures before choosing a sample size. Prespecify a primary family, degree or interaction contrast. The design compares two graph families at two degrees. It cannot identify an optimal network density.

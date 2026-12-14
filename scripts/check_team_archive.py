@@ -14,7 +14,10 @@ def check(root, archive):
     with tarfile.open(archive / "trial-logs.tar.gz") as log:
         log.extractall(root, filter="data")
     prepare_fractures(root / "fresh", root / "private", 119000, count=5, shard_count=45)
-    if (root / "fresh/fractures.jsonl").read_bytes() != (archive / "fractures.jsonl").read_bytes():
+    def public_rows(path):
+        return [{k:v for k,v in json.loads(line).items() if k != "private_hashes"}
+                for line in path.read_text().splitlines()]
+    if public_rows(root / "fresh/fractures.jsonl") != public_rows(archive / "fractures.jsonl"):
         raise ValueError("regenerated fracture digests differ")
     logs = sorted((root / "games").glob("trial-*.jsonl"))
     if len(logs) != 5 or json.loads(json.dumps(opportunities(logs))) != json.loads(

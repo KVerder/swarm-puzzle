@@ -41,6 +41,7 @@ def exchange(host, body, timeout, opener=urlopen):
     audit = dict(call_id=uuid4().hex, phase=phase, identity=identity, request=body)
     log(dict(audit, state="started"))
     audit["state"] = "failed"
+    failure = "backend"
     try:
         request = Request(host + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
         with opener(request, timeout=timeout) as response:
@@ -60,9 +61,11 @@ def exchange(host, body, timeout, opener=urlopen):
         content = packet["message"]["content"]
         if not isinstance(content, str):
             raise ValueError("missing response text")
+        failure = "malformed_reply"
         yield content, audit
         audit["state"] = "completed"
     except (HTTPException, OSError, ValueError, KeyError, TypeError) as error:
+        audit["failure_kind"] = "timeout" if isinstance(error, TimeoutError) else failure
         audit["error"] = str(error)
         raise CallError(str(error), audit) from error
     finally:

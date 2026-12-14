@@ -9,7 +9,6 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import time
 from unittest.mock import patch
 
 import numpy as np
@@ -168,6 +167,8 @@ def verify_choice(row):
     routed = obs.get("capability_revision") != 2
     if routed:
         schema = routed_schema(obs, schema)
+    elif request != pilot.decision_request(obs):
+        raise ValueError("decision request differs from expected model, options or messages")
     if (schema != request["format"] or not valid_command(raw, schema)
             or request["messages"][0]["content"] != rules_for(obs)
             or json.loads(request["messages"][1]["content"]) != obs):
@@ -181,6 +182,9 @@ def replay(log, asset, public, notes, previous_header):
     original = rows(log)
     header = original[0]
     meta = header["manifest"]
+    if meta.get("scheduler_revision") == 2:
+        from scripts.team_audit import verify_provenance
+        verify_provenance(log, original, asset, public, notes)
     if previous_header:
         for k in ("ownership", "anchors", "hands", "poses", "edges"):
             if header[k] != previous_header[k]:
@@ -211,7 +215,8 @@ def replay(log, asset, public, notes, previous_header):
                 "recent_events",
                 "strategy",
             }
-            scripted = meta.get("policy") in ("first", "uniform", "dimensions")
+            from scripts.network_study import CONTROLS
+            scripted = meta.get("policy") in CONTROLS
             if meta.get("motion_revision",1) >= 3:
                 expected_fields.update(("collaboration","iteration","memory_condition"))
                 if meta.get("request_revision",1)>=2: expected_fields.add("outgoing_requests")
@@ -220,7 +225,7 @@ def replay(log, asset, public, notes, previous_header):
                 from swarm.solo_turn import model_view
                 if not scripted and (json.loads(packet["messages"][-1]["content"]) != model_view(observation) or "tools" in packet):
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
-            if meta.get("show_budget"):
+            if meta.get("show_budget") or (meta.get("full_actions") and meta.get("decision_budget") is not None):
                 expected_fields.update(["turns_including_this_one", "scoring"])
             if meta.get("full_actions"):
                 expected_fields.add("scoring")
@@ -408,10 +413,11 @@ def replay(log, asset, public, notes, previous_header):
                     meta["decision_budget"],
                     pool,
                     output,
-                    time.monotonic() + 60,
+                    float("inf"),
                     strategies=notes,
                     manifest=meta,
-                    sample_turns=original[-1]["decisions"] if original[-1]["stop"] == "sample_complete" else None,
+                    sample_turns=meta.get("proposal_limit", original[-1]["decisions"]
+                                          if original[-1]["stop"] == "sample_complete" else None),
                     replay_wall_stop=next((r["decisions"] for r in original if r["type"]=="admission_closed"), None),
                 )
         finally:

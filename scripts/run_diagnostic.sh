@@ -21,4 +21,11 @@ for attempt in $(seq 1 24); do
     if curl -fsS "http://$OLLAMA_HOST/api/tags" >/dev/null 2>&1; then ok=1; break; fi
 done
 test "$ok" -eq 1
-timeout --kill-after=2s 598s .venv/bin/python scripts/diagnostic_trial.py "$1" "$2" "$3" "$4" --host "http://$OLLAMA_HOST"
+# Allow for both 140s notebook phases, an in-flight batch and rendering.
+limit=$(.venv/bin/python -c 'import json,sys; from swarm.experiment import Experiment; c=Experiment(**json.load(open(sys.argv[1]))); print(c.decision_seconds+315*((c.agents+9)//10)+300)' "$4")
+timeout --kill-after=2s "${limit}s" .venv/bin/python scripts/diagnostic_trial.py "$1" "$2" "$3" "$4" --host "http://$OLLAMA_HOST" || {
+    code=$?
+    mkdir -p "$3"
+    printf '{"status":"failed","exit_code":%d,"watchdog_seconds":%d}\n' "$code" "$limit" > "$3/failure.json"
+    exit "$code"
+}

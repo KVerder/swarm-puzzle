@@ -2,7 +2,6 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from swarm import geometry as G
 from swarm.engine import EngineConfig, World
 from swarm.scoring import pose_ok
 
@@ -175,7 +174,6 @@ def test_remove_rules(pz30, ring4):
             break
     sid, fi, t, tf = found
     assert do(w, ag, ("snap", sid, fi, t, tf))["placed"]
-    other = (ag + 1) % 4
     # any agent may remove any placed shard (2026-12-10): tested in test_rules_v2.py
     r = do(w, ag, ("remove", pz30.anchors[0]))
     assert not r["ok"] and "anchors" in r["error"]
@@ -470,3 +468,17 @@ def test_request_deadline_and_holder_agree_with_open_list(pz30,path3):
     w.step()
     assert not w.open_requests(1) and not w.read_inbox(1)
     assert not do(w,1,("accept_compare",rid))["ok"]
+
+
+def test_split_bridge_and_seam_identity(pz16):
+    w = world(pz16, nx.empty_graph(1))
+    a, b, c, d = w.held(0)[:4]
+    w.groups[0] = {"root": a, "rel": {x: np.eye(4) for x in (a,b,c,d)}}
+    w._next_gid = 1
+    w.group_of.update({x: 0 for x in (a,b,c,d)})
+    physical, behavior = w.state_digest(), w.behavior_digest()
+    w._attachments = {frozenset(((x,0),(y,1))) for x,y in ((a,b),(b,c),(c,d))}
+    assert w.state_digest() == physical and w.behavior_digest() != behavior
+    w._act_split(0, b)
+    assert w.group_members(a) == [a] and w.group_members(b) == [b]
+    assert set(w.group_members(c)) == {c,d}

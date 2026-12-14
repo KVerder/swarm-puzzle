@@ -9,6 +9,9 @@ def worksheet(obs):
     settings = json.loads(plan.removeprefix("Next search settings "))
     page = obs.get("page", {})
     settings.update(page)
+    if page.get("source", "all") not in ("all", *(f[0] for f in obs["held"])):
+        settings["source"] = page["source"] = "all"
+        page["offset"] = 0
     offset = page.get("offset", 0)
     vase = {r[0] for r in obs["on_vase"]}
     closed = {f for p in obs["seams"] for f in p}
@@ -58,6 +61,8 @@ def worksheet(obs):
                 source = page.get("source", "all")
                 if source in ("all", a, b):
                     new.append(((priority, ranks), a, b, location))
+    if "offset" in page and offset >= len(new):
+        offset = page["offset"] = 0
     if obs.get("verified_memory", 0) >= 2:
         return {
             "unmeasured_count": len(new),

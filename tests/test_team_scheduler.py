@@ -30,7 +30,7 @@ def play(pz16, tmp_path, monkeypatch):
     with np.load(path / "puzzle.npz") as z:
         geo = {k: z[k] for k in z.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))}
 
-    def run(policy, turns=3, seed=0, modern=True, **kwargs):
+    def run(policy, turns=3, seed=0, modern=True, players=2, real=False, **kwargs):
         manifest = dict(
             graph_edges=[[0, 1]],
             full_actions=True,
@@ -48,25 +48,34 @@ def play(pz16, tmp_path, monkeypatch):
         manifest.update(kwargs)
         log = StringIO()
         answer = SimpleNamespace(stdin=StringIO(), stdout=StringIO("false\n" * 100))
+        if real:
+
+            class Key:
+                def readline(self):
+                    pair = json.loads(answer.stdin.getvalue().splitlines()[-1])["pair"]
+                    x, y = [tuple(map(int, f.split("."))) for f in pair]
+                    return json.dumps(pz16.true_partner()[x] == y)
+
+            answer.stdout = Key()
         monkeypatch.setattr(pilot, "ask", lambda _, o, t: policy(o, o["action_history"]["turns"]))
-        with ThreadPoolExecutor(2) as pool:
+        with ThreadPoolExecutor(players) as pool:
             pilot.trial(
                 public,
                 geo,
                 answer,
                 "",
                 seed,
-                2,
+                players,
                 turns,
                 pool,
                 log,
                 float("inf"),
-                strategies=[PLAN, PLAN],
+                strategies=[PLAN] * players,
                 manifest=manifest,
             )
         rows = list(map(json.loads, log.getvalue().splitlines()))
         audit_full_events(rows[0], rows)
-        for a in (0, 1):
+        for a in range(players):
             own_receipts(rows, a)
         return rows
 
@@ -279,3 +288,142 @@ def test_inventory_change_while_acceptance_queued(play):
     rows = play(policy, 3)
     assert sum(r.get("status") == "stale" for r in rows) == 1
     assert not any(r.get("kind") == "accept_compare" for r in rows)
+
+
+def browse(offset=0, source="all"):
+    return dict(
+        action="browse",
+        source=source,
+        offset=offset,
+        worksheet_order="inventory order",
+        search_location="both locations",
+    )
+
+
+def test_page_filter_float_and_missing_source(play):
+    def policy(o, t):
+        if t == 0:
+            return browse(float(o["worksheet"]["unmeasured_count"]), o["held"][0][0])
+        assert o["worksheet"]["unmeasured_rows"] and o["page"]["offset"] == 0
+        return browse(0.0)
+
+    rows = play(policy, 3)
+    assert not any(e["type"] == "rejected" for e in rows)
+    from swarm.search_workspace import worksheet
+
+    view = next(e["observation"] for e in rows if e["type"] == "decision")
+    view["page"] = dict(source="999.2", offset=123)
+    assert worksheet(view)["unmeasured_rows"] and view["page"]["source"] == "all"
+
+
+def test_competing_helpers_keep_access(play):
+    def policy(o, t):
+        if o["agent"] == 0 and t < 3:
+            return dict(request(o), neighbour=t + 1)
+        if t >= 3 and o["requests"]:
+            return accept(o)
+        return browse()
+
+    orders = set()
+    for seed in (0, 1, 2, 5, 8, 22):
+        rows = play(policy, turns=42, players=4, graph_edges=[[0, 1], [0, 2], [0, 3]], tie_seed=seed)
+        assert not any(e["type"] == "suspended" for e in rows)
+        assert all(e["code"] == "resource_conflict" for e in rows if e["type"] == "rejected")
+        winners = tuple(e["recipient"] for e in rows if e.get("status") == "completed")
+        assert sorted(winners) == [1, 2, 3]
+        orders.add(winners)
+        if len(orders) == 6:
+            break
+    assert len(orders) == 6
+
+
+def test_withdraw_accept_race_commits_once(play):
+    def policy(o, t):
+        if t == 0 and o["agent"] == 0:
+            return request(o)
+        if t == 1:
+            if o["agent"] == 1:
+                return accept(o)
+            return dict(action="withdraw", request=o["outgoing_requests"][0]["request"])
+        return browse()
+
+    statuses = set()
+    for seed in range(5):
+        rows = play(policy, 3, tie_seed=seed)
+        (outcome,) = [e["status"] for e in rows if e.get("status") in ("withdrawn", "completed")]
+        statuses.add(outcome)
+        assert not any(e["type"] == "suspended" for e in rows)
+    assert statuses == {"withdrawn", "completed"}
+
+
+def test_comparison_does_not_offer_anchor_transfer(play):
+    def policy(o, t):
+        if not t and not o["agent"]:
+            return request(o)
+        if o["requests"]:
+            source, target = o["requests"][0]["pair"]
+            assert o["inventory_reports"]["0"]["faces"] == [source]
+            assert not valid_command(
+                dict(action="request_receive", neighbour=0, source=target.split(".")[0]), reply_schema(o)
+            )
+        return browse()
+
+    play(policy, 2)
+
+
+def test_disclosure_invalidation():
+    inbox = [
+        {"type": "peer_message", "from": 1, "disclose": "3.0"},
+        {"type": "comparison_result", "from": 1, "pair": ["4.0", "5.0"]},
+        {"type": "request_notice", "kind": "request_receive", "requester": 1, "shard": 6},
+    ]
+    assert inventory_reports(inbox, [1], typed=True, local=[3])["1"]["shards"] == []
+    for a, b in ((1, 0), (0, 1)):
+        inbox.append({"type": "ownership_notice", "from": a, "to": b, "shard": 3})
+        assert inventory_reports(inbox, [1], typed=True)["1"]["shards"] == (["3"] if b else [])
+
+
+def test_blinded_silence_hides_inspection(play):
+    def policy(o, t):
+        assert not o["neighbours"] and not o["inventory_reports"]
+        return inspect(o) if o["agent"] == 0 else browse()
+
+    rows = play(policy, 2, communication="silent", blind_silent=True, hide_reservations=True)
+    views = [e["observation"]["on_vase"] for e in rows if e["type"] == "decision" and e["agent"] == 1]
+    assert views[0] == views[1]
+
+
+def test_private_fact_relay_positive_and_negative_controls(play, pz16):
+    """Only the sender is given a known match. A two-hop relay enables the owner to snap."""
+    initial = play(lambda o, t: browse(), 1, players=3)[0]
+    x, y = next(
+        (x, y)
+        for x, y in pz16.true_partner().items()
+        if str(x[0]) in initial["ownership"] and y[0] in initial["anchors"]
+    )
+    owner = initial["ownership"][str(x[0])]
+    sender, via = sorted({0, 1, 2} - {owner})
+    fact = ">".join(f"{s}.{f}" for s, f in (x, y))
+
+    def policy(o, t):
+        if o["agent"] == sender and not t and "message" in o["actions"]:
+            return dict(action="message", to=via, message=fact)
+        messages = [e for e in o["recent_events"] if e.get("type") == "peer_message"]
+        if messages and o["agent"] == via and owner in o["neighbours"] and t == 1:
+            return dict(
+                action="message", to=owner, message=messages[0]["text"], relay_of=messages[0]["message_id"]
+            )
+        if messages and o["agent"] == owner:
+            a, b = messages[0]["text"].split(">")
+            return dict(action="snap", source=a, target=b)
+        return browse()
+
+    chain = [[sender, via], [via, owner]]
+    for edges, channel, score in [(chain, "messages", 1), (chain[:1], "messages", 0), (chain, "silent", 0)]:
+        rows = play(policy, 3, players=3, real=True, graph_edges=edges, communication=channel)
+        assert rows[-1]["correct"] == score
+        snaps = [e for e in rows if e["type"] == "scheduled" and e["kind"] == "snap"]
+        if score:
+            assert snaps[0]["agent"] == owner and snaps[0]["start"] == pytest.approx(0.1)
+        else:
+            assert not snaps

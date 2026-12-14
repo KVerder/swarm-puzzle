@@ -80,13 +80,14 @@ class RunLogger:
                 self.write({"type": "eval", "tick": h["tick"], "event": "removed",
                             "shard": int(h["action"][1]), "agent": h["agent"]})
         self._n_hist = len(w.history)
-        rec = {"type": "tick", "tick": w.tick, "digest": w.state_digest()}
+        rec = {"type": "tick", "tick": w.tick, "digest": w.state_digest(), "behavior_digest": w.behavior_digest()}
         if scores is not None:
             rec["scores"] = scores
         self.write(rec)
 
     def final(self, scores: dict, extra: dict | None = None) -> None:
         self.write({"type": "final", "tick": self.world.tick, "digest": self.world.state_digest(),
+                    "behavior_digest": self.world.behavior_digest(),
                     "scores": scores, **(extra or {})})
         self.f.flush()
 
@@ -158,6 +159,8 @@ def replay(path: str | Path, puzzle, on_tick=None) -> tuple[World, bool, list[st
                 problems.append(f"action results differ at tick {t}")
             if w.state_digest() != r["digest"]:
                 problems.append(f"digest mismatch at tick {r['tick']}")
+        if r["type"] in ("tick","final") and "behavior_digest" in r and r["behavior_digest"] != w.behavior_digest():
+            problems.append(f"behavior digest mismatch at tick {r['tick']}")
     if recs[-1]["type"] != "final" or pending or extend:
         problems.append("incomplete run log")
     real = [p for p in problems if not p.startswith("note:")]

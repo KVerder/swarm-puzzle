@@ -17,7 +17,7 @@ import numpy as np
 
 from swarm.action_history import ActionHistory
 from swarm.full_actions import RULES
-from swarm import assembly_protocol, model_calls, team
+from swarm import assembly_protocol, model_calls, team, fixtures
 from swarm.skill_notes import record_game_reference, record_skill, skill_entry
 from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
@@ -25,9 +25,10 @@ from scripts.audit_logical_trials import audit
 
 
 
-def reflect(
-    host, agent, previous, score, events, phase="after", full=False, moving=False, natural_summary=False
+def reflection_request(
+    agent, previous, score, events, phase="after", full=False, moving=False, natural_summary=False
 ):
+    receipts = {}
     outcomes = Counter(
         (r.get("agent_action", r["kind"]), str(r.get("result", "")))
         for r in events
@@ -115,7 +116,7 @@ def reflect(
         if phase == "after":
             verify_terminal(events, score)
         receipts = own_receipts(events, agent)
-        request["format"] = memory_schema(receipts, score.get("notebook_revision", 1))
+        request["format"] = memory_schema(receipts, score.get("notebook_revision", 1), score.get("search_assistance"))
         request["messages"][0]["content"] = (
             "Write your prospective search settings. Choose how to order your public comparison worksheet "
             "and the minimum noisy reading worth an exact placement. 0.8 is strong evidence. "
@@ -140,6 +141,14 @@ def reflect(
             "Historical evidence must cite your completed events. No threshold forces an action.")
         feedback.pop("choice", None)
         request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
+    if score.get("search_assistance") == "off":
+        request["messages"][0]["content"] = (
+            "Write a short private future_plan. Avoid specific IDs. Cite completed events for historical claims.")
+    return request, receipts
+
+
+def reflect(host, agent, previous, score, events, phase="after", full=False, moving=False, natural_summary=False):
+    request, receipts = reflection_request(agent, previous, score, events, phase, full, moving, natural_summary)
     flags = {}
     with model_calls.exchange(host, request, 140, urlopen) as (note, audit):
         packet = audit["response"]
@@ -148,7 +157,7 @@ def reflect(
             note, flags = notebook_response(note, receipts, score, phase, previous)
     if not natural_summary:
         note = re.sub(r"\b\d+\.\d+\b", "[number]", note)[:600]
-    return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note,
+    return {"agent": agent, "phase": phase, "request": request, "response": packet, "strategy": note, "call_id":audit["call_id"],
             **flags}
 
 
@@ -223,6 +232,7 @@ def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30):
                         "iteration": iteration,
                         "seed": seed,
                         "digest": hashlib.sha256(public.read_bytes()).hexdigest(),
+                        "private_hashes": fixtures.fingerprint(asset),
                     }
                 ),
                 file=manifest,
@@ -267,6 +277,7 @@ def run(
                   for a in range(agents)]
     check_private_directory(private)
     from swarm.study import pin
+    manifest = [fixtures.load_entry(root, private, e, i) for i, e in enumerate(manifest, 1)]
     metadata = record_model(host, root)
     study_hash = pin(root / "study.json", dict(network=network, agents=agents, model=metadata,
                      graph_edges=sorted(sorted(e) for e in graph_instance.edges), fractures=manifest,
@@ -289,6 +300,8 @@ def run(
                 if hashlib.sha256(public_file.read_bytes()).hexdigest() != entry["digest"]:
                     raise ValueError("fracture digest mismatch")
                 public = json.loads(public_file.read_text())
+                if fixtures.fingerprint(asset) != entry["private_hashes"]:
+                    raise ValueError("private fixture changed during series")
                 with np.load(asset / "puzzle.npz") as geometry_file:
                     geom = {k: geometry_file[k] for k in geometry_file.files if k.endswith(("_pose", "_V", "_seg0", "_seg1"))}
                 trial_start = time.monotonic()
@@ -298,12 +311,17 @@ def run(
                     goal.update(action_history_revision=1, action_contract_revision=1, inspection_action="inspect_edges")
                     if summary_mode == "natural":
                         goal["verified_memory"] = 8 if agents > 1 else 3
+                def personal_goal(a):
+                    if profile:
+                        return team.planning_goal(dict(goal,condition=condition), agents, graph_instance[a])
+                    return {**goal, **group_info[a]}
+
                 current = notes
                 if full:
                     pre = list(
                         pool.map(
                             lambda a: model_calls.traced(out / "calls.jsonl", "planning", f"{i}.{a}", reflect,
-                                host, a, notes[a], {**goal, **group_info[a]}, [], "before", True, True, summary_mode == "natural"
+                                host, a, notes[a], personal_goal(a), [], "before", True, True, summary_mode == "natural"
                             ),
                             range(agents),
                         )
@@ -359,7 +377,7 @@ def run(
                             host,
                             a,
                             current[a],
-                            {**score, **goal, **group_info[a]},
+                            {**score, **personal_goal(a)},
                             events,
                             "after",
                             full,

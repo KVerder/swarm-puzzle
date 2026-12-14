@@ -22,6 +22,28 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
     )
 
 
+class AdmissionError(ValueError):
+    """Recoverable failure of a previously advertised action."""
+
+    code = "stale_observation"
+
+
+class Conflict(AdmissionError):
+    code = "resource_conflict"
+
+
+def normalize(command):
+    """JSON Schema allows 1.0 for integer fields. Keep raw packets intact."""
+    return {
+        k: int(v)
+        if k in {"offset", "request", "to", "neighbour", "relay_of"}
+        and isinstance(v, float)
+        and v.is_integer()
+        else v
+        for k, v in command.items()
+    }
+
+
 def draft(table):
     """Copy planner writes only. Poses, bonds and inventories change on completion."""
     trial = copy(table)
@@ -79,10 +101,10 @@ class Rendezvous:
         rid = command["request"]
         q = self.table.requests.get(rid)
         if not q or q["recipient"] != actor:
-            raise ValueError("request no longer pending")
+            raise AdmissionError("request no longer pending")
         sender = q["requester"]
         if self.waiting.intersection((actor, sender)):
-            raise ValueError("participant already committed")
+            raise Conflict("participant already committed")
         self.bookings[rid] = Booking(actor, sender, command, identity, now + 0.05)
         self.notify(q, "queued", now, decision_id=identity, target=command.get("target"))
 
@@ -129,3 +151,57 @@ class Rendezvous:
             self.expires.pop(rid)
             self.notify(q, "started", now, decision_id=b.decision_id)
             start(event, result, b.decision_id)
+
+
+def planning_goal(meta, size, neighbours):
+    """Public, reproducible team instructions. No answer files or hidden graph edges."""
+    from .assembly_protocol import GOAL, SINGLE_GOAL, team_goal
+
+    goal = {key: meta[key] for key in protocol()}
+    goal.update(
+        action_history_revision=1,
+        action_contract_revision=1,
+        inspection_action="inspect_edges",
+        verified_memory=meta["verified_memory"],
+        group_size=size,
+        neighbours=sorted(neighbours),
+        fit_noise=meta.get("fit_noise", 0.1),
+    )
+    if meta.get("blind_silent") and meta["communication"] == "silent":
+        goal["neighbours"] = []
+    if meta.get("single_attempt"):
+        goal.update(single_attempt=True, scoring=meta.get("objective", SINGLE_GOAL))
+    elif meta.get("team_series_length"):
+        length = meta["team_series_length"]
+        goal.update(
+            team_series_length=length,
+            single_attempt=False,
+            iteration=meta["iteration"],
+            scoring=team_goal(length),
+        )
+    else:
+        goal.update(iteration=meta["iteration"], scoring=GOAL, memory_condition=meta["condition"])
+    return goal
+
+
+def player_goal(header, agent):
+    meta = header.get("manifest", {})
+    if meta.get("scheduler_revision") != 2:
+        return None
+    neighbours = [v if u == agent else u for u, v in header["edges"] if agent in (u, v)]
+    return planning_goal(meta, header["agents"], neighbours)
+
+
+def collect(pending, modern):
+    """Finish all model I/O before touching simulator state for this epoch."""
+    proposals = []
+    for agent, held, exposed, observation, job in pending:
+        try:
+            reply = job.result()
+            if modern:
+                reply = normalize(reply)
+        except (OSError, ValueError) as error:
+            proposals.append((agent, held, exposed, observation, None, error))
+        else:
+            proposals.append((agent, held, exposed, observation, reply, None))
+    return tuple(proposals)

@@ -8,6 +8,7 @@ from pathlib import Path
 import sentencepiece
 
 from swarm.action_contract import receipt
+from swarm.team import Conflict, AdmissionError
 from swarm.full_actions import ACTIONS, TableActions
 from swarm.motion import inspection_motion
 
@@ -479,7 +480,7 @@ class AssemblyTable(TableActions):
             raise ValueError("choose faces on two separate pieces or assemblies")
         locks = source_group + ([b] if y in self.placed else self.group(y))
         if any(k in reserved for k in locks) or (joint and mover in busy):
-            raise ValueError("comparison pieces or participant currently in motion")
+            raise Conflict("comparison pieces or participant currently in motion")
         motion = inspection_motion(
             self.poses, self.geometry, self.faces, self.hands[mover], a, b, source_group, y in self.placed
         )
@@ -506,7 +507,7 @@ class AssemblyTable(TableActions):
         base = dict(kind=kind, agent=agent, participants=[agent], locks=[], duration=0.05)
         if kind in ("follow_request", "wait_for_update"):
             if held or not q or q["requester"] != agent:
-                raise ValueError("choose your own pending request while your bench is empty")
+                raise AdmissionError("choose your own pending request while your bench is empty")
             return dict(base, request=rid, notify_on_change=True), True
         if kind == "end_collaboration":
             if not partner:
@@ -529,7 +530,7 @@ class AssemblyTable(TableActions):
                         and b not in exposed
                         and not (self.owner.get(y) == n and y not in self.placed | reserved)
                     ):
-                        raise ValueError("comparison target unavailable")
+                        raise AdmissionError("comparison target unavailable")
                     pair.append(b)
                 event["pair"] = pair
                 event["shown_edge"] = self.inventory[agent][a]
@@ -586,6 +587,8 @@ class AssemblyTable(TableActions):
             if a not in held or (b not in held and b not in exposed):
                 raise ValueError("choose two currently available faces")
             return {**base, **self.comparison(agent, a, b, agent, reserved, busy)}, True
+        if kind == "decline" and not q:
+            raise AdmissionError("request already closed")
         return super().plan(agent, reply, held, exposed, reserved, busy, contacts, verify, message_sent)
 
     def complete(self, e, result, evidence, inbox, failures, occupied, measure):

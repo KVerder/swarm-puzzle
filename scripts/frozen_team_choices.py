@@ -40,7 +40,10 @@ def variant(original, change, seed):
     ):
         raise ValueError("only use fresh opening decisions")
     rng = random.Random(seed)
-    ids = sorted({f.split(".")[0] for f in o["outline_handedness"]})
+    ids = sorted(
+        {f.split(".")[0] for f in o["outline_handedness"]}
+        | {f.split(".")[0] for pair in o["seams"] for f in pair}
+    )
     shuffled = list(ids)
     if change == "labels":
         rng.shuffle(shuffled)
@@ -50,7 +53,10 @@ def variant(original, change, seed):
             row[0] = relabel(row[0], mapping)
     o["outline_handedness"] = {relabel(f, mapping): v for f, v in o["outline_handedness"].items()}
     o["seams"] = [[relabel(f, mapping) for f in pair] for pair in o["seams"]]
-    page = o["worksheet"]["unmeasured_rows"]
+    if change == "neighbours":
+        rng.shuffle(o["neighbours"])
+        o["inventory_reports"] = {str(n): o["inventory_reports"][str(n)] for n in o["neighbours"]}
+    page = o.get("worksheet", {}).get("unmeasured_rows", [])
     for row in page:
         row["pair"] = ">".join(relabel(f, mapping) for f in row["pair"].split(">"))
     if change == "rows":
@@ -72,36 +78,65 @@ def openings(archive):
                         break
 
 
-def run(archive, folder, host=None):
+def current_openings(log):
+    with log.open() as stream:
+        for line in stream:
+            event = json.loads(line)
+            if event["type"] == "decision" and event["time"] == 0:
+                if event["observation"].get("capability_revision") != 2:
+                    raise ValueError("use an opening trial from the current team interface")
+                yield event
+
+
+def translate(command, mapping):
+    translated = dict(command)
+    for key in ("source", "target", "disclose"):
+        if key in translated and translated[key] != "all":
+            translated[key] = relabel(translated[key], mapping)
+    return translated
+
+
+def run(archive, folder, host=None, current=False):
     folder.mkdir(parents=True)
     if host:
         paired_trials.record_model(host, folder)
     counts = Counter()
     with (folder / "choices.jsonl").open("x") as log:
-        for row in openings(archive):
+        for row in current_openings(archive) if current else openings(archive):
             original = row["observation"]
             identity = row["decision_id"]
-            wire = json.loads(row["reply"]["_audit"]["response"]["message"]["content"])
-            if "pair" not in wire:
-                raise ValueError("expected an opening worksheet pair")
-            baseline = decode_routed(wire, original)
+            if current:
+                baseline = {k: v for k, v in row["reply"].items() if k != "_audit"}
+                changes = ["unchanged", "labels", "neighbours"]
+                if "worksheet" in original:
+                    changes.append("rows")
+            else:
+                wire = json.loads(row["reply"]["_audit"]["response"]["message"]["content"])
+                if "pair" not in wire:
+                    raise ValueError("expected an opening worksheet pair")
+                baseline = decode_routed(wire, original)
+                changes = ["unchanged", "rows", "labels"]
             records = {}
-            for change in ("unchanged", "rows", "labels"):
+            for change in changes:
                 view, inverse = variant(original, change, identity)
                 mapping = {v: k for k, v in inverse.items()}
-                translated = dict(wire, pair=">".join(relabel(f, mapping) for f in wire["pair"].split(">")))
-                schema = routed_schema(view, reply_schema(view))
+                if current:
+                    translated = translate(baseline, mapping)
+                    schema = reply_schema(view)
+                else:
+                    translated = dict(
+                        wire, pair=">".join(relabel(f, mapping) for f in wire["pair"].split(">"))
+                    )
+                    schema = routed_schema(view, reply_schema(view))
                 if not valid_command(translated, schema):
                     raise ValueError("presentation changed action legality")
-                reply = decode_routed(translated, view)
+                reply = translated if current else decode_routed(translated, view)
                 if host:
                     reply = model_calls.traced(
                         folder / "calls.jsonl", change, identity, pilot.ask, host, view, 60
                     )
                 selected = {k: v for k, v in reply.items() if k != "_audit"}
-                for key in ("source", "target"):
-                    if key in selected:
-                        selected[key] = relabel(selected[key], inverse)
+                selected = translate(selected, inverse)
                 records[change] = selected
                 if not host and selected != baseline:
                     raise ValueError("label round trip changed the physical choice")
@@ -117,6 +152,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--archive", type=Path, default=Path("results/v2/ten-agent-ring-45-five/trial-logs.tar.gz")
     )
-    parser.add_argument("--host", help="Opt into live inference for all three variants")
+    parser.add_argument("--current-trial", type=Path, help="Use a modern trial.jsonl instead of the archive")
+    parser.add_argument("--host", help="Opt into live inference for every variant")
     args = parser.parse_args()
-    print(json.dumps(run(args.archive, args.out), indent=2))
+    print(
+        json.dumps(
+            run(args.current_trial or args.archive, args.out, args.host, bool(args.current_trial)), indent=2
+        )
+    )

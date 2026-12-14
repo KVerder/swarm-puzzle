@@ -22,26 +22,39 @@ def audit(stream):
         elif phase == "completed":
             busy.difference_update(event.get("participants", []))
         elif phase == "decision":
-            packet = event["reply"]["_audit"]
-            view = json.loads(packet["request"]["messages"][-1]["content"])
-            wire = json.loads(packet["response"]["message"]["content"])
-            prompt_tokens.append(packet["response"]["prompt_eval_count"])
+            packet = event["reply"].get("_audit")
+            if packet:
+                view = json.loads(packet["request"]["messages"][-1]["content"])
+                wire = json.loads(packet["response"]["message"]["content"])
+                if packet["response"].get("prompt_eval_count") is not None:
+                    prompt_tokens.append(packet["response"]["prompt_eval_count"])
+            else:
+                view, wire = event["observation"], event["reply"]
+            modern = view.get("capability_revision") == 2
             counts["decisions"] += 1
-            counts["worksheet_decisions"] += wire.get("route") == "worksheet"
+            if not modern:
+                counts["worksheet_decisions"] += wire.get("route") == "worksheet"
+            elif wire["action"] == "inspect_edges" and "worksheet" not in view:
+                counts["worksheet_disabled"] += 1
             if wire["action"] == "inspect_edges" and "worksheet" in view:
                 sheet = view["worksheet"]
                 rows = sheet["unmeasured_rows"]
                 pool_sizes.append(sheet["unmeasured_count"])
                 counts["inspection_turns_with_bench_row"] += any(r["target_location"] == "bench" for r in rows)
                 row_numbers = {r["pair"]: i for i, r in enumerate(rows, 1)}
-                if wire.get("pair") in row_numbers:
-                    ranks[row_numbers[wire["pair"]]] += 1
+                pair = f"{wire['source']}>{wire['target']}" if modern else wire.get("pair")
+                if pair in row_numbers:
+                    ranks[row_numbers[pair]] += 1
+                elif modern:
+                    counts["pair_off_page" if rows else "empty_page"] += 1
             for request in view["requests"]:
                 if request["kind"] != "request_compare":
                     continue
                 requester_windows["pending_in_prompt"] += 1
                 routes = set()
-                for branch in packet["request"]["format"]["anyOf"]:
+                from swarm.assembly_protocol import reply_schema
+                schema = packet["request"]["format"] if packet else reply_schema(view)
+                for branch in schema["anyOf"]:
                     fields = branch["properties"]
                     if fields["action"]["const"] == "accept_compare" and request["request"] in fields["request"]["enum"]:
                         if "route" in fields:

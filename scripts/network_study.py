@@ -10,16 +10,19 @@ import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from itertools import product
 
 import numpy as np
 
 from scripts import logical_pilot as pilot
 from scripts import paired_trials
-from scripts.check_paired_trials import audit_full_events, audit_opportunities, rows
+from scripts.check_paired_trials import audit_full_events, audit_opportunities, replay, rows
 from swarm import model_calls, team
+from swarm.assembly_protocol import reply_schema
 from swarm.search_workspace import worksheet, worksheet_page
 from swarm.study import cells, digest, outcomes, pin
 
+CONTROLS = ("first", "uniform", "dimensions", "uniform-physical", "broadcast", "local")
 PLAN = 'Next search settings {"worksheet_order":"nearest public dimensions","search_location":"vase first","test_at_or_above":0.8}'
 
 
@@ -27,6 +30,28 @@ def selector(name, seed):
     """Same page policies as the review, with deterministic fallback for an empty menu."""
 
     def choose(host, obs, timeout):
+        if name in ("broadcast", "local") and obs["agent"] == 0:
+            if name == "broadcast" and "message" in obs["actions"]:
+                return dict(action="message", to="all", message="hello")
+            if "browse" in obs["actions"]:
+                return dict(
+                    action="browse",
+                    source="all",
+                    search_location="vase first",
+                    worksheet_order="nearest public dimensions",
+                    offset=0,
+                )
+        if name == "uniform-physical":
+            choices = []
+            for item in reply_schema(obs)["anyOf"]:
+                props = item["properties"]
+                if props["action"]["const"] in ("snap", "join", "inspect_edges", "split", "check"):
+                    values = [p["enum"] if "enum" in p else [p["const"]] for p in props.values()]
+                    choices.extend(dict(zip(props, v, strict=True)) for v in product(*values))
+            if not choices:
+                raise ValueError("no physical control action")
+            rng = random.Random(str((seed, obs["agent"], obs["action_history"]["turns"])))
+            return rng.choice(choices)
         view = obs
         if name == "dimensions":
             view = dict(obs, strategy=PLAN)
@@ -37,8 +62,6 @@ def selector(name, seed):
             op, pair = rng.choice(page) if name == "uniform" else page[0]
             a, b = pair.split(">")
             return dict(action=op, source=a, target=b)
-        from swarm.assembly_protocol import reply_schema
-
         for item in reply_schema(obs)["anyOf"]:
             props = item["properties"]
             if props["action"]["const"] in ("inspect_edges", "check", "split"):
@@ -48,17 +71,11 @@ def selector(name, seed):
     return choose
 
 
-def play(args, folder, cell, entry, study_hash):
-    iteration = entry["iteration"]
-    data = (args.root / f"observations-{iteration:02}.json").read_bytes()
-    if digest(data) != entry["digest"]:
-        raise ValueError("fixture hash mismatch")
-    public = json.loads(data)
-    asset = args.private / f"fracture-{iteration:02}"
-    n = cell["agents"]
-    folder.mkdir()
+def trial_manifest(args, cell, entry, study_hash):
     policy = args.policy
     live = policy == "model"
+    each = getattr(args, "per_agent", None)
+    horizon = getattr(args, "horizon", None)
     profile = team.protocol(communication=cell["communication"], assistance=args.assistance)
     objective = (
         "Maximize the number of correctly attached loose pieces by the end of the team's "
@@ -66,7 +83,11 @@ def play(args, folder, cell, entry, study_hash):
         if args.proposals
         else "Finish the vase in the least simulated time within the wall budget."
     )
-    manifest = dict(
+    if each:
+        objective = f"Maximize correct attachments within {each} proposals per player."
+    if horizon:
+        objective = f"Finish as quickly as possible within {horizon} simulated seconds."
+    return dict(
         **entry,
         **cell,
         **{k: v for k, v in profile.items() if k != "communication"},
@@ -80,7 +101,11 @@ def play(args, folder, cell, entry, study_hash):
         action_history_revision=1,
         inspection_action="inspect_edges",
         verified_memory=9,
-        decision_budget=None,
+        decision_budget=each,
+        show_budget=bool(each),
+        blind_silent=getattr(args, "blind_silent", False),
+        hide_reservations=getattr(args, "hide_reservations", False),
+        **({"horizon_s": horizon} if horizon else {}),
         single_attempt=True,
         decision_window_s=args.seconds,
         objective=objective,
@@ -89,6 +114,23 @@ def play(args, folder, cell, entry, study_hash):
         policy=None if live else policy,
         fit_noise=args.noise,
     )
+
+
+def play(args, folder, cell, entry, study_hash):
+    iteration = entry["iteration"]
+    data = (args.root / f"observations-{iteration:02}.json").read_bytes()
+    if digest(data) != entry["digest"]:
+        raise ValueError("fixture hash mismatch")
+    public = json.loads(data)
+    asset = args.private / f"fracture-{iteration:02}"
+    n = cell["agents"]
+    folder.mkdir()
+    policy = args.policy
+    live = policy == "model"
+    from swarm.fixtures import bind
+
+    entry = bind(entry, asset, data)
+    manifest = trial_manifest(args, cell, entry, study_hash)
     graph = pilot.trial_graph(n, manifest)
     plans = [PLAN] * n
     planning = []
@@ -100,18 +142,7 @@ def play(args, folder, cell, entry, study_hash):
         if live:
 
             def plan(a):
-                goal = dict(
-                    profile,
-                    action_history_revision=1,
-                    action_contract_revision=1,
-                    verified_memory=9,
-                    single_attempt=True,
-                    group_size=n,
-                    scoring=objective,
-                    neighbours=sorted(graph[a]),
-                    fit_noise=args.noise,
-                    inspection_action="inspect_edges",
-                )
+                goal = team.planning_goal(manifest, n, graph[a])
                 return model_calls.traced(
                     folder / "calls.jsonl",
                     "planning",
@@ -141,14 +172,14 @@ def play(args, folder, cell, entry, study_hash):
             ) as verifier,
         ):
             try:
-                score = pilot.trial(
+                pilot.trial(
                     public,
                     geo,
                     verifier,
                     args.host,
                     iteration - 1,
                     n,
-                    None,
+                    manifest["decision_budget"],
                     pool,
                     stream,
                     time.monotonic() + args.seconds,
@@ -160,7 +191,28 @@ def play(args, folder, cell, entry, study_hash):
                 )
             finally:
                 verifier.stdin.close()
-    records = rows(log)
+    return summarize(rows(log), planning, cell, asset, public, time.monotonic() - start)
+
+
+def summarize(records, planning, cell, asset, public, elapsed):
+    from swarm.study import exposure
+    from swarm.verified_memory import verify_terminal
+
+    meta = records[0]["manifest"]
+    score = {k: v for k, v in records[-1].items() if k != "type"}
+    verify_terminal(records, score)
+    policy = meta["policy"] or "model"
+    live = policy == "model"
+    horizon = meta.get("horizon_s")
+    restricted = None
+    endpoint = score["correct"]
+    if horizon:
+        endpoint = sum(
+            1 + len(e.get("followers", {}))
+            for e in records
+            if e["type"] == "completed" and e["kind"] == "snap" and e["result"] and e["end"] <= horizon
+        )
+        restricted = min(horizon, score["solve_seconds"] if score["solve_seconds"] is not None else horizon)
     header = records[0]
     counts, state = audit_full_events(header, records)
     audit_opportunities(header, records, asset, public)
@@ -181,18 +233,20 @@ def play(args, folder, cell, entry, study_hash):
         usage=usage,
         unknown=unknown,
         policy=policy,
-        fixture=entry["digest"],
-        model_errors=sum(e["type"] == "model_error" for e in records),
-        additions_per_1000_tokens=1000 * score["correct"] / sum(usage.values())
+        fixture=meta["digest"],
+        study_hash=meta["study_hash"],
+        horizon=horizon,
+        restricted_seconds=restricted,
+        **exposure(records),
+        additions_per_1000_tokens=1000 * endpoint / sum(usage.values())
         if sum(usage.values()) and not unknown
         else None,
-        progress=score["correct"] / score["total"],
+        endpoint_correct=endpoint,
+        progress=endpoint / score["total"],
         counts=counts,
         state=state,
-        complete=score["solve_seconds"] is not None,
-        exposure_ok=not args.proposals or score["stop"] in ("sample_complete", "solved"),
-        compute_seconds=time.monotonic() - start,
-        opportunities=Counter(r["agent"] for r in records if r["type"] in ("decision", "model_error")),
+        complete=endpoint == score["total"],
+        compute_seconds=elapsed,
         request_states=Counter(r["status"] for r in records if r["type"] == "request_status"),
         rejections=Counter(r["code"] for r in records if r["type"] == "rejected"),
         messages=sum(r["type"] == "completed" and r["kind"] == "message" for r in records),
@@ -200,7 +254,44 @@ def play(args, folder, cell, entry, study_hash):
 
 
 def contrasts(results):
-    """Paired block contrasts. Never silently drop truncated arms."""
+    """Validate design and pair on block. Refuse partial or contaminated comparisons."""
+    if not results or any(
+        not r["exposure_ok"] or r.get("model_errors") or r.get("suspended") for r in results
+    ):
+        raise ValueError("incomplete exposure or model failure, inspect the full block")
+    cohort = results[0]
+    fixtures = {}
+    seen = set()
+    designs = {}
+    for row in results:
+        if any(row.get(k) != cohort.get(k) for k in ("agents", "policy", "study_hash", "horizon")):
+            raise ValueError("mixed study configurations")
+        block = row["block"]
+        if block not in designs:
+            designs[block] = cells(row["agents"], block)
+        if not any(all(row.get(k) == v for k, v in cell.items()) for cell in designs[block]):
+            raise ValueError("cell differs from design")
+        key = block, row["degree"], row["family"], row["communication"]
+        if key in seen or fixtures.setdefault(block, row.get("fixture")) != row.get("fixture"):
+            raise ValueError("duplicate cell or mismatched fixture")
+        seen.add(key)
+    if len(seen) != 12 * len(designs):
+        raise ValueError("incomplete block")
+    if cohort.get("fixture") and len(set(fixtures.values())) != len(fixtures):
+        raise ValueError("reused fracture")
+    report = paired_effects(results, "progress")
+    if "complete" in cohort:
+        report["completion_probability"] = paired_effects(results, "complete")
+        if cohort.get("horizon"):
+            report["restricted_solve_seconds"] = paired_effects(results, "restricted_seconds")
+        elif all(row["complete"] for row in results):
+            report["solve_seconds"] = paired_effects(results, "solve_seconds")
+        else:
+            report["solve_seconds"] = None
+    return report
+
+
+def paired_effects(results, metric):
     groups = defaultdict(dict)
     for r in results:
         if not r["exposure_ok"]:
@@ -209,7 +300,7 @@ def contrasts(results):
         block = groups[r["block"]]
         if key in block:
             raise ValueError("duplicate cell")
-        block[key] = r["progress"]
+        block[key] = float(r[metric])
     effects = defaultdict(list)
     for b in groups.values():
         for c in ("silent", "messages", "full"):
@@ -221,6 +312,8 @@ def contrasts(results):
                 if c != "silent":
                     for f in ("random_regular", "lattice"):
                         effects[f"{c} minus silent {f} k{d}"].append(b[f, d, c] - b[f, d, "silent"])
+                        if c == "full":
+                            effects[f"full minus messages {f} k{d}"].append(b[f, d, c] - b[f, d, "messages"])
             for f in ("random_regular", "lattice"):
                 effects[f"{c} k6 minus k4 {f}"].append(b[f, 6, c] - b[f, 4, c])
             effects[f"{c} interaction"].append(shifts[1] - shifts[0])
@@ -237,7 +330,15 @@ def contrasts(results):
 
 def run(args):
     paired_trials.check_private_directory(args.private)
+    from swarm.fixtures import load_entry
+
     fixtures = rows(args.root / "fractures.jsonl")
+    if sum(getattr(args, k, None) is not None for k in ("proposals", "per_agent", "horizon")) > 1:
+        raise ValueError("choose one budget mode")
+    if getattr(args, "per_agent", None) is not None and args.per_agent <= 0:
+        raise ValueError("positive per-agent cap required")
+    if getattr(args, "horizon", None) is not None and not 0 < args.horizon < float("inf"):
+        raise ValueError("positive finite horizon required")
     if (
         not 1 <= args.blocks <= len(fixtures)
         or args.seconds <= 0
@@ -246,12 +347,13 @@ def run(args):
         raise ValueError("invalid fixture count or budget")
     if len({e["digest"] for e in fixtures[: args.blocks]}) != args.blocks:
         raise ValueError("use distinct fractures for independent blocks")
-    if args.assistance == "off" and args.policy in ("first", "uniform"):
+    if args.assistance == "off" and args.policy in ("first", "uniform", "broadcast", "local"):
         raise ValueError("row selectors require an enabled worksheet")
     if not 0 <= args.noise <= 1 or args.seconds > 480:
         raise ValueError("invalid noise or admission window")
     design = [cell for i in range(args.blocks) for cell in cells(args.agents, args.seed + i)]
-    for fixture in fixtures[: args.blocks]:
+    fixtures = [load_entry(args.root, args.private, e, i) for i, e in enumerate(fixtures[: args.blocks], 1)]
+    for fixture in fixtures:
         label = f"{fixture['iteration']:02}"
         public = (args.root / f"observations-{label}.json").read_bytes()
         if digest(public) != fixture["digest"]:
@@ -269,15 +371,62 @@ def run(args):
             policy=args.policy,
             assistance=args.assistance,
             proposals=args.proposals,
+            per_agent=getattr(args, "per_agent", None),
+            horizon=getattr(args, "horizon", None),
+            blind_silent=getattr(args, "blind_silent", False),
+            hide_reservations=getattr(args, "hide_reservations", False),
             seconds=args.seconds,
             noise=args.noise,
         ),
     )
+    try:
+        collect(args, design, fixtures, key)
+        report = analyze(args.out, args.root, args.private)
+    except Exception as error:
+        (args.out / "failure.json").write_text(
+            json.dumps({"error": str(error), "type": type(error).__name__})
+        )
+        raise
+    (args.out / "contrasts.json").write_text(json.dumps(report, indent=2))
+
+
+def collect(args, design, fixtures, key):
     with (args.out / "scores.jsonl").open("x") as ledger:
         for i, cell in enumerate(design):
             result = play(args, args.out / f"cell-{i:04}", cell, fixtures[cell["block"] - args.seed], key)
             print(json.dumps(result), file=ledger, flush=True)
-    (args.out / "contrasts.json").write_text(json.dumps(contrasts(rows(args.out / "scores.jsonl")), indent=2))
+
+
+def analyze(out, root, private):
+    """Replay every planned cell before aggregating. Compare reconstructed rows to the ledger."""
+    settings = json.loads((out / "study.json").read_bytes())["settings"]
+    observed = rows(out / "scores.jsonl")
+    design = settings["cells"]
+    if len(observed) != len(design) or not design:
+        raise ValueError("incomplete study")
+    results = []
+    first = min(cell["block"] for cell in design)
+    for i, (cell, row) in enumerate(zip(design, observed, strict=True)):
+        entry = settings["fixtures"][cell["block"] - first]
+        folder = out / f"cell-{i:04}"
+        label = f"{entry['iteration']:02}"
+        public = json.loads((root / f"observations-{label}.json").read_bytes())
+        asset = private / f"fracture-{label}"
+        plans = json.loads((folder / "plans.json").read_bytes())
+        live = settings["policy"] == "model"
+        notes = [p["strategy"] for p in plans] if live else plans
+        log = folder / "trial.jsonl"
+        header, _, _ = replay(log, asset, public, notes, None)
+        if (
+            any(header["manifest"].get(k) != v for k, v in cell.items())
+            or header["manifest"]["digest"] != entry["digest"]
+        ):
+            raise ValueError("cell or fixture out of order")
+        actual = summarize(rows(log), plans if live else [], cell, asset, public, row["compute_seconds"])
+        if json.loads(json.dumps(actual)) != row:
+            raise ValueError("score ledger differs from replayed outcome")
+        results.append(actual)
+    return contrasts(results)
 
 
 if __name__ == "__main__":
@@ -287,10 +436,20 @@ if __name__ == "__main__":
     parser.add_argument("--agents", type=int, default=14)
     parser.add_argument("--blocks", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--policy", choices=("model", "first", "uniform", "dimensions"), default="first")
+    parser.add_argument("--policy", choices=("model", *CONTROLS), default="first")
     parser.add_argument("--assistance", choices=("optional", "off"), default="optional")
-    parser.add_argument("--proposals", type=int, help="exact global cap. Omit for wall admission")
+    budget = parser.add_mutually_exclusive_group()
+    budget.add_argument("--proposals", type=int, help="exact global proposal cap")
+    budget.add_argument("--per-agent", type=int, help="equal proposal cap per player")
+    budget.add_argument("--horizon", type=float, help="common simulated time endpoint in seconds")
+    parser.add_argument("--blind-silent", action="store_true")
+    parser.add_argument("--hide-reservations", action="store_true")
     parser.add_argument("--seconds", type=int, default=260)
     parser.add_argument("--host", default="http://127.0.0.1:11443")
     parser.add_argument("--noise", type=float, default=0.1)
-    run(parser.parse_args())
+    parser.add_argument("--verify", action="store_true", help="verify existing results without inference")
+    args = parser.parse_args()
+    if args.verify:
+        print(json.dumps(analyze(args.out, args.root, args.private), indent=2))
+    else:
+        run(args)

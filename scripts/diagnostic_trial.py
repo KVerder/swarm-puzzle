@@ -85,11 +85,14 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         contract.update(combined_solo_turn=1, loose_count=public["shards"] - len(public["anchors"]),
                         anchor_count=len(public["anchors"]), decision_window_s=config.decision_seconds)
     goal.update(contract)
+    from swarm.fixtures import load_entry
+    fixtures = [load_entry(root, private, e, i) for i,e in enumerate(rows(root / "fractures.jsonl"),1)]
+    entry = fixtures[n-1]
     metadata = paired_trials.record_model(host, out, resume=resume)
     settings = {k:v for k,v in preview["config"].items() if k != "fracture"}
     study_hash = pin(out / "study.json", dict(config=settings, model=metadata, contract=contract,
                      edges=preview["edges"], series=series, manual=series_manual,
-                     fractures=rows(root / "fractures.jsonl")), resume=resume)
+                     fractures=fixtures), resume=resume)
     if not resume:
         (out / "config.json").write_text(json.dumps(preview, indent=2))
     goal["action_history_revision"] = 1
@@ -128,7 +131,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                     f"{n-1}.{a}", paired_trials.reflect, host,
                     a,
                     previous[a],
-                    {**feedback, **goal, "neighbours": sorted(network[a])},
+                    {**feedback, **(team.planning_goal(goal, config.agents, network[a]) if modern else
+                                    dict(goal, neighbours=sorted(network[a])))},
                     events,
                     phase,
                     True,
