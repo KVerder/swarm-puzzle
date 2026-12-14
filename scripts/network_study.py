@@ -45,6 +45,10 @@ def selector(name, seed):
     """Same page policies as the review, with deterministic fallback for an empty menu."""
 
     def choose(host, obs, timeout):
+        if obs.get("handoff_revision") == 1 and not obs["held"] and "standby" in obs["actions"]:
+            # Keep the communicating control active on an empty bench.
+            if not (name == "broadcast" and obs["agent"] == 0 and "message" in obs["actions"]):
+                return dict(action="standby")
         if name in ("broadcast", "local") and obs["agent"] == 0:
             if name == "broadcast" and "message" in obs["actions"]:
                 return dict(action="message", to="all", message="hello")

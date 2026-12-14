@@ -312,6 +312,7 @@ def trial(
     enforce_deadline = strict or math.isfinite(hard_end)
     world_seed = config.get("world_seed", seed)
     modern = config.get("scheduler_revision") == 2
+    handoffs = modern and config.get("handoff_revision") == 1
     if modern and not (config.get("full_actions") and config.get("action_contract_revision")
                        and config.get("motion_revision", 1) >= 3 and config.get("request_revision", 1) >= 2):
         raise ValueError("queued scheduling needs moving actions and a request ledger")
@@ -383,6 +384,7 @@ def trial(
 
     observer_choices = {}
     subscriptions = {}
+    standby = set()
     wake_reasons = {}
 
     def write(record_type, **fields):
@@ -429,7 +431,7 @@ def trial(
         reserved.update(record["locks"])
         busy.update(record["participants"])
         duration = record["duration"]
-        snap_results[record["agent"]] = outcome
+        snap_results[identity if current else record["agent"]] = outcome
         work += min(duration, hard_end - clock)
         schedule(clock + duration, dict(record, start=clock, end=clock+duration), identity)
 
@@ -480,6 +482,7 @@ def trial(
         table.private_benches = manifest.get("inventory_visibility") == "communicated"
         table.inventory = inventories
         table.threaded_requests = threaded
+        table.handoffs = handoffs
         table.request_interface = 8 if modern else manifest.get("verified_memory", 0)
         table.request_ledger = manifest.get("request_revision", 1) >= 2
     write(
@@ -519,6 +522,7 @@ def trial(
         nonlocal work
         for agent, held, exposed, observation, reply, error in proposals:
             turns[agent] += 1
+            identity = f"{seed}.{agent}.{turns[agent]}"
             if error is not None:
                 retry(agent)
                 write("model_error", agent=agent, time=clock, error=str(error),
@@ -627,11 +631,11 @@ def trial(
                                   time=clock, attached_before=attached, reply=prediction)
                     verb = reply.get("action")
                     if modern and verb in ("accept_compare", "accept_collaboration", "accept_transfer"):
-                        queue.book(agent, command, f"{seed}.{agent}.{turns[agent]}", clock)
+                        queue.book(agent, command, identity, clock)
                         failures_in_row[agent] = 0
                         work += min(MESSAGE_S, hard_end - clock)
                         if observe_completion is not None:
-                            observer_choices[agent] = reply["_audit"]
+                            observer_choices[identity if current else agent] = reply["_audit"]
                         continue
                     if modern and verb in ("withdraw", "browse", "quote"):
                         record = dict(kind=verb, agent=agent, participants=[agent], locks=[], duration=MESSAGE_S)
@@ -669,9 +673,12 @@ def trial(
                         record["notify_on_change"] = True
                         # The sender receives one acknowledgment of its own. Any
                         # additional delivery, even while sending, merits a wakeup.
-                        subscriptions[agent] = (
-                            len(placed), len(inbox[agent]) + 1, f"{seed}.{agent}.{turns[agent]}"
-                        )
+                        if verb == "standby":
+                            standby.add(agent)
+                        # A peer may already have committed a booking in this
+                        # frozen epoch. Count from the view the player saw.
+                        baseline = inbox[agent].cursor if handoffs and threaded else len(inbox[agent])
+                        subscriptions[agent] = (len(placed), baseline + 1, identity)
                     if physical_reply is not reply:
                         record["agent_action"] = reply["action"]
                     if prices is not None:
@@ -691,10 +698,12 @@ def trial(
                 reserved.update(record["locks"])
                 busy.update(record["participants"])
                 duration = record["duration"]
-                snap_results[agent] = outcome
+                # A receiver can start another action while its accepted offer is in flight.
+                key = identity if current else agent
+                snap_results[key] = outcome
                 work += min(duration, hard_end - clock)
                 if observe_completion is not None:
-                    observer_choices[agent] = reply["_audit"]
+                    observer_choices[key] = reply["_audit"]
                 schedule(clock + duration, {**record, "start": clock, "end": clock + duration})
                 continue
             action, a, b = (reply.get(k) for k in ("action", "source", "target"))
@@ -806,6 +815,7 @@ def trial(
                 wake_reasons[agent] = "incoming item" if len(inbox[agent]) != last_inbox else "vase placement"
                 write("notification", agent=agent, decision_id=decision_id, time=clock, reason=wake_reasons[agent])
                 del subscriptions[agent]
+                standby.discard(agent)
             held = [
                 f
                 for f in faces
@@ -836,6 +846,12 @@ def trial(
                 )
             if full:
                 observation.update(table.observed(agent, reserved, occupied, contacts))
+                if handoffs:
+                    observation["handoff_revision"] = 1
+                    # A queued handoff can outlive the accepting player's
+                    # registration. It can no longer be accepted or withdrawn.
+                    for field in ("requests", "outgoing_requests"):
+                        observation[field] = [q for q in observation[field] if q["request"] not in queue.bookings]
                 if moving and table.private_benches:
                     observation["inventory_reports"] = inventory_reports(
                         inbox[agent], visible_neighbours, typed=modern,
@@ -987,10 +1003,15 @@ def trial(
             if pending:
                 continue
             if subscriptions and admitting and len(placed) < public["shards"]:
+                if standby and standby == subscriptions.keys():
+                    if decisions is None or any(turn < decisions for turn in turns):
+                        reason = "all_idle"
+                    break
                 for listener, (_, _, origin) in subscriptions.items():
                     wake_reasons[listener] = "no runnable peer"
                     write("notification", agent=listener, decision_id=origin, time=clock, reason="no runnable peer")
                 subscriptions.clear()
+                standby.clear()
                 continue
             if admitting and (decisions is None or any(turn < decisions for turn in turns)):
                 reason = "retry_limit" if any(n>=3 for n in failures_in_row) else "no_legal_options"
@@ -1040,8 +1061,9 @@ def trial(
 
                 if moving:
                     table.now = clock
+                key = event["decision_id"] if current else agent
                 result = table.complete(
-                    event, snap_results.pop(agent), evidence, inbox, failures, occupied, measure
+                    event, snap_results.pop(key), evidence, inbox, failures, occupied, measure
                 )
                 if modern:
                     if event["kind"] == "browse":
@@ -1063,7 +1085,7 @@ def trial(
                     receipt = {k: event[k] for k in ("kind", "decision_id", "pair", "duration") if k in event}
                     if event.get("agent_action"):
                         receipt["kind"] = event["agent_action"]
-                    observe_completion(observer_choices.pop(agent), event.get("receipt", {**receipt, "result": result}))
+                    observe_completion(observer_choices.pop(key), event.get("receipt", {**receipt, "result": result}))
                 continue
             busy.remove(agent)
             if event["kind"] == "wait":

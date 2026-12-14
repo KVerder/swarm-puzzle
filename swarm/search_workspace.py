@@ -223,7 +223,7 @@ def worksheet_page(obs):
     return [("inspect_edges", r["pair"]) for r in sheet["unmeasured_rows"]]
 
 
-PUBLIC_COMMUNICATION = {"message", "request_compare", "accept_compare", "request_give", "request_receive",
+PUBLIC_COMMUNICATION = {"message", "request_compare", "accept_compare", "request_give", "request_receive", "request_piece",
                         "accept_transfer", "give", "request_collaboration", "accept_collaboration",
                         "end_collaboration", "decline", "wait_for_update"}
 

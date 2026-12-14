@@ -52,7 +52,7 @@ def own_receipts(events, agent):
             command_verb_ok = command_verb == kind
         if not command_verb_ok or command.get("execute") is False:
             raise ValueError("receipt conflicts with the actor's command or consent")
-        elected_notice = command_verb in ("follow_request", "wait_for_update") or command.get("after_delivery") == "notify_on_change"
+        elected_notice = command_verb in ("follow_request", "wait_for_update", "standby") or command.get("after_delivery") == "notify_on_change"
         if bool(event.get("notify_on_change")) != elected_notice:
             raise ValueError("decision schedule differs from the actor's election")
         if kind in ("fit", "inspect_edges", "snap", "join", "check"):
@@ -67,6 +67,8 @@ def own_receipts(events, agent):
                 raise ValueError("request showed a different edge")
         if "request" in command and command["request"] != event.get("request"):
             raise ValueError("answered a different request")
+        if kind == "accept_transfer" and "source" in command and str(event["shard"]) != command["source"]:
+            raise ValueError("transferred a different shard than the holder chose")
         if kind in ("give", "split", "request_give", "request_receive") and str(
             event["shard"]
         ) != str(command["source"]):

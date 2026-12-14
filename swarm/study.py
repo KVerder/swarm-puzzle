@@ -231,7 +231,9 @@ def exposure(records):
     errors = sum(failures.values())
     latencies = [p["seconds"] for p in diagnostics if "seconds" in p]
     return dict(
-        exposure_ok=bool((complete or stop == "solved") and admitted and not errors and not suspended),
+        exposure_ok=bool((complete or stop == "solved" or
+                          (stop == "all_idle" and meta.get("handoff_revision") == 1))
+                         and admitted and not errors and not suspended),
         model_errors=errors,
         failure_kinds=failures,
         suspended=suspended,

@@ -155,6 +155,8 @@ def audit(records, siblings):
             counts["collaboration_proposals_accepted"] += 1
         elif kind in ("follow_request", "wait_for_update"):
             counts["local_request_subscriptions"] += 1
+        elif kind == "standby":
+            counts["standby"] += 1
         deliveries = []
         if kind == "message":
             messages[r["event_id"]] = r

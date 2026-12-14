@@ -13,15 +13,40 @@ The decision prompt includes the JSON Schema for that particular agent at that m
 | inspect_edges | source and target face IDs | inspection intent is required when the prompt offers new and recheck |
 | snap, join, check | source and target face IDs | |
 | split | source shard ID | |
+| standby | none | |
+| request_piece | neighbour ID | |
 | give, request_give, request_receive | source shard ID, neighbour ID | |
 | request_compare | source face ID, neighbour ID | target face ID for a specific second opinion |
 | accept_compare | request ID | target face ID is required for an open comparison and omitted for a specified pair |
-| accept_transfer, accept_collaboration, decline | request ID | |
+| accept_transfer | request ID and, only for request_piece, the holder's choice of source shard ID | |
+| accept_collaboration, decline | request ID | |
 | request_collaboration | neighbour ID, seconds | |
 | end_collaboration | | |
 | message | to, message | relay_of for a previously received message ID |
 
 Face IDs and shard IDs are strings. Neighbour and request IDs are integers. A message destination is a connected neighbour’s integer ID or the string `"all"` for the current audience. Free text belongs in the message body. Planning and reflection remain free-form notebook entries outside the game commands.
+
+### Dividing work in teams with `handoff_revision=1`
+
+When player 2 has no pieces, it can ask a connected player for work without seeing that player's inventory.
+
+```json
+{"action":"request_piece","neighbour":1}
+```
+
+Player 1 can select a piece for request 7, decline, or continue working. It can also send a piece directly without a prior request.
+
+```json
+{"action":"accept_transfer","request":7,"source":"4"}
+```
+
+```json
+{"action":"give","source":"4","neighbour":2}
+```
+
+Both commands carry the selected piece and its joined group to player 2's bench. Player 2 can keep working and receives an ownership notice upon delivery. For a particular previously disclosed piece use `request_receive`. To ask for consent before sending a particular piece use `request_give`. For these two named requests the source is already fixed, so acceptance takes only the request ID.
+
+A player can choose `{"action":"standby"}` even without an open request. This registers once, then waits for incoming events or a vase placement. See [team scheduling](TEAM_HARNESS.md) for scoring and channel restrictions.
 
 An open comparison request can be sent without describing the edge in prose. The recipient receives the shown edge and its measured dimensions. For example, agent 0 could send
 

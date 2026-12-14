@@ -25,7 +25,7 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
 
 def current_protocol(**options):
     """Explicit opt-in for new games. Keep the historical protocol replayable."""
-    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3)
+    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3, handoff_revision=1)
 
 
 def matched_profile(assistance, notebook_revision):
@@ -80,6 +80,11 @@ class Booking:
     command: dict
     decision_id: str
     ready: float
+    carrier: int | None = None
+
+    @property
+    def participants(self):
+        return {self.actor, self.sender} if self.carrier is None else {self.carrier}
 
 
 class Rendezvous:
@@ -91,7 +96,12 @@ class Rendezvous:
 
     @property
     def waiting(self):
-        return {a for b in self.bookings.values() for a in (b.actor, b.sender)}
+        waiting = set()
+        for booking in self.bookings.values():
+            waiting.update(booking.participants)
+            if booking.carrier is not None and self.table.now < booking.ready:
+                waiting.add(booking.actor)
+        return waiting
 
     def notify(self, q, status, now, **details):
         row = dict(
@@ -116,9 +126,15 @@ class Rendezvous:
         if not q or q["recipient"] != actor:
             raise AdmissionError("request no longer pending")
         sender = q["requester"]
-        if self.waiting.intersection((actor, sender)):
+        carrier = None
+        if command["action"] == "accept_transfer" and getattr(self.table, "handoffs", False):
+            carrier = q["holder"]
+        booking = Booking(actor, sender, command, identity, now + 0.05, carrier)
+        # Registration uses the accepting player's turn, but cannot prevent
+        # simultaneous offers in opposite directions from being accepted.
+        if rid in self.bookings or any(booking.participants & b.participants for b in self.bookings.values()):
             raise Conflict("participant already committed")
-        self.bookings[rid] = Booking(actor, sender, command, identity, now + 0.05)
+        self.bookings[rid] = booking
         self.notify(q, "queued", now, decision_id=identity, target=command.get("target"))
 
     def close(self, rid, status, now, reason=""):
@@ -140,7 +156,7 @@ class Rendezvous:
             elif expiry <= now:
                 self.close(rid, "expired", now)
         for rid, b in list(self.bookings.items()):
-            if b.ready > now or busy.intersection((b.actor, b.sender)):
+            if b.ready > now or busy.intersection(b.participants):
                 continue
             q = self.table.requests[rid]
             # A third actor may be inspecting the same public target. Wait for
@@ -158,7 +174,7 @@ class Rendezvous:
             except ValueError as error:
                 self.close(rid, "stale", now, str(error))
                 continue
-            event["participants"] = sorted({b.actor, b.sender})
+            event["participants"] = sorted(b.participants)
             commit(self.table, candidate)
             self.bookings.pop(rid)
             self.expires.pop(rid)
@@ -184,6 +200,8 @@ def planning_goal(meta, size, neighbours):
         neighbours=sorted(neighbours),
         fit_noise=meta.get("fit_noise", 0.1),
     )
+    if "handoff_revision" in meta:
+        goal["handoff_revision"] = meta["handoff_revision"]
     if "interface_revision" in meta:
         goal["interface_revision"] = meta["interface_revision"]
     if meta.get("blind_silent") and meta["communication"] == "silent":

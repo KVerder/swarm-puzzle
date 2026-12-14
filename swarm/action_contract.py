@@ -43,5 +43,6 @@ def receipt(event, result, pieces_added):
     else:
         row["status"] = {"browse": "page_changed", "withdraw": "withdrawn", "split": "split_on_bench", "end_collaboration": "collaboration_ended",
                          "decline": "request_declined", "message": "message_delivered",
-                         "wait_for_update": "notification_registered", "follow_request": "notification_registered", "communicate": "send_complete"}[kind]
+                         "standby": "notification_registered", "wait_for_update": "notification_registered",
+                         "follow_request": "notification_registered", "communicate": "send_complete"}[kind]
     return row

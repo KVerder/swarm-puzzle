@@ -347,10 +347,13 @@ class TableActions:
                 )
                 event.update(pair=q["pair"], duration=0.2)
             elif kind == "accept_transfer":
-                require(q["kind"] in ("request_receive", "request_give"), "request is not a transfer")
-                x, holder, receiver = q["shard"], q["holder"], q["receiver"]
+                require(q["kind"] in ("request_receive", "request_give", "request_piece"), "request is not a transfer")
+                x = shard(a) if q["kind"] == "request_piece" else q["shard"]
+                holder, receiver = q["holder"], q["receiver"]
                 require(loose(x, holder), "requested shard is no longer held by its sender")
                 require(holder == agent or holder not in busy, "sender is currently busy")
+                if getattr(self, "handoffs", False):
+                    require(not reserved.intersection(self.group(x)), "bench group is in motion")
                 event.update(
                     shard=x,
                     holder=holder,

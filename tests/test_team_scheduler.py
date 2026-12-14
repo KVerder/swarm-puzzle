@@ -644,3 +644,251 @@ def test_integer_duration_grammar_excludes_open_agreement():
         assert not valid_command(n, schema)
     for n in (1, 4, 6, 600):
         assert valid_command(n, schema)
+
+
+def standby():
+    return {"action": "standby"}
+
+
+def shard(o, index=0):
+    return list(dict.fromkeys(f.split(".")[0] for f, *_ in o["held"]))[index]
+
+
+def handoff(play, policy, turns=4, **options):
+    from swarm.team import current_protocol
+    config = current_protocol()
+    config.update(options)
+    records = play(policy, turns=turns, **config)
+    assert not [r for r in records if r["type"] in ("rejected", "model_error")]
+    return records
+
+
+@pytest.mark.parametrize("channel", ["silent", "messages", "full"])
+def test_standby_without_requests_and_empty_bench_menus(play, channel):
+    from swarm.study import exposure
+
+    def policy(o, t):
+        assert t == 0
+        assert valid_command(standby(), reply_schema(o))
+        assert "standby" in rules_for(o)
+        empty = dict(o, held=[], bench_groups=[], search_assistance="off")
+        schema = reply_schema(empty)
+        assert valid_command(standby(), schema)
+        assert valid_command(message(o), schema) == (channel != "silent")
+        assert valid_command(dict(action="request_piece", neighbour=1-o["agent"]), schema) == (channel == "full")
+        assert not valid_command(dict(action="request_piece", neighbour=2), schema)
+        assert not valid_command(dict(action="request_receive", source="3", neighbour=1-o["agent"]), schema)
+        return standby()
+
+    rows = handoff(play, policy, communication=channel)
+    assert rows[-1]["stop"] == "all_idle"
+    assert rows[-1]["decisions"] == 2
+    assert rows[-1]["elapsed_sim_seconds"] == 0.05
+    assert exposure(rows)["exposure_ok"]
+
+
+def test_empty_bench_can_ask_for_work_and_resume_on_delivery(play):
+    chosen = []
+
+    def policy(o, t):
+        if o["agent"] == 0:
+            if not chosen and o["held"]:
+                return dict(action="give", source=shard(o), neighbour=1)
+            if not o["held"] and not o["outgoing_requests"] and not chosen:
+                assert {"request_piece", "message", "standby"} <= set(o["actions"])
+                return dict(action="request_piece", neighbour=1)
+            if o["held"]:
+                assert shard(o) == chosen[0]
+                if any(e["type"] == "ownership_notice" for e in o["recent_events"]):
+                    assert o["wake_reason"] == "incoming item"
+                    return message(o)
+            return standby()
+        if o["requests"]:
+            q, = o["requests"]
+            assert q["kind"] == "request_piece" and "shard" not in q
+            assert q["accept_action"] == "accept_transfer"
+            schema = reply_schema(o)
+            accept = dict(action="accept_transfer", request=q["request"])
+            assert not valid_command(accept, schema)
+            assert not valid_command(dict(accept, source="999"), schema)
+            chosen.append(shard(o))
+            return dict(accept, source=chosen[0])
+        return standby()
+
+    rows = handoff(play, policy, turns=20)
+    assert len(chosen) == 1
+    received, = [r for r in rows if r["type"]=="completed" and r["kind"]=="accept_transfer"]
+    assert received["participants"] == [1] and received["receiver"] == 0
+    assert any(r["type"]=="decision" and r["agent"]==0 and r["time"]==received["end"]
+               and r["reply"]["action"]=="message" for r in rows)
+
+
+@pytest.mark.parametrize("kind", ["give", "request_piece", "request_receive", "request_give"])
+def test_delivery_while_receiver_keeps_working(play, kind):
+    piece = []
+
+    def policy(o, t):
+        actor = o["agent"]
+        if t == 0 and actor == 0:
+            piece.append(shard(o))
+            if kind == "request_receive":
+                return dict(message(o), disclose=o["held"][0][0])
+            if kind in ("give","request_give"):
+                return dict(action=kind, neighbour=1, source=piece[0])
+            return standby()
+        if actor == 1:
+            if kind == "request_piece" and not t:
+                assert not o["inventory_reports"]["0"]["shards"]
+                return dict(action="request_piece", neighbour=0)
+            if kind == "request_receive":
+                if not t:
+                    return standby()
+                if t == 1:
+                    return dict(action="request_receive", neighbour=0, source=piece[0])
+            if kind == "request_give":
+                if not t:
+                    return standby()
+                if t == 1:
+                    return dict(action="accept_transfer", request=o["requests"][0]["request"])
+            if t == {"give":0, "request_piece":1, "request_receive":2, "request_give":2}[kind]:
+                return inspect(o)
+        if actor == 0 and o["requests"]:
+            q, = o["requests"]
+            extra = dict(source=piece[0]) if kind=="request_piece" else {}
+            return dict(action="accept_transfer", request=q["request"], **extra)
+        return standby()
+
+    rows = handoff(play, policy, turns=7)
+    delivery, = [r for r in rows if r["type"]=="completed" and r["kind"] in ("give", "accept_transfer")]
+    reading, = [r for r in rows if r["type"]=="completed" and r["kind"]=="fit"]
+    assert delivery["participants"] == [0]
+    assert delivery["holder"] == 0 and delivery["receiver"] == 1
+    assert reading["agent"] == 1
+    assert max(reading["start"], delivery["start"]) < min(reading["end"], delivery["end"])
+    assert any(r["type"]=="decision" and r["agent"]==1 and r["time"] >= delivery["end"]
+               and piece[0] in {f.split(".")[0] for f,*_ in r["observation"]["held"]} for r in rows)
+
+
+def test_bidirectional_give_uses_no_receiver_lock(play):
+    def policy(o, t):
+        return standby() if t else dict(action="give", source=shard(o), neighbour=1-o["agent"])
+
+    rows = handoff(play, policy)
+    moves = [e for e in rows if e["type"]=="completed" and e["kind"]=="give"]
+    assert len(moves)==2 and {e["start"] for e in moves} == {0}
+    assert all(e["participants"]==[e["holder"]] for e in moves)
+    assert {e["receiver"] for e in moves} == {0,1}
+
+
+def test_no_alternate_duration_spam_and_no_inventory_leak(play):
+    def policy(o, t):
+        if not t:
+            return dict(action="request_collaboration", neighbour=1-o["agent"], seconds=10)
+        assert "request_collaboration" not in o["actions"]
+        assert "message" in o["actions"]
+        if t==1:
+            assert "request_piece" in o["actions"]
+            return dict(action="request_piece", neighbour=1-o["agent"])
+        assert "request_piece" not in o["actions"]
+        assert "request_receive" not in o["actions"]
+        return standby()
+
+    handoff(play, policy, turns=3)
+
+
+def test_last_placement_wakes_neighbour_and_preserves_empty_players_options(play, pz16):
+    # One piece per player makes the first successful snap empty its owner's bench.
+    n = len(pz16.shards) - len(pz16.anchors)
+    edges = [[i, (i + 1) % n] for i in range(n)]
+    header = handoff(play, lambda o, t: standby(), players=n, graph_edges=edges)[0]
+    source, target = next((a, b) for a, b in pz16.true_partner().items()
+                          if str(a[0]) in header["ownership"] and b[0] in header["anchors"])
+    owner = header["ownership"][str(source[0])]
+    peer = (owner + 1) % n
+
+    def policy(o, t):
+        if o["agent"] == owner:
+            if t == 0:
+                return dict(action="snap", source="%d.%d" % source, target="%d.%d" % target)
+            assert not o["held"]
+            assert {"message", "request_piece", "request_collaboration", "standby"} <= set(o["actions"])
+            if t == 1:
+                return dict(action="request_piece", neighbour=peer)
+        elif t == 1:
+            assert o["wake_reason"] == "vase placement"
+        return standby()
+
+    rows = handoff(play, policy, players=n, graph_edges=edges, real=True)
+    assert rows[-1]["correct"] == 1
+    assert any(r["type"] == "completed" and r["kind"] == "request_piece" for r in rows)
+
+
+def test_queued_offer_releases_receiver_before_carrier_is_free(play):
+    def policy(o, t):
+        if o["agent"] == 0:
+            if t == 0:
+                return dict(action="request_give", source=shard(o), neighbour=1)
+            if t == 1:
+                return inspect(o)
+        elif t == 1:
+            return dict(action="accept_transfer", request=o["requests"][0]["request"])
+        elif t == 2:
+            assert not o["requests"]
+            return message(o)
+        return standby()
+
+    rows = handoff(play, policy, turns=6)
+    events = {r["kind"]:r for r in rows if r["type"]=="completed"}
+    assert events["message"]["end"] < events["fit"]["end"] <= events["accept_transfer"]["start"]
+    assert events["accept_transfer"]["participants"] == [0]
+
+
+def test_standby_sees_concurrent_message_once(play):
+    def policy(o, t):
+        if t == 0 and o["agent"] == 0:
+            return message(o)
+        if t == 1 and o["agent"] == 1:
+            assert o["wake_reason"] == "incoming item"
+            assert sum(e["type"] == "peer_message" for e in o["recent_events"]) == 1
+        return standby()
+
+    rows = handoff(play, policy)
+    assert rows[-1]["stop"] == "all_idle"
+    assert rows[-1]["decisions"] == 4
+
+
+def test_accepted_offers_can_cross_in_flight(play):
+    def policy(o, t):
+        if not t:
+            return dict(action="request_give", neighbour=1-o["agent"], source=shard(o))
+        if t == 1:
+            return dict(action="accept_transfer", request=o["requests"][0]["request"])
+        return standby()
+
+    rows = handoff(play, policy)
+    deliveries = [r for r in rows if r["type"]=="completed" and r["kind"]=="accept_transfer"]
+    assert len(deliveries) == 2
+    assert deliveries[0]["start"] == deliveries[1]["start"]
+    assert {r["holder"] for r in deliveries} == {0,1}
+
+
+def test_collaboration_keeps_other_links_open(play):
+    def policy(o, t):
+        if o["agent"] == 0 and t == 0:
+            return dict(action="request_collaboration", neighbour=1, seconds=10)
+        if o["agent"] == 1:
+            if t == 1:
+                return dict(action="accept_collaboration", request=o["requests"][0]["request"])
+            if t == 2:
+                assert o["collaboration"]["with"] == 0
+                schema = reply_schema(o)
+                assert valid_command(dict(action="request_piece", neighbour=2), schema)
+                assert valid_command(dict(message(o), to=2), schema)
+                return dict(action="give", source=shard(o), neighbour=2)
+        if o["agent"] == 2 and t == 1:
+            assert any(e["type"] == "ownership_notice" for e in o["recent_events"])
+            return dict(message(o), to=1)
+        return standby()
+
+    rows = handoff(play, policy, turns=6, players=3, graph_edges=[[0, 1], [1, 2]])
+    assert any(e["type"] == "completed" and e["kind"] == "message" and e["agent"] == 2 for e in rows)

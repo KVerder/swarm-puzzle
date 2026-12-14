@@ -48,8 +48,9 @@ def check_identity(folder, header, asset, public):
             if revision not in (2, 3):
                 raise ValueError("unsupported notebook revision")
             profile = team.matched_profile(settings["assistance"], revision)
-            previous = {k: v for k, v in profile.items() if k != "interface_revision"}
-            if settings["protocol"] not in (profile, previous):
+            before_handoffs = {k: v for k, v in profile.items() if k != "handoff_revision"}
+            previous = {k: v for k, v in before_handoffs.items() if k != "interface_revision"}
+            if settings["protocol"] not in (profile, before_handoffs, previous):
                 raise ValueError("unsupported study protocol")
         cells = [c for c in settings["cells"] if all(meta.get(k) == v for k, v in c.items())]
         if len(cells) != 1 or meta != trial_manifest(

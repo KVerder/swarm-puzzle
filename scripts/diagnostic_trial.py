@@ -89,6 +89,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         grounded = 3 if solo else 9
     if modern:
         contract.update(team.current_protocol(assistance=config.search_assistance, communication=config.communication))
+        if resume and "handoff_revision" not in first_manifest:
+            contract.pop("handoff_revision")
         if game is not None:
             contract["notebook_revision"] = first_manifest["notebook_revision"] if resume else 3
     combined = combined or (solo and grounded >= 3)

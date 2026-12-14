@@ -31,6 +31,7 @@ def navigation_options(obs, add):
 
 
 def capabilities(obs):
+    handoffs = obs.get("handoff_revision") == 1
     threaded = obs.get("messaging_revision") == 2
     pending = obs.get("outgoing_requests", []) if threaded else []
     variants = []
@@ -57,7 +58,9 @@ def capabilities(obs):
     vase = [f for f, *_ in obs["on_vase"]]
     groups = {str(s): tuple(g) for g in obs["bench_groups"] for s in g}
     partner = obs["collaboration"]
-    neighbours = [partner["with"]] if partner else obs["neighbours"]
+    neighbours = [partner["with"]] if partner and not handoffs else obs["neighbours"]
+    if handoffs:
+        add("standby")
     closed = {f for pair in obs["seams"] for f in pair}
     sources = defaultdict(list)
     for f in held:
@@ -107,6 +110,8 @@ def capabilities(obs):
     elif threaded:
         for n in neighbours:
             active = [q for q in pending if q["recipient"] == n and q["kind"] == "request_collaboration"]
+            if handoffs and active:
+                continue
             durations = messaging.durations_except(active, whole_seconds=obs.get("interface_revision") == 3)
             if durations["anyOf"]:
                 add("request_collaboration", neighbour=[n], seconds=durations)
@@ -128,9 +133,13 @@ def capabilities(obs):
             add(verb, source=shards, neighbour=neighbours)
     reports = obs["inventory_reports"]
     for n in neighbours:
+        if handoffs and not any(q["kind"] == "request_piece" and q["recipient"] == n for q in pending):
+            add("request_piece", neighbour=[n])
         remote = reports[str(n)]
         blocked = {str(q["shard"]) for q in pending if q["kind"] == "request_receive" and q["recipient"] == n}
         add("request_receive", source=[s for s in remote["shards"] if str(s) not in blocked], neighbour=[n])
+        if partner and partner["with"] != n:
+            continue
         for group, faces in sources.items():
             targets = [f for f in held + vase + remote["faces"] if int(f.split(".")[0]) not in group]
             for batch, available, open_ended in messaging.comparison_options(faces, targets, n, pending):
@@ -142,7 +151,11 @@ def capabilities(obs):
         rid = [q["request"]]
         add("decline", request=rid)
         op = q["accept_action"]
-        if op == "accept_compare" and len(q["pair"]) == 1:
+        if handoffs and q["kind"] == "request_piece":
+            add("accept_transfer", request=rid, source=shards)
+        elif partner and partner["with"] != q["requester"] and op == "accept_compare":
+            continue
+        elif op == "accept_compare" and len(q["pair"]) == 1:
             available = held + vase + reports[str(q["requester"])]["faces"]
             add(
                 op,
@@ -195,6 +208,10 @@ def team_rules(obs):
         rules += " " + messaging.HISTORY_KEY
         rules += (" recent_events is your ordered batch since your last successful decision call. "
                   "earlier_messages keeps previous peer messages available for relay.")
+    handoffs = obs.get("handoff_revision") == 1
+    if handoffs:
+        rules += (" standby() pauses with or without pieces until an inbox item, delivery or vase placement."
+                  " It costs one decision and 0.05 seconds. If everyone stands by with no future update, play ends.")
     revised = obs.get("interface_revision") == 3
     if revised:
         rules += (" Use the actions list for this turn. A visible worksheet is already open."
@@ -215,6 +232,17 @@ def team_rules(obs):
     )
     if channel == "messages":
         return rules + " Joint operations and transfers are disabled."
+    if handoffs:
+        rules += (
+            " Even with an empty bench, request_piece(neighbour) asks for any piece without knowing an ID."
+            " The holder chooses accept_transfer(request,source) with a held shard ID, or decline(request)."
+            " Send a message to discuss sorting similar pieces or dividing work."
+            " give(source,neighbour) drops a shard and its joined group on their bench without a reply."
+            " Only the carrier moves. The receiver can keep working and gains the pieces at delivery."
+            " request_give and request_receive concern specific shards and use accept_transfer(request)."
+            " Messages and handoffs remain available to all direct neighbours during collaboration."
+            " Only one outgoing collaboration proposal per neighbour can be pending."
+        )
     wait_rule = (" An open request has a stable ID. Check requests and outgoing_requests for its status. "
                  "Sending it again is unnecessary. You can act locally, withdraw it, send new information, "
                  "or explicitly wait_for_update(request) for inbox or vase changes."
@@ -227,10 +255,11 @@ def team_rules(obs):
         + (
             (" For collaboration choose 1 to 600 whole seconds or until_ended." if revised else
              " For collaboration choose up to 600 seconds or until_ended.")
-            + " Acceptance books the selected "
-            "participants for the next compatible opportunity, even while the requester is busy. "
-            "A booking takes 0.05 seconds to register and commits both people until start or cancellation. "
-            f"Requests expire after {obs.get('request_lifetime_s', 15):g} simulated seconds. "
+            + (" Comparisons and collaboration book both players. Transfers book only the carrier."
+               " Registration costs 0.05 seconds. "
+               if handoffs else " Acceptance books the selected participants for the next compatible opportunity, even while the requester is busy. "
+               "A booking takes 0.05 seconds to register and commits both people until start or cancellation. ")
+            + f"Requests expire after {obs.get('request_lifetime_s', 15):g} simulated seconds. "
             "withdraw cancels your pending request." + wait_rule + " "
             "peer_readings are attributed measurements from other players, separate from your own."
         )

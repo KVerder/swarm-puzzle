@@ -421,6 +421,7 @@ class AssemblyTable(TableActions):
         self.private_benches = False
         self.request_ledger = False
         self.threaded_requests = False
+        self.handoffs = False
         self.request_interface = 0
         self.agreements = {}
         self.now = 0.0
@@ -431,7 +432,7 @@ class AssemblyTable(TableActions):
 
     def audience(self, agent):
         partner = self.partner(agent)
-        return [partner["with"]] if partner else self.neighbours[agent]
+        return [partner["with"]] if partner and not self.handoffs else self.neighbours[agent]
 
     def neighbour_inventory(self, agent, reserved):
         if self.private_benches:
@@ -501,13 +502,29 @@ class AssemblyTable(TableActions):
         a, b, n, rid = (reply.get(k) for k in ("source", "target", "neighbour", "request"))
         q = self.requests.get(rid) if type(rid) is int else None
         partner = self.partner(agent)
-        if partner and (
+        independent = self.handoffs and kind in (
+            "give", "request_piece", "request_receive", "request_give", "accept_transfer", "decline", "standby"
+        )
+        if partner and not independent and (
             kind in ("snap", "join", "split", "check", "request_collaboration")
             or (n is not None and n != partner["with"])
             or (q and q["requester"] != partner["with"] and not (self.threaded_requests and kind in ("wait_for_update","withdraw")))
         ):
             raise ValueError("exclusive collaboration active; end it before this action")
         base = dict(kind=kind, agent=agent, participants=[agent], locks=[], duration=0.05)
+        if self.handoffs and kind == "standby":
+            return dict(base, notify_on_change=True), True
+        if self.handoffs and kind in ("request_piece", "request_collaboration"):
+            if type(n) is not int or n not in self.neighbours[agent]:
+                raise ValueError("choose a connected neighbour")
+            for pending in self.requests.values():
+                if (pending["kind"], pending["requester"], pending["recipient"]) == (kind, agent, n):
+                    raise AdmissionError(f"Request {pending['request']} is already open")
+            if kind == "request_piece":
+                event = dict(base, request_kind=kind, request=self.next_request, recipient=n,
+                             holder=n, receiver=agent)
+                self.next_request += 1
+                return event, True
         if kind in ("follow_request", "wait_for_update"):
             if (held and not self.threaded_requests) or not q or q["requester"] != agent:
                 raise AdmissionError("choose your own pending request" if self.threaded_requests else "choose your own pending request while your bench is empty")

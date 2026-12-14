@@ -109,6 +109,11 @@ def audit_full_events(header, records):
                     raise ValueError("actor does not hold the source")
             if "recipient" in e and tuple(sorted((agent, e["recipient"]))) not in edges:
                 raise ValueError("request or transfer outside graph")
+            if kind in ("give", "accept_transfer") and header["manifest"].get("handoff_revision") == 1:
+                if (e["participants"] != [e["holder"]] or e.get("mover", agent) != e["holder"]
+                        or tuple(sorted((e["holder"], e["receiver"]))) not in edges
+                        or set(e["locks"]) != {e["shard"], *map(int, e["followers"])}):
+                    raise ValueError("handoff must lock the carrier and group on a connected edge")
             if kind in ("accept_transfer", "accept_compare", "accept_collaboration", "decline"):
                 if requests.pop(e["request"], None) != agent:
                     raise ValueError("request acted upon without consent of its recipient")
@@ -249,6 +254,8 @@ def replay(log, asset, public, notes, previous_header, *, boundary_cache=None):
                 if meta.get("scheduler_revision") == 2:
                     expected_fields.update(("capability_revision","communication","fit_noise","request_lifetime_s",
                                             "search_assistance","model_seed","peer_readings"))
+                    if meta.get("handoff_revision") == 1:
+                        expected_fields.add("handoff_revision")
                     if meta.get("interface_revision") == 3:
                         expected_fields.add("interface_revision")
                         if meta.get("proposal_limit") is not None:
