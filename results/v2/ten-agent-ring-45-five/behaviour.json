@@ -1,0 +1,173 @@
+[
+  {
+    "trial": 1,
+    "completed": {
+      "fit": 171,
+      "snap": 7
+    },
+    "selected": {
+      "inspect_edges": 174,
+      "snap": 7
+    },
+    "routes": {
+      "worksheet": 181
+    },
+    "rejections": {
+      "comparison pieces or participant currently in motion": 3
+    },
+    "unique_compared_pairs": 171,
+    "duplicate_comparisons": 0,
+    "prior_failed_snap_retries": 0,
+    "distinct_failed_snap_pairs": 0,
+    "snap_targets": {
+      "anchor": 3,
+      "teammate": 3,
+      "own": 1
+    },
+    "requests_seen_in_recipient_prompts": 0,
+    "agents_with_empty_bench_on_decision": [],
+    "before_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    },
+    "after_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    }
+  },
+  {
+    "trial": 2,
+    "completed": {
+      "fit": 169,
+      "snap": 7,
+      "request_compare": 1
+    },
+    "selected": {
+      "inspect_edges": 172,
+      "snap": 7,
+      "request_compare": 1
+    },
+    "routes": {
+      "worksheet": 180
+    },
+    "rejections": {
+      "comparison pieces or participant currently in motion": 3
+    },
+    "unique_compared_pairs": 169,
+    "duplicate_comparisons": 0,
+    "prior_failed_snap_retries": 0,
+    "distinct_failed_snap_pairs": 1,
+    "snap_targets": {
+      "anchor": 3,
+      "teammate": 3
+    },
+    "requests_seen_in_recipient_prompts": 1,
+    "agents_with_empty_bench_on_decision": [],
+    "before_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    },
+    "after_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    }
+  },
+  {
+    "trial": 3,
+    "completed": {
+      "fit": 164,
+      "snap": 11
+    },
+    "selected": {
+      "inspect_edges": 171,
+      "snap": 11
+    },
+    "routes": {
+      "worksheet": 182
+    },
+    "rejections": {
+      "comparison pieces or participant currently in motion": 7
+    },
+    "unique_compared_pairs": 164,
+    "duplicate_comparisons": 0,
+    "prior_failed_snap_retries": 0,
+    "distinct_failed_snap_pairs": 0,
+    "snap_targets": {
+      "anchor": 6,
+      "teammate": 2,
+      "own": 3
+    },
+    "requests_seen_in_recipient_prompts": 0,
+    "agents_with_empty_bench_on_decision": [],
+    "before_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    },
+    "after_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    }
+  },
+  {
+    "trial": 4,
+    "completed": {
+      "fit": 180,
+      "request_compare": 1,
+      "snap": 3
+    },
+    "selected": {
+      "inspect_edges": 181,
+      "request_compare": 1,
+      "snap": 3
+    },
+    "routes": {
+      "worksheet": 185
+    },
+    "rejections": {
+      "comparison pieces or participant currently in motion": 1
+    },
+    "unique_compared_pairs": 180,
+    "duplicate_comparisons": 0,
+    "prior_failed_snap_retries": 0,
+    "distinct_failed_snap_pairs": 0,
+    "snap_targets": {
+      "anchor": 2,
+      "teammate": 1
+    },
+    "requests_seen_in_recipient_prompts": 1,
+    "agents_with_empty_bench_on_decision": [],
+    "before_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    },
+    "after_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    }
+  },
+  {
+    "trial": 5,
+    "completed": {
+      "fit": 173,
+      "snap": 7
+    },
+    "selected": {
+      "inspect_edges": 176,
+      "snap": 7
+    },
+    "routes": {
+      "worksheet": 183
+    },
+    "rejections": {
+      "comparison pieces or participant currently in motion": 3
+    },
+    "unique_compared_pairs": 173,
+    "duplicate_comparisons": 0,
+    "prior_failed_snap_retries": 0,
+    "distinct_failed_snap_pairs": 1,
+    "snap_targets": {
+      "anchor": 3,
+      "teammate": 3
+    },
+    "requests_seen_in_recipient_prompts": 0,
+    "agents_with_empty_bench_on_decision": [],
+    "before_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    },
+    "after_settings": {
+      "('nearest public dimensions', 'vase first', 0.8)": 10
+    }
+  }
+]
