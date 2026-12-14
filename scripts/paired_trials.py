@@ -147,6 +147,12 @@ def reflection_request(
     if score.get("search_assistance") == "off":
         request["messages"][0]["content"] = (
             "Write a short private future_plan. Avoid specific IDs. Cite completed events for historical claims.")
+    if score.get("interface_revision") == 3 and (
+        not score.get("neighbours") or score.get("communication") == "silent"
+    ):
+        request["messages"][0]["content"] = request["messages"][0]["content"].replace(
+            "The plan can include how you work with other players.", "Plan only local actions."
+        )
     if score.get("messaging_revision") == 2:
         from swarm.messaging import compact_history
         feedback["action_history"] = compact_history(feedback["action_history"])

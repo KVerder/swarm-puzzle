@@ -6,6 +6,30 @@ from . import messaging
 from .verified_memory import LOCATIONS, ORDERS
 
 
+def navigation_options(obs, add):
+    """Disjoint integer ranges exclude empty sources, wraparound and the active page."""
+    page = obs["page"]
+    counts = obs["worksheet"]["source_counts"]
+    others = defaultdict(list)
+    for source, count in counts.items():
+        if source != page["source"]:
+            others[count].append(source)
+    def offer(sources, locations, orders, start, stop):
+        if start < stop:
+            add("browse", source=sources, search_location=locations, worksheet_order=orders,
+                offset={"type": "integer", "minimum": start, "maximum": stop - 1})
+
+    for count, sources in others.items():
+        offer(sources, LOCATIONS, ORDERS, 0, count)
+    source = [page["source"]]
+    count = counts.get(source[0], 0)
+    location, order = page["search_location"], page["worksheet_order"]
+    offer(source, [v for v in LOCATIONS if v != location], ORDERS, 0, count)
+    offer(source, [location], [v for v in ORDERS if v != order], 0, count)
+    offer(source, [location], [order], 0, page["offset"])
+    offer(source, [location], [order], page["offset"] + 1, count)
+
+
 def capabilities(obs):
     threaded = obs.get("messaging_revision") == 2
     pending = obs.get("outgoing_requests", []) if threaded else []
@@ -57,7 +81,9 @@ def capabilities(obs):
         verb = props["action"]["const"]
         if verb in ("inspect_edges", "join", "snap"):
             add("quote", operation=[verb], source=props["source"], target=props["target"])
-    if obs.get("search_assistance") == "optional" and held:
+    if obs.get("search_assistance") == "optional" and held and obs.get("interface_revision") == 3:
+        navigation_options(obs, add)
+    elif obs.get("search_assistance") == "optional" and held:
         add(
             "browse",
             source=["all", *held],
@@ -81,7 +107,9 @@ def capabilities(obs):
     elif threaded:
         for n in neighbours:
             active = [q for q in pending if q["recipient"] == n and q["kind"] == "request_collaboration"]
-            add("request_collaboration", neighbour=[n], seconds=messaging.durations_except(active))
+            durations = messaging.durations_except(active, whole_seconds=obs.get("interface_revision") == 3)
+            if durations["anyOf"]:
+                add("request_collaboration", neighbour=[n], seconds=durations)
     else:
         add(
             "request_collaboration",
@@ -167,6 +195,16 @@ def team_rules(obs):
         rules += " " + messaging.HISTORY_KEY
         rules += (" recent_events is your ordered batch since your last successful decision call. "
                   "earlier_messages keeps previous peer messages available for relay.")
+    revised = obs.get("interface_revision") == 3
+    if revised:
+        rules += (" Use the actions list for this turn. A visible worksheet is already open."
+                  " Browse only to navigate. It never measures or places a piece."
+                  " Each inspection, snap or join requires its own command."
+                  if obs.get("search_assistance") == "optional" else " Use the actions list for this turn.")
+        if "team_proposals_remaining" in obs:
+            rules += " team_proposals_remaining is shared and includes this simultaneous round."
+        if not obs.get("neighbours"):
+            return rules + " You have no connected players. Work locally with your own pieces and the vase."
     channel = obs.get("communication", "full")
     if channel == "silent":
         return rules + " All direct communication and exchanges are disabled."
@@ -187,7 +225,9 @@ def team_rules(obs):
         + " You may discuss"
         + RULES.split("You may discuss")[1].split("You may attach")[0]
         + (
-            " For collaboration choose up to 600 seconds or until_ended. Acceptance books the selected "
+            (" For collaboration choose 1 to 600 whole seconds or until_ended." if revised else
+             " For collaboration choose up to 600 seconds or until_ended.")
+            + " Acceptance books the selected "
             "participants for the next compatible opportunity, even while the requester is busy. "
             "A booking takes 0.05 seconds to register and commits both people until start or cancellation. "
             f"Requests expire after {obs.get('request_lifetime_s', 15):g} simulated seconds. "

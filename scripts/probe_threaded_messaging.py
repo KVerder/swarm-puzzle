@@ -31,6 +31,9 @@ def run(bundle, out, host, decisions):
                 communication="full", **draws(2, 52001))
     manifest = trial_manifest(args, cell, entry, "messaging-smoke")
 
+    # Isolate the original messaging intervention from later interface changes.
+    manifest.pop("interface_revision", None)
+
     def play(version, phase, policy, limit):
         config = dict(manifest, proposal_limit=limit)
         if version == "legacy":

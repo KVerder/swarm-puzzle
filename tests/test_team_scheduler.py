@@ -595,3 +595,52 @@ def test_pending_thread_is_scoped_to_one_neighbor(play):
     sent = [e for e in rows if e["type"] == "completed" and e["kind"] == "request_compare"]
     assert [e["recipient"] for e in sent] == [1,2]
     assert sent[0]["request"] != sent[1]["request"]
+
+
+def test_shared_budget_and_navigation_are_frozen_per_batch(play):
+    from scripts.network_study import navigate
+
+    def policy(o, turn):
+        assert o["team_proposals_remaining"] == 6 - 2 * turn
+        page, sheet = o["page"], o["worksheet"]
+        schema = reply_schema(o)
+        assert not valid_command(dict(action="browse", **page), schema)
+        assert not valid_command(dict({"action": "browse", **page}, offset=sheet["unmeasured_count"]), schema)
+        if turn == 0:
+            assert valid_command(dict({"action": "browse", **page}, offset=1), schema)
+        other = navigate(o)
+        assert valid_command(other, schema)
+        for face, count in sheet["source_counts"].items():
+            assert not valid_command(dict(other, source=face, offset=count), schema)
+        return other
+
+    result = play(policy, interface_revision=3, proposal_limit=6)
+    assert result[-1]["decisions"] == 6
+
+
+def test_solo_planning_and_decisions_have_no_peer_tools(play):
+    from scripts.paired_trials import reflection_request
+    from swarm.team import player_goal
+
+    def policy(o, turn):
+        assert "request_compare" not in rules_for(o)
+        assert "request_collaboration" not in rules_for(o)
+        assert "no connected players" in rules_for(o)
+        assert "message" not in o["actions"]
+        return inspect(o)
+
+    rows = play(policy, players=1, turns=1, graph_edges=[], interface_revision=3, single_attempt=True)
+    goal = player_goal(rows[0], 0)
+    req, _ = reflection_request(0, "", goal, [], "before", True, True, True)
+    assert "request_compare" not in json.dumps(req)
+    assert "work with other players" not in json.dumps(req)
+
+
+def test_integer_duration_grammar_excludes_open_agreement():
+    from swarm.messaging import durations_except
+
+    schema = durations_except([{"seconds": 5.0}, {"seconds": "until_ended"}], whole_seconds=True)
+    for n in (0, 0.1, 5, 5.0, 601, "until_ended"):
+        assert not valid_command(n, schema)
+    for n in (1, 4, 6, 600):
+        assert valid_command(n, schema)

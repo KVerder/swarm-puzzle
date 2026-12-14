@@ -43,10 +43,11 @@ def check_identity(folder, header, asset, public):
             if "swarm/messaging.py" not in sources:
                 del profile["messaging_revision"]
             settings = dict(settings, protocol=profile)
-        elif settings["protocol"] != team.matched_profile(
-            settings["assistance"], settings.get("notebook_revision", 2)
-        ):
-            raise ValueError("unsupported study protocol")
+        else:
+            profile = team.matched_profile(settings["assistance"], settings.get("notebook_revision", 2))
+            previous = {k: v for k, v in profile.items() if k != "interface_revision"}
+            if settings["protocol"] not in (profile, previous):
+                raise ValueError("unsupported study protocol")
         cells = [c for c in settings["cells"] if all(meta.get(k) == v for k, v in c.items())]
         if len(cells) != 1 or meta != trial_manifest(
             SimpleNamespace(**settings), cells[0], fixture, meta["study_hash"]
@@ -198,9 +199,9 @@ def verify_provenance(log, records, asset, public, notes):
     folder = Path(log).parent
     check_identity(folder, header, asset, public)
     if meta.get("policy"):
-        from scripts.network_study import PLAN
+        from scripts.network_study import control_plan
 
-        if notes != [PLAN] * header["agents"]:
+        if notes != [control_plan(meta)] * header["agents"]:
             raise ValueError("wrong control strategy")
         return
     label = f"{meta['iteration']:02}"

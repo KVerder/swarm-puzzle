@@ -915,6 +915,10 @@ def trial(
                                    communication=config["communication"], fit_noise=noise_bound,
                                    request_lifetime_s=queue.lifetime,
                                    peer_readings=[e for e in inbox[agent] if e.get("type") == "comparison_result"])
+                if config.get("interface_revision") == 3:
+                    observation["interface_revision"] = 3
+                    if config.get("proposal_limit") is not None:
+                        observation["team_proposals_remaining"] = config["proposal_limit"] - sum(turns)
                 if config.get("objective"):
                     observation["memory_condition"] = "Independent trial, no previous-game memory."
                     observation["scoring"] = config["objective"]

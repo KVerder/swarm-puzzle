@@ -62,7 +62,18 @@ def compact_history(history):
 def model_view(observation):
     if observation.get("messaging_revision") == 2:
         from .messaging import compact_history as thread_history
-        return dict(observation, action_history=thread_history(observation["action_history"]))
+        wire = dict(observation, action_history=thread_history(observation["action_history"]))
+        if wire.get("interface_revision") == 3:
+            # Keep the stable prefix reusable by the runner. Ordering must be
+            # canonical even when the verifier reconstructs a compact packet.
+            last = ("page", "worksheet", "peer_readings", "earlier_messages", "recent_events",
+                    "action_history", "simulated_seconds", "turns_including_this_one",
+                    "team_proposals_remaining")
+            stable = ("agent", "neighbours", "strategy", "scoring", "iteration", "group_size",
+                      "memory_condition", "single_attempt", "fit_noise", "held", "on_vase")
+            middle = sorted(wire.keys() - set(stable) - set(last))
+            return {k: wire[k] for k in (*stable, *middle, *last) if k in wire}
+        return wire
     if not observation.get("combined_solo_turn"):
         return observation
     return {**{k:v for k,v in observation.items() if k != "price_sheet"},

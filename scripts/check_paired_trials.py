@@ -249,6 +249,10 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("scheduler_revision") == 2:
                     expected_fields.update(("capability_revision","communication","fit_noise","request_lifetime_s",
                                             "search_assistance","model_seed","peer_readings"))
+                    if meta.get("interface_revision") == 3:
+                        expected_fields.add("interface_revision")
+                        if meta.get("proposal_limit") is not None:
+                            expected_fields.add("team_proposals_remaining")
                     if meta.get("messaging_revision") == 2:
                         expected_fields.update(("messaging_revision", "earlier_messages"))
                     if meta["search_assistance"] == "optional":

@@ -18,16 +18,6 @@ from swarm import model_calls, team
 from swarm.fixtures import load_entry
 
 
-def browse():
-    return {
-        "action": "browse",
-        "source": "all",
-        "search_location": "vase first",
-        "worksheet_order": "nearest public dimensions",
-        "offset": 0,
-    }
-
-
 def run(bundle, out, host, count=5):
     public, private = bundle / "public", bundle / "private"
     paired_trials.check_private_directory(private)
@@ -72,11 +62,11 @@ def run(bundle, out, host, count=5):
                         obs,
                         timeout,
                     )
-                return browse()
+                return study.navigate(obs)
 
             manifest = dict(
                 **entry,
-                **team.protocol(),
+                **team.current_protocol(),
                 single_attempt=True,
                 graph_edges=[[0, 1]],
                 full_actions=True,

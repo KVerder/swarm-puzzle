@@ -26,6 +26,20 @@ CONTROLS = ("first", "uniform", "dimensions", "uniform-physical", "broadcast", "
 PLAN = 'Next search settings {"worksheet_order":"nearest public dimensions","search_location":"vase first","test_at_or_above":0.8}'
 
 
+def control_plan(manifest):
+    # Historical "first" and "dimensions" used the same ordering.
+    if manifest.get("interface_revision") == 3 and manifest.get("policy") == "first":
+        return PLAN.replace("nearest public dimensions", "inventory order")
+    return PLAN
+
+
+def navigate(obs):
+    props = next(item["properties"] for item in reply_schema(obs)["anyOf"]
+                 if item["properties"]["action"]["const"] == "browse")
+    return {k: v["const"] if "const" in v else v["minimum"] if k == "offset" else v["enum"][0]
+            for k, v in props.items()}
+
+
 def selector(name, seed):
     """Same page policies as the review, with deterministic fallback for an empty menu."""
 
@@ -34,6 +48,9 @@ def selector(name, seed):
             if name == "broadcast" and "message" in obs["actions"]:
                 return dict(action="message", to="all", message="hello")
             if "browse" in obs["actions"]:
+                if obs.get("interface_revision") == 3:
+                    # Match message duration using a legal local navigation.
+                    return navigate(obs)
                 return dict(
                     action="browse",
                     source="all",
@@ -53,7 +70,7 @@ def selector(name, seed):
             rng = random.Random(str((seed, obs["agent"], obs["action_history"]["turns"])))
             return rng.choice(choices)
         view = obs
-        if name == "dimensions":
+        if name == "dimensions" and ("worksheet" not in obs or obs.get("interface_revision") != 3):
             view = dict(obs, strategy=PLAN)
             view["worksheet"] = worksheet(view)
         page = worksheet_page(view)
@@ -134,7 +151,7 @@ def play(args, folder, cell, entry, study_hash):
     entry = bind(entry, asset, data)
     manifest = trial_manifest(args, cell, entry, study_hash)
     graph = pilot.trial_graph(n, manifest)
-    plans = [PLAN] * n
+    plans = [control_plan(manifest)] * n
     planning = []
     start = time.monotonic()
     with np.load(asset / "puzzle.npz") as z:

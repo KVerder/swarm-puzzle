@@ -86,7 +86,19 @@ def comparison_options(faces, targets, neighbour, pending):
         yield sources, [t for t in targets if t not in excluded], None not in excluded
 
 
-def durations_except(pending):
+def durations_except(pending, *, whole_seconds=False):
+    if whole_seconds:
+        # The runner can enforce integer ranges, but not fractional bounds.
+        blocked = {q["seconds"] for q in pending}
+        start, choices = 1, []
+        for stop in sorted(int(s) for s in blocked if isinstance(s, (int, float))) + [601]:
+            if start < stop:
+                choices.append({"type": "integer", "minimum": start, "maximum": stop - 1})
+            start = stop + 1
+        if "until_ended" not in blocked:
+            choices.append({"const": "until_ended"})
+        return {"anyOf": choices}
+
     bounds = sorted({q["seconds"] for q in pending if isinstance(q["seconds"], (int, float))})
     intervals = [{"type": "number", "exclusiveMinimum": lo, "exclusiveMaximum": hi}
                  for lo, hi in zip([0, *bounds], bounds)]

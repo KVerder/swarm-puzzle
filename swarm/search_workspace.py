@@ -8,6 +8,11 @@ def worksheet(obs):
     plan = obs["strategy"].splitlines()[0]
     settings = json.loads(plan.removeprefix("Next search settings "))
     page = obs.get("page", {})
+    navigation = obs.get("interface_revision") == 3
+    if navigation and not page:
+        page.update(source="all", offset=0, search_location=settings["search_location"],
+                    worksheet_order=settings["worksheet_order"])
+    counts = {}
     settings.update(page)
     if page.get("source", "all") not in ("all", *(f[0] for f in obs["held"])):
         settings["source"] = page["source"] = "all"
@@ -58,6 +63,9 @@ def worksheet(obs):
                     if order == "one source at a time"
                     else (a, b)
                 )
+                if navigation:
+                    for face in ("all", a, b):
+                        counts[face] = counts.get(face, 0) + 1
                 source = page.get("source", "all")
                 if source in ("all", a, b):
                     new.append(((priority, ranks), a, b, location))
@@ -66,6 +74,8 @@ def worksheet(obs):
     if obs.get("verified_memory", 0) >= 2:
         return {
             "unmeasured_count": len(new),
+            **({"source_counts": {k: counts[k] for k in ("all", *(f[0] for f in obs["held"]))
+                                  if k in counts}} if navigation else {}),
             "test_at_or_above": settings["test_at_or_above"],
             "exact_failures": [
                 sorted(pair) for pair in sorted(failed, key=lambda k: sorted(k))

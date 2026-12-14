@@ -56,6 +56,11 @@ def variant(original, change, seed):
     if change == "neighbours":
         rng.shuffle(o["neighbours"])
         o["inventory_reports"] = {str(n): o["inventory_reports"][str(n)] for n in o["neighbours"]}
+    if "source_counts" in o.get("worksheet", {}):
+        o["worksheet"]["source_counts"] = {
+            ("all" if f == "all" else relabel(f, mapping)): n
+            for f, n in o["worksheet"]["source_counts"].items()
+        }
     page = o.get("worksheet", {}).get("unmeasured_rows", [])
     for row in page:
         row["pair"] = ">".join(relabel(f, mapping) for f in row["pair"].split(">"))
