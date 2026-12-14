@@ -1,0 +1,10 @@
+{"game": 1, "busy": false, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 1, "busy": true, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 2, "busy": true, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 2, "busy": false, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 3, "busy": false, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 3, "busy": true, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 4, "busy": true, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 4, "busy": false, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 5, "busy": false, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
+{"game": 5, "busy": true, "time": 0.1, "choice": "request_compare", "statuses": ["expired", "expired"]}
