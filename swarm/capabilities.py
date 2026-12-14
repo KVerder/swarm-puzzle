@@ -201,6 +201,10 @@ def capabilities(obs):
 
 
 def team_rules(obs):
+    if "brief_revision" in obs:
+        from .team_brief import render
+        return render(obs)
+
     from .assembly_protocol import CURRENT_RULES, GOAL, RULES, SINGLE_GOAL, team_goal
 
     goal = (

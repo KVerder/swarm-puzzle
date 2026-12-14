@@ -127,6 +127,15 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
         ]
         score = rows(out / "scores.jsonl")[-1]
         assert score["decisions"] == 5 and score["tokens"]["decision_input"] == 60
+        assert score["policy"] == "model"
+        assert score["initial_worksheet_orders"] == ["inventory order"] * 2
+        for agent, plan in enumerate(plans):
+            guide = json.loads(plan["request"]["messages"][1]["content"])["mechanics"]
+            snapshot = out / "skills" / f"agent-{agent:02}" / "history" / f"game-{i:02}.md"
+            assert snapshot.read_text() == guide
+            assert json.loads(post[agent]["request"]["messages"][1]["content"])["mechanics"] == guide
+            decision = next(r for r in records if r["type"] == "decision" and r["agent"] == agent)
+            assert decision["reply"]["_audit"]["request"]["messages"][0]["content"] == guide
         verify_calls(records, plans, post, score, (i - 1) * 135)
         replay(
             log,

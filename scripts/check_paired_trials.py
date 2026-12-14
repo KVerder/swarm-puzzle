@@ -243,6 +243,8 @@ def replay(log, asset, public, notes, previous_header, *, boundary_cache=None):
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
             if meta.get("decision_revision") == 2:
                 expected_fields.add("decision_revision")
+            if "brief_revision" in meta:
+                expected_fields.update(("brief_revision", "team_progress", "latest_result"))
             if meta.get("show_budget") or (meta.get("full_actions") and meta.get("decision_budget") is not None):
                 expected_fields.update(["turns_including_this_one", "scoring"])
             if meta.get("full_actions"):

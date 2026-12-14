@@ -17,7 +17,7 @@ import numpy as np
 from scripts import logical_pilot as pilot
 from scripts import paired_trials
 from scripts.check_paired_trials import audit_full_events, audit_opportunities, replay, rows
-from swarm import model_calls, qualification, team
+from swarm import model_calls, qualification, team, team_brief
 from swarm.fitcache import BoundaryCache
 from swarm.assembly_protocol import reply_schema
 from swarm.search_workspace import worksheet, worksheet_page
@@ -111,7 +111,7 @@ def trial_manifest(args, cell, entry, study_hash):
         objective = f"Maximize correct attachments within {each} proposals per player."
     if horizon:
         objective = f"Finish as quickly as possible within {horizon} simulated seconds."
-    return dict(
+    manifest = dict(
         **entry,
         **cell,
         **profile,
@@ -138,6 +138,9 @@ def trial_manifest(args, cell, entry, study_hash):
         policy=None if live else policy,
         fit_noise=args.noise,
     )
+    if "brief_revision" in manifest:
+        manifest["objective"] = team_brief.objective(manifest)
+    return manifest
 
 
 def play(args, folder, cell, entry, study_hash, *, boundary_cache=None):
@@ -185,6 +188,11 @@ def play(args, folder, cell, entry, study_hash, *, boundary_cache=None):
 
             planning = list(pool.map(plan, range(n)))
             plans = [p["strategy"] for p in planning]
+            if "brief_revision" in manifest:
+                from swarm.skill_notes import record_guide
+                for agent, plan_record in enumerate(planning):
+                    feedback = json.loads(plan_record["request"]["messages"][1]["content"])
+                    record_guide(folder, agent, iteration, feedback["mechanics"])
         (folder / "plans.json").write_text(json.dumps(planning or plans))
         with (
             log.open("x") as stream,
@@ -253,13 +261,15 @@ def summarize(records, planning, cell, asset, public, elapsed):
     discarded = [a for e in records if e["type"] == "admission_closed" for a in e.get("unadmitted", [])]
     attempts.extend(discarded)
     usage, unknown = model_calls.usage(dict(planning=planning, decision=attempts))
+    strategies = [p["strategy"] for p in planning] if live else [control_plan(meta)] * header["agents"]
+    labels = team_brief.labels(meta, strategies) or {"policy": policy}
     return dict(
         **cell,
         **score,
         **outcomes(records),
         usage=usage,
         unknown=unknown,
-        policy=policy,
+        **labels,
         fixture=meta["digest"],
         study_hash=meta["study_hash"],
         horizon=horizon,

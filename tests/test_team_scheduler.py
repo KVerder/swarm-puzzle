@@ -807,6 +807,12 @@ def test_last_placement_wakes_neighbour_and_preserves_empty_players_options(play
     peer = (owner + 1) % n
 
     def policy(o, t):
+        if t == 0:
+            assert o["latest_result"] is None
+            assert o["team_progress"] == dict(total=n, attached=0, remaining=n)
+        else:
+            assert o["latest_result"]["agent"] == o["agent"]
+            assert o["team_progress"] == dict(total=n, attached=1, remaining=n-1)
         if o["agent"] == owner:
             if t == 0:
                 return dict(action="snap", source="%d.%d" % source, target="%d.%d" % target)
@@ -984,3 +990,27 @@ def test_repeated_receipts_shrink_on_wire_and_replay_losslessly(play):
     assert len(json.dumps(compact)) < len(json.dumps(compact_history(history)))
     assert expand_history(compact) == history
     assert model_view(dict(obs, decision_revision=1))["action_history"] == compact_history(history)
+
+
+def test_frozen_prompt_probe_keeps_order_controls_independent(play):
+    from scripts.probe_team_brief import variants
+
+    rows = handoff(play, lambda o, t: inspect(o) if o["agent"] == 0 and not t else standby())
+    obs = next(r["observation"] for r in rows if r["type"] == "decision" and r["observation"]["latest_result"])
+    packets = dict(variants(obs))
+    current = packets["current"]
+    assert packets["current-repeat"] == current == pilot.decision_request(obs)
+    assert packets["previous"]["messages"][1] == current["messages"][1]
+    assert packets["previous"]["messages"][0] != current["messages"][0]
+    for key in ("previous", "current"):
+        reverse = packets[key + "-reverse-held"]
+        assert reverse["format"] == current["format"]
+        user = json.loads(reverse["messages"][1]["content"])
+        user["held"].reverse()
+        assert user == json.loads(current["messages"][1]["content"])
+    schema = packets["current-reverse-schema"]
+    assert schema["messages"] == current["messages"]
+    assert schema["format"]["anyOf"][::-1] == current["format"]["anyOf"]
+    history = json.loads(packets["current-history-only"]["messages"][1]["content"])
+    assert "latest_result" not in history
+    assert history["action_history"] == json.loads(current["messages"][1]["content"])["action_history"]

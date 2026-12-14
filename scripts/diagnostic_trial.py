@@ -15,7 +15,7 @@ from scripts.check_paired_trials import rows
 from scripts.render_logical_trial import render
 from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL, team_goal
 from swarm.experiment import Experiment
-from swarm import team, model_calls
+from swarm import team, team_brief, model_calls
 from scripts.workbench_live import LiveGame
 from swarm.study import pin
 from swarm.skill_notes import record_game_reference, record_skill
@@ -89,6 +89,12 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         grounded = 3 if solo else 9
     if modern:
         contract.update(team.current_protocol(assistance=config.search_assistance, communication=config.communication))
+        if resume and "brief_revision" not in first_manifest:
+            contract.pop("brief_revision")
+        if "brief_revision" in contract:
+            goal["decision_window_s"] = config.decision_seconds
+            if shared_series:
+                goal["condition"] = "strategy" if memory else "no-memory"
         if resume and "handoff_revision" not in first_manifest:
             contract.pop("handoff_revision")
         if game is not None:
@@ -300,6 +306,7 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
     ledger = out / "scores.jsonl"
     previous_total = rows(ledger)[-1]["cumulative_tokens"] if series and n > 1 else 0
     score.update(
+        **team_brief.labels(manifest, strategy),
         tokens=usage,
         total_tokens=sum(usage.values()),
         cumulative_tokens=previous_total + sum(usage.values()),

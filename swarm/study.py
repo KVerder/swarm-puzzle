@@ -34,6 +34,7 @@ def identity(settings):
         ),
         root / "uv.lock",
         root / "agents/solo/README.md",
+        root / "agents/team/README.md",
     ]
     return dict(
         settings=settings,

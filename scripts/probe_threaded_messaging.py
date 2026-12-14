@@ -29,6 +29,9 @@ def run(bundle, out, host, decisions):
     args = SimpleNamespace(policy="model", assistance="optional", proposals=decisions, seconds=600, noise=.1)
     cell = dict(agents=2, block=52001, family="pair", graph_edges=[[0, 1]],
                 communication="full", **draws(2, 52001))
+    from swarm.team import matched_profile
+    args.protocol = matched_profile(args.assistance, 3)
+    args.protocol.pop("brief_revision")
     manifest = trial_manifest(args, cell, entry, "messaging-smoke")
 
     # Isolate the original messaging intervention from later interface changes.

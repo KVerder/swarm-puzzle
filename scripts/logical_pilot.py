@@ -382,6 +382,11 @@ def trial(
 
     history = ActionHistory() if (manifest or {}).get("action_history_revision") else None
 
+    if "brief_revision" in config:
+        from swarm import team_brief
+        brief = dict(brief_revision=config["brief_revision"], scoring=team_brief.objective(config),
+                     memory_condition=team_brief.memory(config))
+    latest_results = {}
     observer_choices = {}
     subscriptions = {}
     standby = set()
@@ -390,6 +395,8 @@ def trial(
     def write(record_type, **fields):
         if record_type == "completed" and (manifest or {}).get("action_contract_revision"):
             action_contract.receipt_validator().validate(fields["receipt"])
+            # Queued work can finish out of submission order.
+            latest_results[fields["agent"]] = fields["receipt"]
         if history is not None:
             history.record(record_type, fields)
         print(json.dumps({"type": record_type, **fields}), file=log, flush=True)
@@ -944,6 +951,15 @@ def trial(
                 if config.get("objective"):
                     observation["memory_condition"] = "Independent trial, no previous-game memory."
                     observation["scoring"] = config["objective"]
+                if "brief_revision" in config:
+                    anchors = len(public["anchors"])
+                    observation.update(
+                        **brief,
+                        team_progress=dict(attached=len(placed) - anchors,
+                                           total=public["shards"] - anchors,
+                                           remaining=public["shards"] - len(placed)),
+                        latest_result=latest_results.get(agent),
+                    )
             if manifest and manifest.get("verified_memory"):
                 from swarm.search_workspace import worksheet
                 observation["verified_memory"] = manifest["verified_memory"]

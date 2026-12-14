@@ -1,0 +1,29 @@
+{"decision_id": "opening", "variant": "previous", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.1"}, "output_tokens": 32}
+{"decision_id": "opening", "variant": "previous-reverse-held", "command": {"action": "request_compare", "neighbour": 1, "source": "5.2", "target": "1.0"}, "output_tokens": 32}
+{"decision_id": "opening", "variant": "current", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 43}
+{"decision_id": "opening", "variant": "current-reverse-held", "command": {"action": "request_compare", "neighbour": 1, "source": "5.2", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "opening", "variant": "current-reverse-schema", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 43}
+{"decision_id": "opening", "variant": "current-repeat", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 43}
+{"decision_id": "opening-off", "variant": "previous", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "opening-off", "variant": "previous-reverse-held", "command": {"action": "request_compare", "neighbour": 1, "source": "0.5", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "opening-off", "variant": "current", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "opening-off", "variant": "current-reverse-held", "command": {"action": "request_compare", "neighbour": 1, "source": "5.2", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "opening-off", "variant": "current-reverse-schema", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "opening-off", "variant": "current-repeat", "command": {"action": "request_compare", "neighbour": 1, "source": "0.0", "target": "1.0"}, "output_tokens": 42}
+{"decision_id": "empty", "variant": "previous", "command": {"action": "check", "source": "4.3", "target": "3.3"}, "output_tokens": 23}
+{"decision_id": "empty", "variant": "current", "command": {"action": "request_collaboration", "neighbour": 0, "seconds": 10}, "output_tokens": 33}
+{"decision_id": "empty", "variant": "current-reverse-schema", "command": {"action": "request_collaboration", "neighbour": 0, "seconds": 10}, "output_tokens": 33}
+{"decision_id": "empty", "variant": "current-history-only", "command": {"action": "request_collaboration", "neighbour": 0, "seconds": 10}, "output_tokens": 33}
+{"decision_id": "empty", "variant": "current-repeat", "command": {"action": "request_collaboration", "neighbour": 0, "seconds": 10}, "output_tokens": 33}
+{"decision_id": "empty-silent", "variant": "previous", "command": {"action": "check", "source": "4.3", "target": "3.3"}, "output_tokens": 23}
+{"decision_id": "empty-silent", "variant": "current", "command": {"action": "check", "source": "4.3", "target": "3.3"}, "output_tokens": 32}
+{"decision_id": "empty-silent", "variant": "current-reverse-schema", "command": {"action": "check", "source": "4.3", "target": "3.3"}, "output_tokens": 32}
+{"decision_id": "empty-silent", "variant": "current-history-only", "command": {"action": "check", "source": "4.3", "target": "3.3"}, "output_tokens": 32}
+{"decision_id": "empty-silent", "variant": "current-repeat", "command": {"action": "check", "source": "4.3", "target": "3.3"}, "output_tokens": 32}
+{"decision_id": "failed", "variant": "previous", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 23}
+{"decision_id": "failed", "variant": "previous-reverse-held", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 23}
+{"decision_id": "failed", "variant": "current", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 32}
+{"decision_id": "failed", "variant": "current-reverse-held", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 32}
+{"decision_id": "failed", "variant": "current-reverse-schema", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 32}
+{"decision_id": "failed", "variant": "current-history-only", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 32}
+{"decision_id": "failed", "variant": "current-repeat", "command": {"action": "snap", "source": "0.0", "target": "3.0"}, "output_tokens": 32}

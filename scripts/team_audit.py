@@ -48,10 +48,11 @@ def check_identity(folder, header, asset, public):
             if revision not in (2, 3):
                 raise ValueError("unsupported notebook revision")
             profile = team.matched_profile(settings["assistance"], revision)
-            handoffs = {k: v for k, v in profile.items() if k != "decision_revision"}
+            decisions = {k: v for k, v in profile.items() if k != "brief_revision"}
+            handoffs = {k: v for k, v in decisions.items() if k != "decision_revision"}
             before_handoffs = {k: v for k, v in handoffs.items() if k != "handoff_revision"}
             previous = {k: v for k, v in before_handoffs.items() if k != "interface_revision"}
-            if settings["protocol"] not in (profile, handoffs, before_handoffs, previous):
+            if settings["protocol"] not in (profile, decisions, handoffs, before_handoffs, previous):
                 raise ValueError("unsupported study protocol")
         cells = [c for c in settings["cells"] if all(meta.get(k) == v for k, v in c.items())]
         if len(cells) != 1 or meta != trial_manifest(
@@ -232,6 +233,12 @@ def verify_provenance(log, records, asset, public, notes):
         if prior != expected_prior:
             raise ValueError("unexpected prior strategy")
         verify_packet(p, [], a, {}, "before", goal)
+        if "brief_revision" in meta:
+            from swarm.skill_notes import skill_path
+            snapshot = skill_path(folder, a).parent / "history" / f"game-{label}.md"
+            guide = json.loads(p["request"]["messages"][1]["content"])["mechanics"]
+            if not snapshot.is_file() or snapshot.read_text() != guide:
+                raise ValueError("saved team guide differs from the player's planning request")
         if reflections:
             post = reflections[a]
             if json.loads(post["request"]["messages"][1]["content"])["your_prior_summary"] != notes[a]:

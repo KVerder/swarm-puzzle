@@ -4,11 +4,13 @@
 
 LLM agent swarms on static communication networks reassemble a broken 3D vase. The experiment measures how network topology (ring, small-world, scale-free, random, complete) affects the speed, token cost and quality of collective problem-solving.
 
-The matched network runner uses a scripted control by default. With `--policy model` it now runs a [ten-game solo qualification](docs/TEAM_HARNESS.md#solo-qualification-for-network-comparisons) before collecting network results.
+**Which player is making decisions?** The matched network CLI defaults to `--policy first`, a script that picks the first available worksheet candidate in inventory order. Use `--policy model` for an LLM. It runs a [ten-game solo qualification](docs/TEAM_HARNESS.md#solo-qualification-for-network-comparisons) before collecting network results.
+
+The [team player guide](agents/team/README.md) supplies the instructions for new team runs and their solo qualification. It covers scoring, evidence, parallel work and private strategy notes. [Inspect the delivered prompt or test order sensitivity](docs/TEAM_HARNESS.md#team-player-guide). The [five-game solo manual](agents/solo/README.md) belongs to the separate priced solo experiment.
 
 ![exploded 30-shard puzzle](docs/exploded_30.png)
 
-The current Mistral protocol meters tokens and scores completed assembly by elapsed simulated time. The [JSON action contract](docs/ACTION_CONTRACT.md) defines model commands, graph-local requests and environment receipts. Archived studies include rule-based agents with different mechanics and scoring.
+The matched network study compares the fraction of loose pieces attached under a fixed budget. The iterated workbench scores time to finish the last vase. Both record token use. The [JSON action contract](docs/ACTION_CONTRACT.md) defines model commands, graph-local requests and environment receipts. Archived studies include rule-based agents with different mechanics and scoring.
 
 - `BUILD_PLAN.md`: design
 - `WORKLOG.md`: everything built, measured and fixed, with numbers

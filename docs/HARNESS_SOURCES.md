@@ -20,3 +20,15 @@ The [earlier V2 review](HARNESS_REVIEW_V2.md) also cites Anthropic's [Building e
 ## How to evaluate the next change
 
 Replay the same failing observation first. Change just one interface property, then rerun a scripted trajectory and a live model cohort on fresh matched fractures. Report tool selection, argument accuracy, executable opportunities, queue starts, completion, terminal progress and cost separately. A successful schema parse does not prove successful collaboration. The freedom to choose no communication is part of the question.
+
+## Writing and testing the player guide
+
+Reviewed on 14 December 2026 for [team brief revision 1](../agents/team/README.md). These are authoring and evaluation references. The simulator renders selected Markdown directly into stateless calls.
+
+| Source | Application in the team harness |
+| --- | --- |
+| [Agent Skills specification](https://github.com/agentskills/agentskills/blob/main/docs/specification.mdx) | Apply progressive disclosure. Give the player the relevant channel, budget, worksheet and notebook instructions. Keep implementation notes and study analysis in the researcher guide. |
+| [OpenAI skill creator](https://github.com/openai/skills/blob/main/skills/.system/skill-creator/SKILL.md) | Match precision to risk. Specify exact fit verdicts, clocks and the cost of an exclusive agreement. Leave search order, use of evidence and division of work to the player. |
+| [Anthropic skill creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md) | Explain the consequences of choices. Compare old and new instructions on realistic positions, including an empty bench and a failed placement. |
+| [Hugging Face agent guidance](https://github.com/huggingface/smolagents/blob/main/docs/source/en/tutorials/building_good_agents.md) and [Ollama structured outputs](https://github.com/ollama/ollama/blob/main/docs/capabilities/structured-outputs.mdx) | Give immediate feedback and describe the effects of action arguments in plain language. Keep the current legal operands and citation IDs in the response schema and verify the output. |
+| [Google ADK evaluation](https://github.com/google/adk-docs/blob/main/docs/evaluate/index.md) | Check both the outcome and how the agent reached it. [Frozen decision probes](TEAM_HARNESS.md#test-order-sensitivity) isolate display effects. Matched games measure performance. |

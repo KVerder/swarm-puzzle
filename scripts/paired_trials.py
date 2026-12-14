@@ -17,7 +17,7 @@ import numpy as np
 
 from swarm.action_history import ActionHistory
 from swarm.full_actions import RULES
-from swarm import assembly_protocol, model_calls, team, fixtures
+from swarm import assembly_protocol, model_calls, team, team_brief, fixtures
 from swarm.skill_notes import record_game_reference, record_skill, skill_entry
 from swarm.graphs import GRAPHS, prescribed_graph
 from scripts import logical_pilot as pilot
@@ -28,6 +28,9 @@ from scripts.audit_logical_trials import audit
 def reflection_request(
     agent, previous, score, events, phase="after", full=False, moving=False, natural_summary=False
 ):
+    if "brief_revision" in score:
+        return team_brief.notebook_request(pilot.MODEL, agent, previous, score, events, phase)
+
     receipts = {}
     outcomes = Counter(
         (r.get("agent_action", r["kind"]), str(r.get("result", "")))
@@ -330,7 +333,8 @@ def run(
                         goal["verified_memory"] = 8 if agents > 1 else 3
                 def personal_goal(a):
                     if profile:
-                        return team.planning_goal(dict(goal,condition=condition), agents, graph_instance[a])
+                        return team.planning_goal(dict(goal, condition=condition, decision_window_s=window),
+                                                  agents, graph_instance[a])
                     return {**goal, **group_info[a]}
 
                 current = notes
@@ -436,6 +440,7 @@ def run(
                     cumulative_tokens=cumulative_tokens,
                     compute_seconds=round(time.monotonic() - trial_start, 3),
                     scored=(i == 9),
+                    **team_brief.labels(profile, current),
                 )
                 with (out / "scores.jsonl").open("a") as stream:
                     print(json.dumps(score), file=stream)

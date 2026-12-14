@@ -2,6 +2,46 @@
 
 This update follows the [review of the original five games](HARNESS_REVIEW_V2.md) and the [source review](HARNESS_SOURCES.md). New team diagnostics, the team workbench and the natural-summary paired team experiment use the revised protocol. Historical records select their old interface through their manifests. The separate solo experiment uses its existing price and approval protocol.
 
+## Team player guide
+
+New team manifests select `brief_revision=1`. Edit [the Markdown source](../agents/team/README.md) to change what players read. Its level-two headings identify sections in [the renderer](../swarm/team_brief.py). It combines one objective, the clock and memory conditions, local actions and the applicable channel and worksheet sections. A player with no links gets the local section. The same sections apply across graph families given the same capabilities. The harness supplies a separate legal command schema each turn. The guide gives no preferred opening move, role, threshold or message quota.
+
+| Experiment | What players try to achieve |
+| --- | --- |
+| Matched study with a shared or individual cap | Maximize the fraction attached within the stated decision allowance, including rejected attempts. The real-time window also applies. |
+| Matched study with only a real-time window | Maximize the fraction attached after admitted work finishes. |
+| Matched study with a simulated horizon | Maximize the fraction attached by the cutoff. Late placements can appear in the final physical state. |
+| Workbench single attempt or series and paired memory study | Finish the entire vase as fast as possible in shared simulated time. Only the last game of a series is scored. An unfinished vase has no solve time. |
+
+`team_progress` counts attached, total and remaining loose pieces. It excludes anchors and includes every member of a snapped group. `latest_result` starts as null and tracks the player's most recent completion in event order. The full private history retains errors and earlier receipts. Players get the configured time window, simulated clock and any remaining decision allowance. A live wall-clock countdown would introduce an extra timing signal into replay and blinded comparisons.
+
+Planning asks for the evidence behind a first move and a reason to change course. Reflection asks which decision to keep or change on a fresh fracture. The notebook schema offers only the player's own completed event IDs for citations. Plans are unverified advice. The next planning call receives prior verified entries only when memory is enabled. Matched trials start fresh.
+
+### Inspect a run
+
+- Look in `scores.jsonl` for `policy`, `brief_revision`, `search_assistance` and `initial_worksheet_orders` in player order. With assistance off, that list is empty. A dimensions control can still calculate its own ranking. During play `observation.page` gives the active sort when enabled.
+- `skills/agent-NN/README.md` holds the latest delivered guide. `history/game-NN.md` preserves each game's copy. The separate `vase-repair-skill.md` records private plans and reflections in series runs. Edit the source guide for future experiments and preserve saved evidence for replay.
+- Open `before-NN.json` (or `plans.json` for a matched cell) and `strategy-NN.json` for the actual planning and reflection packets where applicable. The system message asks for a notebook entry. The user message includes `mechanics`, the same guide that becomes the system prompt during play.
+- Each successful model decision stores the rendered prompt, exact observation, output schema and reply together. This command shows them in a local terminal. Keep the private plan and history out of other players' contexts.
+
+```sh
+jq 'select(.type == "decision") | {decision_id, agent, prompt: .reply._audit.request.messages, schema: .reply._audit.request.format, choice: (.reply | del(._audit))}' trial.jsonl
+```
+
+`study.json` fingerprints the Markdown. Replay checks the saved game guide against the planning request and reconstructs the model packets. Older manifests keep their original instruction path. For a future wording change, preserve this revision's source, add a new revision and start a fresh study directory.
+
+### Test order sensitivity
+
+The [local Qwen probe](../results/v2/team-brief-probe/README.md) includes five example inputs and 29 recorded choices. Use a decision ID from a revision 1 team log and a local Ollama server. The probe reads one observation, makes stateless requests and saves each response without running its chosen command.
+
+```sh
+python -m scripts.probe_team_brief trial.jsonl 0.0.1 probe.jsonl
+```
+
+The previous and current rules receive the same scoring string, observation, plan and legal choices. This isolates system wording from the scoring correction. With at least two held faces the probe also reverses their display order under each wording. The worksheet, including its ranking, stays fixed. Separate variants reverse schema branches, omit the latest-result field when present, and repeat the original current request. Compare choices and legality within each player and position. Repeat on assistance-off logs. The diagnostic uses the named local model and does not qualify it for a study.
+
+For outcome claims, compare fresh fracture blocks with the same model, budget, assistance, graph families and densities. Track exact failures, repeat measurements, checks, requests, transfers and concurrent work alongside progress, completion, calls and elapsed time. A changed opening move alone cannot establish improved performance. See the [source review](HARNESS_SOURCES.md#writing-and-testing-the-player-guide).
+
 ## Solo qualification for network comparisons
 
 New live runs of `scripts/network_study.py --policy model` automatically test one player on the same decision interface before collecting any network cell. Scripted controls, one-off workbench games and diagnostic probes remain available independently. The default CLI policy is the scripted `first` control.

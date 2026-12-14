@@ -25,7 +25,8 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
 
 def current_protocol(**options):
     """Explicit opt-in for new games. Keep the historical protocol replayable."""
-    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3, handoff_revision=1, decision_revision=2)
+    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3, handoff_revision=1,
+                decision_revision=2, brief_revision=1)
 
 
 def matched_profile(assistance, notebook_revision):
@@ -208,6 +209,14 @@ def planning_goal(meta, size, neighbours):
         goal["interface_revision"] = meta["interface_revision"]
     if meta.get("blind_silent") and meta["communication"] == "silent":
         goal["neighbours"] = []
+    if "brief_revision" in meta:
+        from . import team_brief
+        goal.update(brief_revision=meta["brief_revision"], scoring=team_brief.objective(meta),
+                    memory_condition=team_brief.memory(meta))
+        for key in ("single_attempt", "team_series_length", "iteration"):
+            if key in meta and (key != "iteration" or not meta.get("single_attempt")):
+                goal[key] = meta[key]
+        return goal
     if meta.get("single_attempt"):
         goal.update(single_attempt=True, scoring=meta.get("objective", SINGLE_GOAL))
     elif meta.get("team_series_length"):

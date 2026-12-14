@@ -68,7 +68,7 @@ def model_view(observation):
             # canonical even when the verifier reconstructs a compact packet.
             last = ("page", "worksheet", "peer_readings", "earlier_messages", "recent_events",
                     "action_history", "simulated_seconds", "turns_including_this_one",
-                    "team_proposals_remaining")
+                    "team_proposals_remaining", "team_progress", "latest_result")
             stable = ("agent", "neighbours", "strategy", "scoring", "iteration", "group_size",
                       "memory_condition", "single_attempt", "fit_noise", "held", "on_vase")
             middle = sorted(wire.keys() - set(stable) - set(last))

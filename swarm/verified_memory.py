@@ -265,7 +265,8 @@ def verify_packet(packet, events, agent, score, phase, goal=None):
         if packet["request"] != request:
             raise ValueError("notebook request differs from the trial contract")
         score = actual
-    elif feedback["team_score"].get("notebook_revision", 1) >= 2:
+    elif (feedback["team_score"].get("notebook_revision", 1) >= 2
+          or "future_plan" in packet["request"].get("format", {}).get("properties", {})):
         raise ValueError("missing trusted notebook contract")
     else:
         score = dict(score, notebook_revision=1)
