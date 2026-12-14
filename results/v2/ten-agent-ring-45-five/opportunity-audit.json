@@ -1,0 +1,44 @@
+{
+  "comparison_request_turns": {
+    "trial-01": {},
+    "trial-02": {
+      "both_routes_offer_accept": 10,
+      "pending_in_prompt": 10,
+      "sender_busy_at_admission": 10
+    },
+    "trial-03": {},
+    "trial-04": {
+      "both_routes_offer_accept": 12,
+      "pending_in_prompt": 12,
+      "sender_busy_at_admission": 12
+    },
+    "trial-05": {}
+  },
+  "decision_prompt_tokens": {
+    "max": 11024,
+    "median": 5718,
+    "min": 2957
+  },
+  "selected_inspection_row": {
+    "1": 217,
+    "2": 93,
+    "3": 72,
+    "4": 65,
+    "5": 65,
+    "6": 69,
+    "7": 57,
+    "8": 67,
+    "9": 65,
+    "10": 104
+  },
+  "totals": {
+    "decisions": 911,
+    "inspection_turns_with_bench_row": 0,
+    "worksheet_decisions": 911
+  },
+  "unmeasured_pairs_per_inspection_turn": {
+    "max": 1270,
+    "median": 528.0,
+    "min": 189
+  }
+}
