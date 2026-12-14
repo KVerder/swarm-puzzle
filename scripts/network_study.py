@@ -17,7 +17,7 @@ import numpy as np
 from scripts import logical_pilot as pilot
 from scripts import paired_trials
 from scripts.check_paired_trials import audit_full_events, audit_opportunities, replay, rows
-from swarm import model_calls, team
+from swarm import model_calls, qualification, team
 from swarm.fitcache import BoundaryCache
 from swarm.assembly_protocol import reply_schema
 from swarm.search_workspace import worksheet, worksheet_page
@@ -356,6 +356,37 @@ def paired_effects(results, metric):
     return report
 
 
+def qualify(args, fixtures, model):
+    """Play and replay the solo limit of the same team harness before any live cell."""
+    from tempfile import TemporaryDirectory
+    from scripts.validity_baselines import play_cell
+
+    folder = args.out / "solo"
+    excluded = {entry["digest"] for entry in fixtures}
+    with TemporaryDirectory() as directory:
+        bundle = Path(directory)
+        paired_trials.prepare_fractures(bundle / "public", bundle / "private", qualification.SEED_BASE,
+                                       count=qualification.GAMES, shard_count=qualification.SHARDS)
+        entries = rows(bundle / "public/fractures.jsonl")
+        if any(entry["digest"] in excluded for entry in entries):
+            raise ValueError("network fixture overlaps the solo qualification set")
+        for i in range(1, qualification.GAMES + 1):
+            for policy in qualification.policies(args.assistance):
+                path = folder / f"{i:02}" / policy
+                # play_cell validates the full observation, commands and terminal
+                # score by replay before writing score.json.
+                result = play_cell(bundle, path, 1, i, policy, args.host, qualification.PROPOSALS,
+                                   assistance=args.assistance, noise=args.noise)
+                if policy == "model" and json.loads((path / "model.json").read_bytes()) != model:
+                    raise ValueError("model changed during solo qualification")
+                print(f"Solo {i}/{qualification.GAMES} {policy} {result['correct']}/{result['total']}", flush=True)
+    report = qualification.evidence(folder, args.assistance, excluded)
+    (args.out / "qualification.json").write_text(json.dumps(report, indent=2))
+    if not report["passed"]:
+        raise ValueError("solo qualification failed, network cells withheld. See qualification.json")
+    return report
+
+
 def run(args):
     paired_trials.check_private_directory(args.private)
     from swarm.fixtures import load_entry
@@ -390,10 +421,18 @@ def run(args):
             raise ValueError("expected exactly three anchors")
     args.out.mkdir(parents=True)
     model = paired_trials.record_model(args.host, args.out) if args.policy == "model" else None
+    qualification_result = None
+    if args.policy == "model":
+        try:
+            qualification_result = qualify(args, fixtures, model)
+        except Exception as error:
+            (args.out / "failure.json").write_text(json.dumps(dict(phase="solo", error=str(error))))
+            raise
     key = pin(
         args.out / "study.json",
         dict(
             model=model,
+            **({"qualification": qualification_result} if qualification_result else {}),
             cells=design,
             fixtures=fixtures[: args.blocks],
             policy=args.policy,
@@ -433,6 +472,12 @@ def collect(args, design, fixtures, key):
 def analyze(out, root, private):
     """Replay every planned cell before aggregating. Compare reconstructed rows to the ledger."""
     settings = json.loads((out / "study.json").read_bytes())["settings"]
+    if settings["policy"] == "model" and settings.get("protocol", {}).get("decision_revision") == 2:
+        report = qualification.evidence(out / "solo", settings["assistance"],
+                                        {entry["digest"] for entry in settings["fixtures"]})
+        if (not report["passed"] or report != settings.get("qualification")
+                or report != json.loads((out / "qualification.json").read_bytes())):
+            raise ValueError("solo qualification failed or evidence changed")
     observed = rows(out / "scores.jsonl")
     design = settings["cells"]
     if len(observed) != len(design) or not design:

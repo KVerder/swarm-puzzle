@@ -2,6 +2,28 @@
 
 This update follows the [review of the original five games](HARNESS_REVIEW_V2.md) and the [source review](HARNESS_SOURCES.md). New team diagnostics, the team workbench and the natural-summary paired team experiment use the revised protocol. Historical records select their old interface through their manifests. The separate solo experiment uses its existing price and approval protocol.
 
+## Solo qualification for network comparisons
+
+New live runs of `scripts/network_study.py --policy model` automatically test one player on the same decision interface before collecting any network cell. Scripted controls, one-off workbench games and diagnostic probes remain available independently. The default CLI policy is the scripted `first` control.
+
+The screen follows the [elementary pilot design](../results/v2/validity-pilot/README.md). Ten fixed fractures use seed base 630000, ten shards, three anchors, 42 attempts per game and a 480-second wall limit. Each starts with a blank notebook. The model build, noise and worksheet availability match the requested study. Network fixtures must be disjoint from these ten. Keep the qualification set for screening and use fresh seeds for inference about topology.
+
+The [qualification rule](../swarm/qualification.py) requires all of the following.
+
+- All ten games for each policy must have valid exposure. Model errors, suspensions, missing games, unmatched fixtures and premature wall cutoffs prevent comparison. Voluntary standby can end an attempt early as an unsolved game.
+- The model must solve at least six of ten. This majority threshold is a design choice. A single lucky solve cannot qualify a model.
+- It must outperform each eligible control. Compare solve count first, total loose pieces attached second and summed simulated solve time on mutually solved fractures third. An exact tie fails. Controls use public dimensions, uniform physical actions and the first inventory-ordered worksheet candidate. The last requires worksheet access and is omitted with `--assistance off`.
+
+Allow for 10 live solo trials and 30 control trials (20 with assistance off) in addition to the network runs. Results live under `solo/`. Each trial undergoes replay before scoring. `qualification.json` records the decision, control totals and evidence digest. A failed screen stops collection and leaves `failure.json`. A passing screen is pinned in `study.json`. Offline verification rechecks the grade and digest before comparing cells. Earlier studies replay under their original protocols. A pass permits the comparison and makes no claim about a topology effect.
+
+## Decision revision 2
+
+New team manifests pin `decision_revision=2`. Players cannot select a snap or join that they already disproved by a completed exact test, even if source and target reverse or a bench piece later moves to the vase. A rejected or cancelled proposal creates no verdict. Team quotes follow the same restrictions. A seam remains visible after checking, and checking that seam again in either direction is unavailable to that player. Other players retain their own independent evidence. These rules also apply to the direct and priced routes of new workbench solo diagnostics.
+
+A team browse must change the ordered list of visible unmeasured pairs. The schema omits equivalent combinations of source, priority, sort and offset. A player may still return to a page after navigating elsewhere. Comparisons and direct tests remain the player's choice.
+
+New team decision and reflection packets use `record_runs` when it saves space. Each run gives a template index followed by an ordered list of receipt ID lists, one list per turn. Expanding the representation restores every original record and its order. Timing exceptions are preserved. Observer logs keep the complete history.
+
 ## Parallel handoffs and standby
 
 New team trials pin `handoff_revision=1`. Historical manifests without this flag retain the old action menu, booking rules and prompts. Keep experiments from different revisions separate.
@@ -35,8 +57,8 @@ before and after the threaded messaging module appeared. Retain study.json with 
 - Each player sees the same remaining shared proposal allowance at the beginning of an
   epoch, including that epoch. The scheduler retains the seeded partial last batch.
 - The worksheet opens at the selected plan. Its source counts bound valid zero-based
-  offsets for each candidate source. A browse must change a setting or offset. Different
-  settings can still produce the same visible rows. The harness never executes a
+  offsets for each candidate source. Before decision revision 2, changing a setting or offset
+  could still produce the same visible rows. The harness never executes a
   measurement or placement on a player's behalf.
 - Timed collaboration durations are whole seconds from 1 to 600. An open-ended agreement
   remains available. This changes the allowed actions compared with fractional durations

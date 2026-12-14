@@ -27,6 +27,7 @@ def identity(settings):
                 "diagnostic_trial.py",
                 "paired_trials.py",
                 "network_study.py",
+                "validity_baselines.py",
                 "team_audit.py",
                 "check_paired_trials.py",
             )

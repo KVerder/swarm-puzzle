@@ -196,7 +196,9 @@ def rules_for(observation):
                           "An outstanding request has already reached the recipient. Repeating it sends a reminder. "
                           "Check the status before deciding whether you want to remind them.")
             rules += guide
-            if observation["verified_memory"] >= 5 and observation.get("combined_solo_turn"):
+            if observation.get("decision_revision") == 2:
+                rules += " Completed exact failures and previously checked seams are omitted in both directions."
+            elif observation["verified_memory"] >= 5 and observation.get("combined_solo_turn"):
                 rules += (" A direct target marked prior_exact=false@N has already failed in your completed "
                           "event N. The same pair must fail again. You may still approve or cancel it. "
                           "Predict the actual attached count taking the cited receipt into account.")
@@ -367,12 +369,23 @@ def reply_schema(obs):
             }
         )
 
+    from .search_workspace import available_seams, placement_filter
+    allowed_pairs = placement_filter(obs)
     for verb, names in required.items():
         if obs.get("solo_diagnostic") and verb not in SOLO_ACTIONS:
             continue
         if "neighbour" in names and not obs["neighbours"]:
             continue
         if verb == "end_collaboration" and not obs["collaboration"]:
+            continue
+        if obs.get("decision_revision") == 2 and verb in ("snap", "join", "check"):
+            if verb == "check":
+                for a, b in available_seams(obs):
+                    add(verb, names, source_values=[a], target_values=[b])
+                    add(verb, names, source_values=[b], target_values=[a])
+            else:
+                for batch, allowed in allowed_pairs(held, targets[verb]):
+                    add(verb, names, source_values=batch, target_values=allowed)
             continue
         if verb == "fit" and obs.get("inspection_intent"):
             for intent, sources_for_fit, available in inspection_groups(held, held + vase, obs["own_fit_readings"]):

@@ -93,6 +93,10 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
             contract.pop("handoff_revision")
         if game is not None:
             contract["notebook_revision"] = first_manifest["notebook_revision"] if resume else 3
+    if solo and contract and grounded:
+        contract["decision_revision"] = 2
+    if resume and "decision_revision" not in first_manifest:
+        contract.pop("decision_revision", None)
     combined = combined or (solo and grounded >= 3)
     if solo and not solo_series:
         contract["solo_guidance_revision"] = 4

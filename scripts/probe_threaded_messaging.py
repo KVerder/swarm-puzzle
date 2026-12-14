@@ -34,6 +34,7 @@ def run(bundle, out, host, decisions):
     # Isolate the original messaging intervention from later interface changes.
     manifest.pop("interface_revision", None)
     manifest.pop("handoff_revision", None)
+    manifest.pop("decision_revision", None)
 
     def play(version, phase, policy, limit):
         config = dict(manifest, proposal_limit=limit)

@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from . import messaging
 from .verified_memory import LOCATIONS, ORDERS
+from .search_workspace import available_seams, placement_filter
 
 
 def navigation_options(obs, add):
@@ -18,6 +19,27 @@ def navigation_options(obs, add):
         if start < stop:
             add("browse", source=sources, search_location=locations, worksheet_order=orders,
                 offset={"type": "integer", "minimum": start, "maximum": stop - 1})
+
+    if "unchanged_views" in obs["worksheet"]:
+        # Group equivalent filters so the grammar scales with distinct ranges,
+        # not with the number of unmeasured pairs.
+        blocked = {(s, loc, order): off for s, loc, order, off in obs["worksheet"]["unchanged_views"]}
+        affected = {s for s, _, _ in blocked}
+        buckets = defaultdict(list)
+        for source, count in counts.items():
+            if source not in affected:
+                buckets[count, None, (None,) * len(ORDERS)].append(source)
+                continue
+            for location in LOCATIONS:
+                offsets = tuple(blocked.get((source, location, order)) for order in ORDERS)
+                buckets[count, location, offsets].append(source)
+        for (count, location, offsets), sources in buckets.items():
+            for off in dict.fromkeys(offsets):
+                orders = [o for o, n in zip(ORDERS, offsets) if n == off]
+                offer(sources, [location] if location else LOCATIONS, orders, 0, count if off is None else off)
+                if off is not None:
+                    offer(sources, [location], orders, off + 1, count)
+        return
 
     for count, sources in others.items():
         offer(sources, LOCATIONS, ORDERS, 0, count)
@@ -67,17 +89,24 @@ def capabilities(obs):
         shard = f.split(".")[0]
         sources[groups.get(shard, (int(shard),))].append(f)
     free = [f for f in held if f not in closed]
+    guarded = obs.get("decision_revision") == 2
+    allowed_pairs = placement_filter(obs)
+
+    def placement(verb, sources, targets):
+        for batch, allowed in allowed_pairs(sources, targets):
+            add(verb, source=batch, target=allowed)
+
     if not partner:
-        add("snap", source=free, target=vase)
+        placement("snap", free, vase)
         add("split", source=[s for s in groups if any(f.startswith(s + ".") for f in held)])
-        for a, b in obs["seams"]:
+        for a, b in (available_seams(obs) if guarded else obs["seams"]):
             add("check", source=[a], target=[b])
             add("check", source=[b], target=[a])
     for group, faces in sources.items():
         other = [f for f in held if f not in faces]
         add("inspect_edges", source=faces, target=other + vase)
         if not partner:
-            add("join", source=[f for f in faces if f in free], target=[f for f in other if f in free])
+            placement("join", [f for f in faces if f in free], [f for f in other if f in free])
     # A quote has exactly the same admissible pairs as its physical operation.
     for branch in list(variants):
         props = branch["properties"]
@@ -206,6 +235,12 @@ def team_rules(obs):
     )
     if obs.get("messaging_revision") == 2:
         rules += " " + messaging.HISTORY_KEY
+        if obs.get("decision_revision") == 2:
+            rules += messaging.RUN_KEY
+            rules += (" A completed failed snap or join rules out that face pair in either direction."
+                      " A rejection before testing gives no verdict. Higher readings are stronger evidence."
+                      " Each seam can be checked once. Teammates can act simultaneously."
+                      " Action order and inventory IDs carry no preference.")
         rules += (" recent_events is your ordered batch since your last successful decision call. "
                   "earlier_messages keeps previous peer messages available for relay.")
     handoffs = obs.get("handoff_revision") == 1
@@ -248,6 +283,10 @@ def team_rules(obs):
                  "or explicitly wait_for_update(request) for inbox or vase changes."
                  if obs.get("messaging_revision") == 2 else
                  " With no held pieces wait_for_update listens for changes.")
+    if obs.get("decision_revision") == 2:
+        rules = rules.replace(" Send a message to discuss sorting similar pieces or dividing work.",
+                              " Messages and transfers need no exclusive agreement."
+                              " An active agreement disables snap, join, split and check until it ends.")
     return (
         rules
         + " You may discuss"

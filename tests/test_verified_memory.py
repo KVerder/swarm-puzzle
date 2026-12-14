@@ -239,3 +239,26 @@ def test_known_failure_marker_only_uses_completed_receipt_and_preserves_price_an
         )
         assert valid_command(wire, schema)
         assert decode_routed(wire, observation)["target"] == "0.0"
+
+
+def test_new_solo_schema_excludes_completed_failure_but_not_cancellations():
+    from swarm.assembly_protocol import reply_schema
+    from swarm.solo_turn import priced_schema
+
+    events, _ = failed_snap()
+    obs = dict(solo_diagnostic=True, combined_solo_turn=1, loose_count=1, verified_memory=5,
+               action_contract_revision=1, decision_revision=2, neighbours=[], neighbour_faces={},
+               collaboration=None, requests=[], seams=[], held=[["1.0", 1, 1]],
+               on_vase=[["0.0", 1, 1], ["0.1", 1, 1]], action_history=ActionHistory.from_events(events).view(0),
+               price_sheet=dict(rows=["1.0"], columns=["1.0", "0.0", "0.1"], check_s=[], split_s={},
+                                grid=[[0, 1, 1]], price_codes=[[None]*3, [1, 2, 3]]),
+               worksheet=dict(measured_rows=[], unmeasured_rows=[], test_at_or_above=0.8))
+    direct = dict(route="direct", action="snap", source="1.0", target="0.0|2|3", execute=True, attached_after=1)
+
+    def menu():
+        return routed_schema(obs, priced_schema(obs, reply_schema(obs)))
+
+    assert not valid_command(direct, menu())
+    assert valid_command(dict(direct, target="0.1|2|3"), menu())
+    obs["action_history"]["records"][0]["events"] = [{"status": "cancelled"}]
+    assert valid_command(direct, menu())

@@ -898,6 +898,8 @@ def trial(
                 observation["solo_guidance_revision"] = manifest["solo_guidance_revision"]
             if moving and manifest.get("cost_quote_revision") and not manifest.get("solo_manual_revision"):
                 observation["cost_quote_revision"] = manifest["cost_quote_revision"]
+            if config.get("decision_revision") == 2:
+                observation["decision_revision"] = 2
             if history is not None:
                 observation["action_history"] = history.view(agent)
             if moving and manifest.get("solo_manual_revision") in (1, 2, 3, 4):
@@ -955,7 +957,7 @@ def trial(
                     observation["actions"].append("wait_for_update" if manifest["verified_memory"] >= 8 else "follow_request")
                 if manifest["verified_memory"] >= 8 and agent in wake_reasons:
                     observation["wake_reason"] = wake_reasons.pop(agent)
-            if modern:
+            if modern or (config.get("decision_revision") == 2 and manifest.get("solo_diagnostic")):
                 schema = assembly_protocol.reply_schema(observation)
                 observation["actions"] = sorted({b["properties"]["action"]["const"] for b in schema["anyOf"]})
                 if not observation["actions"]:

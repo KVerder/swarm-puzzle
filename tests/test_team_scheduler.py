@@ -892,3 +892,95 @@ def test_collaboration_keeps_other_links_open(play):
 
     rows = handoff(play, policy, turns=6, players=3, graph_edges=[[0, 1], [1, 2]])
     assert any(e["type"] == "completed" and e["kind"] == "message" and e["agent"] == 2 for e in rows)
+
+
+@pytest.mark.parametrize("verb", ["snap", "join"])
+@pytest.mark.parametrize("assistance", ["optional", "off"])
+def test_failed_exact_tests_only_remove_one_pair(play, verb, assistance):
+    # The stub verifier returns false for every completed placement.
+    def policy(o, t):
+        if o["agent"]:
+            return standby()
+        a, alternate = o["held"][0][0], o["held"][1][0]
+        b = o["on_vase"][0][0] if verb == "snap" else o["held"][-1][0]
+        cmd = dict(action=verb, source=a, target=b)
+        schema = reply_schema(o)
+        if not t:
+            assert valid_command(cmd, schema)
+            return cmd
+        assert not valid_command(cmd, schema)
+        assert not valid_command(dict(cmd, action="quote", operation=verb), schema)
+        assert valid_command(dict(cmd, source=alternate), schema)
+        assert valid_command(dict(cmd, action="inspect_edges"), schema)
+        if verb == "join":
+            assert not valid_command(dict(cmd, source=b, target=a), schema)
+        if assistance == "optional":
+            assert sorted((a, b)) in o["worksheet"]["exact_failures"]
+        return standby()
+
+    rows = handoff(play, policy, search_assistance=assistance)
+    assert rows[-1]["decisions"] == 3
+
+
+def test_seam_checks_are_private_and_cannot_be_reversed(play, pz16):
+    header = handoff(play, lambda o, t: standby())[0]
+    source, target = next((a, b) for a, b in pz16.true_partner().items()
+                          if str(a[0]) in header["ownership"] and b[0] in header["anchors"])
+    owner = header["ownership"][str(source[0])]
+
+    def policy(o, t):
+        if t == 0:
+            if o["agent"] == owner:
+                return dict(action="snap", source="%d.%d" % source, target="%d.%d" % target)
+            return standby()
+        a, b = o["seams"][0]
+        cmd = dict(action="check", source=a, target=b)
+        schema = reply_schema(o)
+        if t == 1:
+            assert valid_command(cmd, schema)
+            return cmd
+        assert not valid_command(cmd, schema)
+        assert not valid_command(dict(cmd, source=b, target=a), schema)
+        return standby()
+
+    rows = handoff(play, policy, real=True)
+    checks = [e["agent"] for e in rows if e["type"] == "completed" and e["kind"] == "check"]
+    assert sorted(checks) == [0, 1]
+
+
+def test_navigation_must_change_visible_rows(play):
+    from itertools import product
+    from swarm.search_workspace import worksheet
+    from swarm.verified_memory import LOCATIONS, ORDERS
+
+    def policy(o, t):
+        # With one remaining unmeasured pair every view is identical.
+        view = dict(o, held=o["held"][:1], on_vase=o["on_vase"][:1], page={})
+        view["worksheet"] = worksheet(view)
+        assert len(view["worksheet"]["unmeasured_rows"]) == 1
+        assert not any(b["properties"]["action"]["const"] == "browse" for b in reply_schema(view)["anyOf"])
+        view = dict(view, on_vase=o["on_vase"][:3], page={})
+        view["worksheet"] = worksheet(view)
+        menu = reply_schema(view)
+        for source, location, order, offset in product(view["worksheet"]["source_counts"], LOCATIONS, ORDERS, range(3)):
+            page = dict(source=source, search_location=location, worksheet_order=order, offset=offset)
+            visible = worksheet(dict(view, page=page.copy()))["unmeasured_rows"]
+            changed = visible != view["worksheet"]["unmeasured_rows"]
+            assert valid_command(dict(action="browse", **page), menu) == changed
+        return standby()
+
+    handoff(play, policy)
+
+
+def test_repeated_receipts_shrink_on_wire_and_replay_losslessly(play):
+    from swarm.messaging import compact_history, expand_history
+    from swarm.solo_turn import model_view
+
+    rows = handoff(play, lambda o, t: message(o), turns=12)
+    obs = [e["observation"] for e in rows if e["type"] == "decision"][-1]
+    history = obs["action_history"]
+    compact = model_view(obs)["action_history"]
+    assert "record_runs" in compact
+    assert len(json.dumps(compact)) < len(json.dumps(compact_history(history)))
+    assert expand_history(compact) == history
+    assert model_view(dict(obs, decision_revision=1))["action_history"] == compact_history(history)

@@ -25,7 +25,7 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
 
 def current_protocol(**options):
     """Explicit opt-in for new games. Keep the historical protocol replayable."""
-    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3, handoff_revision=1)
+    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3, handoff_revision=1, decision_revision=2)
 
 
 def matched_profile(assistance, notebook_revision):
@@ -200,6 +200,8 @@ def planning_goal(meta, size, neighbours):
         neighbours=sorted(neighbours),
         fit_noise=meta.get("fit_noise", 0.1),
     )
+    if "decision_revision" in meta:
+        goal["decision_revision"] = meta["decision_revision"]
     if "handoff_revision" in meta:
         goal["handoff_revision"] = meta["handoff_revision"]
     if "interface_revision" in meta:

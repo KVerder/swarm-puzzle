@@ -14,6 +14,8 @@ The decision prompt includes the JSON Schema for that particular agent at that m
 | snap, join, check | source and target face IDs | |
 | split | source shard ID | |
 | standby | none | |
+| browse | source, search_location, worksheet_order, offset | |
+| quote | operation, source, target | |
 | request_piece | neighbour ID | |
 | give, request_give, request_receive | source shard ID, neighbour ID | |
 | request_compare | source face ID, neighbour ID | target face ID for a specific second opinion |
@@ -25,6 +27,8 @@ The decision prompt includes the JSON Schema for that particular agent at that m
 | message | to, message | relay_of for a previously received message ID |
 
 Face IDs and shard IDs are strings. Neighbour and request IDs are integers. A message destination is a connected neighbour’s integer ID or the string `"all"` for the current audience. Free text belongs in the message body. Planning and reflection remain free-form notebook entries outside the game commands.
+
+Under [decision revision 2](TEAM_HARNESS.md#decision-revision-2), the schema removes previously disproved exact pairs, already checked seams and navigation that would show the same rows. Suppression uses each player’s own evidence for the current fracture.
 
 ### Dividing work in teams with `handoff_revision=1`
 

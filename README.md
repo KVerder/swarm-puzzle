@@ -4,6 +4,8 @@
 
 LLM agent swarms on static communication networks reassemble a broken 3D vase. The experiment measures how network topology (ring, small-world, scale-free, random, complete) affects the speed, token cost and quality of collective problem-solving.
 
+The matched network runner uses a scripted control by default. With `--policy model` it now runs a [ten-game solo qualification](docs/TEAM_HARNESS.md#solo-qualification-for-network-comparisons) before collecting network results.
+
 ![exploded 30-shard puzzle](docs/exploded_30.png)
 
 The current Mistral protocol meters tokens and scores completed assembly by elapsed simulated time. The [JSON action contract](docs/ACTION_CONTRACT.md) defines model commands, graph-local requests and environment receipts. Archived studies include rule-based agents with different mechanics and scoring.

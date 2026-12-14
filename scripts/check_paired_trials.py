@@ -241,6 +241,8 @@ def replay(log, asset, public, notes, previous_header, *, boundary_cache=None):
                 from swarm.solo_turn import model_view
                 if not scripted and (json.loads(packet["messages"][-1]["content"]) != model_view(observation) or "tools" in packet):
                     raise ValueError("model-facing packet differs from the audited sandbox observation")
+            if meta.get("decision_revision") == 2:
+                expected_fields.add("decision_revision")
             if meta.get("show_budget") or (meta.get("full_actions") and meta.get("decision_budget") is not None):
                 expected_fields.update(["turns_including_this_one", "scoring"])
             if meta.get("full_actions"):
@@ -296,7 +298,11 @@ def replay(log, asset, public, notes, previous_header, *, boundary_cache=None):
                     expected_fields.update(("solo_manual_revision", "your_turn"))
                 if meta.get("solo_diagnostic"):
                     expected_fields.add("solo_diagnostic")
-                    if set(observation["actions"]) != {meta.get("inspection_action","fit"),"snap","join","split","check"} or observation["neighbours"]:
+                    verbs = {meta.get("inspection_action", "fit"), "snap", "join", "split", "check"}
+                    if meta.get("decision_revision") == 2:
+                        from swarm.assembly_protocol import reply_schema
+                        verbs = {b["properties"]["action"]["const"] for b in reply_schema(observation)["anyOf"]}
+                    if set(observation["actions"]) != verbs or observation["neighbours"]:
                         raise ValueError("unexpected solo action or neighbour")
                 elif meta.get("scheduler_revision") == 2:
                     from swarm.assembly_protocol import reply_schema

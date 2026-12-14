@@ -1,7 +1,79 @@
 """Public comparison worksheet. Rows use only dimensions and receipts visible to this player."""
 
+from collections import defaultdict
 import json
 import math
+
+
+def failed_pairs(obs):
+    """Only this player's completed exact tests are evidence, in either direction."""
+    failed = {frozenset(pair) for pair in obs.get("own_failed_snaps", ())}
+    for row in obs.get("action_history", {}).get("records", ()):
+        for event in row["events"]:
+            if event.get("exact_match") is False:
+                failed.add(frozenset(event["pair"]))
+    return failed
+
+
+def available_seams(obs):
+    checked = {frozenset(e["pair"]) for row in obs.get("action_history", {}).get("records", ())
+               for e in row["events"] if e.get("status") == "seam_checked"}
+    return [pair for pair in obs["seams"] if frozenset(pair) not in checked]
+
+
+def placement_filter(obs):
+    """Group sources with the same remaining targets to keep the schema small."""
+    excluded = defaultdict(set)
+    if obs.get("decision_revision") == 2:
+        for a, b in failed_pairs(obs):
+            excluded[a].add(b)
+            excluded[b].add(a)
+
+    def allowed(sources, targets):
+        if not excluded:
+            yield sources, targets
+            return
+        groups = defaultdict(list)
+        for a in sources:
+            groups[frozenset(excluded.get(a, ()))].append(a)
+        for blocked, batch in groups.items():
+            yield batch, [b for b in targets if b not in blocked]
+
+    return allowed
+
+
+def _rank(location, order, gap, a, b, target):
+    priority = location not in ("both locations", target + " first")
+    if order == "nearest public dimensions":
+        return priority, gap, a, b
+    if order == "one source at a time":
+        return priority, a, gap, b
+    return priority, a, b
+
+
+def _unchanged_views(candidates, visible, counts):
+    """Only a filter containing every visible pair can reproduce this page."""
+    from .verified_memory import LOCATIONS, ORDERS
+
+    if not visible:
+        return []
+    sources = set.intersection(*({a, b, "all"} for _, a, b, _ in visible))
+    same = []
+    for source in sorted(sources.intersection(counts)):
+        rows = [r for r in candidates if source == "all" or source in r[1:3]]
+        for location in LOCATIONS:
+            for order in ORDERS:
+                # Each pair occurs once, so only one offset could yield this page.
+                # Most alternate rankings reorder even the visible pairs.
+                # Rule those out before sorting the entire candidate set.
+                keys = [_rank(location, order, *r) for r in visible]
+                if keys != sorted(keys):
+                    continue
+                ranked = sorted(rows, key=lambda r: _rank(location, order, *r))
+                offset = ranked.index(visible[0])
+                if ranked[offset:offset+10] == visible:
+                    same.append([source, location, order, offset])
+    return same
 
 
 def worksheet(obs):
@@ -20,14 +92,10 @@ def worksheet(obs):
     offset = page.get("offset", 0)
     vase = {r[0] for r in obs["on_vase"]}
     closed = {f for p in obs["seams"] for f in p}
-    failed = {frozenset(p) for p in obs["own_failed_snaps"]}
-    for row in obs["action_history"]["records"]:
-        failed.update(
-            frozenset(e["pair"]) for e in row["events"] if e.get("exact_match") is False
-        )
+    failed = failed_pairs(obs)
     readings = {frozenset((a, b)): v for a, b, v in obs["own_fit_readings"]}
     groups = {str(s): tuple(g) for g in obs["bench_groups"] for s in g}
-    new, measured, seen = [], [], set()
+    candidates, measured, seen = [], [], set()
     for a, area, perim in obs["held"]:
         if a in closed:
             continue
@@ -45,44 +113,39 @@ def worksheet(obs):
                 continue
             seen.add(key)
             location = "vase" if b in vase else "bench"
-            priority = settings["search_location"] not in (
-                "both locations",
-                location + " first",
-            )
             if key in readings:
                 measured.append((readings[key], a, b, location))
             else:
                 gap = abs(math.log(max(area, 0.001) / max(area_b, 0.001))) + abs(
                     math.log(max(perim, 0.001) / max(perim_b, 0.001))
                 )
-                order = settings["worksheet_order"]
-                ranks = (
-                    (gap, a, b)
-                    if order == "nearest public dimensions"
-                    else (a, gap, b)
-                    if order == "one source at a time"
-                    else (a, b)
-                )
                 if navigation:
                     for face in ("all", a, b):
                         counts[face] = counts.get(face, 0) + 1
-                source = page.get("source", "all")
-                if source in ("all", a, b):
-                    new.append(((priority, ranks), a, b, location))
+                candidates.append((gap, a, b, location))
+    source = page.get("source", "all")
+    new = sorted((r for r in candidates if source == "all" or source in r[1:3]),
+                 key=lambda r: _rank(settings["search_location"], settings["worksheet_order"], *r))
     if "offset" in page and offset >= len(new):
         offset = page["offset"] = 0
     if obs.get("verified_memory", 0) >= 2:
+        visible = new[offset:offset+10]
+        info = {}
+        if navigation:
+            filters = {k: counts[k] for k in ("all", *(f[0] for f in obs["held"])) if k in counts}
+            info["source_counts"] = filters
+            if obs.get("decision_revision") == 2:
+                info["unchanged_views"] = _unchanged_views(candidates, visible, filters)
         return {
             "unmeasured_count": len(new),
-            **({"source_counts": {k: counts[k] for k in ("all", *(f[0] for f in obs["held"]))
-                                  if k in counts}} if navigation else {}),
+            **info,
             "test_at_or_above": settings["test_at_or_above"],
             "exact_failures": [
                 sorted(pair) for pair in sorted(failed, key=lambda k: sorted(k))
             ],
             "unmeasured_rows": [
                 {"pair": a + ">" + b, "target_location": loc}
-                for _, a, b, loc in sorted(new)[offset:offset+10]
+                for _, a, b, loc in visible
             ],
             "measured_rows": [
                 {"pair": a + ">" + b, "target_location": loc, "similarity": v}
@@ -90,7 +153,7 @@ def worksheet(obs):
             ],
         }
     return {
-        "unmeasured_rows": [[a, b, loc] for _, a, b, loc in sorted(new)[:10]],
+        "unmeasured_rows": [[a, b, loc] for _, a, b, loc in new[:10]],
         "unmeasured_count": len(new),
         "measured_rows": [
             [a, b, loc, reading]

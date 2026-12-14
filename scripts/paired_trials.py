@@ -155,7 +155,9 @@ def reflection_request(
         )
     if score.get("messaging_revision") == 2:
         from swarm.messaging import compact_history
-        feedback["action_history"] = compact_history(feedback["action_history"])
+        feedback["action_history"] = compact_history(
+            feedback["action_history"], runs=score.get("decision_revision") == 2
+        )
         request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
     return request, receipts
 

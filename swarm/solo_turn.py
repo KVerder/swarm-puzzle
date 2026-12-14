@@ -62,7 +62,7 @@ def compact_history(history):
 def model_view(observation):
     if observation.get("messaging_revision") == 2:
         from .messaging import compact_history as thread_history
-        wire = dict(observation, action_history=thread_history(observation["action_history"]))
+        wire = dict(observation, action_history=thread_history(observation["action_history"], runs=observation.get("decision_revision") == 2))
         if wire.get("interface_revision") == 3:
             # Keep the stable prefix reusable by the runner. Ordering must be
             # canonical even when the verifier reconstructs a compact packet.

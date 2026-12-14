@@ -9,8 +9,12 @@ HISTORY_KEY = ("Receipt templates replace decision_id and event_id with null. Ea
                "order and start_exceptions_s preserve chronology.")
 
 
-def compact_history(history):
-    if not history["records"]:
+RUN_KEY = (" With record_runs each row gives a template index and consecutive ID lists,"
+           " one per turn in chronological order.")
+
+
+def compact_history(history, *, runs=False):
+    if "templates" in history or not history["records"]:
         return history
     templates, indices, instances = [], {}, []
     for record in history["records"]:
@@ -29,6 +33,18 @@ def compact_history(history):
     if len(templates) == len(instances):
         return history
     packed = dict(history, templates=templates, records=instances)
+    # One catalog entry per turn is common when receipts have unique IDs.
+    # In that case a run already specifies every index in the order vector.
+    if runs and history["order"] == [[i, 1] for i in range(len(instances))]:
+        series = []
+        for index, *ids in instances:
+            if not series or series[-1][0] != index:
+                series.append([index, []])
+            series[-1][1].append(ids)
+        candidate = dict(packed, record_runs=series)
+        del candidate["records"], candidate["order"]
+        if len(json.dumps(candidate, separators=(",", ":"))) < len(json.dumps(packed, separators=(",", ":"))):
+            packed = candidate
     if len(json.dumps(packed, separators=(",", ":"))) >= len(json.dumps(history, separators=(",", ":"))):
         return history
     return packed
@@ -37,6 +53,12 @@ def compact_history(history):
 def expand_history(history):
     if "templates" not in history:
         return history
+    if "record_runs" in history:
+        history = history.copy()
+        instances = [[index, *ids] for index, run in history.pop("record_runs") for ids in run]
+        if len(instances) != history["turns"]:
+            raise ValueError("history run length differs from turn count")
+        history.update(records=instances, order=[[i, 1] for i in range(len(instances))])
     records = []
     for index, *ids in history["records"]:
         record = deepcopy(history["templates"][index])
