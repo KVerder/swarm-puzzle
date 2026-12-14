@@ -52,7 +52,7 @@ At snap completion, verify the private sibling pair and the canonical transform 
 
 Write a versioned trial header with asset and descriptor versions, topology, seed, model, and action costs. Append each action and message with simulated start, delivery or completion, actor, arguments, acceptance, duration, result, and any affected shard, face, or pose. Keep inference latency, token counts, rejected choices, and cumulative work as diagnostics. Persist final scores and a world digest.
 
-Replay the final selected trial per graph and agent count from the action and message log. Animate logical start/end poses across their scheduled intervals, including simultaneous motion and message deliveries. Use the logged mating transforms for placement. Rendering does not run physics to decide outcomes or change scores. A full 600-second trial renders at 20× speed into 30 seconds at 60 fps. The renderer can verify its reconstructed final world against the digest.
+Replay the final selected trial per graph and agent count from the action and message log. Animate logical start/end poses across their scheduled intervals, including simultaneous motion and message deliveries. Use the logged mating transforms for placement. Rendering does not run physics to decide outcomes or change scores. Play up to 30 seconds of simulated action in real time at 60 fps. For longer trials, increase playback speed to fit the complete action log into 30 seconds. A 600-second trial plays at 20×. The renderer can verify its reconstructed final world against the digest.
 
 ## First pilot
 

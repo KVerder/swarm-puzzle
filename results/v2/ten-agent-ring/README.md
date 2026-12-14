@@ -25,6 +25,6 @@ The agents inspected 52 distinct pairs with the standard 10% noise setting. Seve
 | Two connected agents, final interface | 18.63 | 56.49 | 230,705 |
 | Ten agents, ring | 7.40 | 167.16 | 497,015 |
 
-The solo agent had access to its prior strategy notebook. The two group runs started with fresh notebooks. Times exclude video rendering. The 30-second replay uses the established 60 fps format, so the 7.40-second assembly plays in slow motion.
+The solo agent had access to its prior strategy notebook. The two group runs started with fresh notebooks. Times exclude video rendering. The 60 fps replay shows the full assembly in real time and lasts 7.40 seconds.
 
 [3D replay](final-trial.mp4) · [Independent replay and motion audit](diagnostic-audit.json) · [Exact prompts, responses, strategies, receipts and event log](trial-log.tar.gz) · [Previous matched fracture](../receipt-search/README.md)

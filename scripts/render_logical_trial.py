@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,16 @@ def read_rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-def snapshots(header, records, final, n_frames, speed, wall_total):
+def playback_clock(seconds, fps):
+    speed = max(1.0, seconds / 30)
+    count = max(1, math.ceil(min(seconds, 30) * fps))
+    times = np.arange(count) * (speed / fps)
+    # Show the terminal state in the last encoded frame, including sub-frame trials.
+    times[-1] = seconds
+    return times, speed
+
+
+def snapshots(header, records, final, n_frames=None, speed=1.0, wall_total=0.0, *, fps=60):
     controller = (header.get("manifest") or {}).get("policy", "Mistral 7B")
     poses = {int(shard): np.array(pose) for shard, pose in header["poses"].items()}
     hands = {int(agent): np.array(point) for agent, point in header["hands"].items()}
@@ -31,7 +41,12 @@ def snapshots(header, records, final, n_frames, speed, wall_total):
     saved = []
     settled = {}
     last_event = max((row["end"] for row in actions), default=0)
-    for now in np.linspace(0, max(final["elapsed_sim_seconds"], last_event), n_frames):
+    seconds = max(final["elapsed_sim_seconds"], last_event)
+    if n_frames is None:
+        times, speed = playback_clock(seconds, fps)
+    else:
+        times = np.linspace(0, seconds, n_frames)
+    for now in times:
         frame_poses = {shard: pose.copy() for shard, pose in poses.items()}
         frame_hands = hands.copy()
         correct = 0
@@ -193,9 +208,6 @@ def render(folder, asset, workers):
     header, final = records[0], {**records[-1], **scores[-1]}
     final["series_count"] = len(scores)
     fps = 60
-    seconds = final["elapsed_sim_seconds"]
-    n_frames = 30 * fps
-    speed = seconds / 30 if seconds else 1.0
     scene = {
         "puzzle_dir": str(asset),
         "vase_path": "polyhaven-antique-ceramic-vase-01.glb",
@@ -210,9 +222,8 @@ def render(folder, asset, workers):
         header,
         records,
         final,
-        n_frames,
-        speed,
-        sum(row.get("compute_seconds", row["wall_seconds"]) for row in scores),
+        wall_total=sum(row.get("compute_seconds", row["wall_seconds"]) for row in scores),
+        fps=fps,
     )
     encode_snapshots(folder / "final-trial.mp4", scene, fps, workers, frames)
 

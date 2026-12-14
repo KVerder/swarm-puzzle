@@ -254,6 +254,21 @@ def test_uncapped_wall_stop_drains_inflight_fit_and_allows_more_than_twelve(monk
     assert [r["decisions"] for r in events if r["type"] == "admission_closed"] == [15]
 
 
+@pytest.mark.parametrize(("seconds", "frames", "speed"), [
+    (0, 1, 1), (0.003, 1, 1), (7.395751, 444, 1),
+    (30, 1800, 1), (30.01, 1800, 30.01 / 30), (600, 1800, 20),
+])
+def test_replay_uses_real_time_up_to_the_duration_cap(seconds, frames, speed):
+    import numpy as np
+    from scripts.render_logical_trial import playback_clock
+
+    times, actual_speed = playback_clock(seconds, 60)
+    assert len(times) == frames
+    assert actual_speed == speed
+    np.testing.assert_allclose(times[:-1], np.arange(frames - 1) * speed / 60)
+    assert times[-1] == seconds
+
+
 def test_remote_fit_replay_marks_faces_and_delays_reading_without_moving_shards():
     import numpy as np
     from scripts.render_logical_trial import snapshots
