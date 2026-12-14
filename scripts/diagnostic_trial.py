@@ -167,7 +167,20 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                     True,
                 )
 
-            records = list(pool.map(write, range(config.agents)))
+            jobs = [pool.submit(write, a) for a in range(config.agents)]
+            records = [None] * config.agents
+            timed_out = {}
+            for a, job in enumerate(jobs):
+                try:
+                    records[a] = job.result()
+                except model_calls.CallError as err:
+                    if phase != "after" or err.attempt.get("failure_kind") != "timeout":
+                        raise
+                    timed_out[a] = err.attempt
+            # The single-slot backend may queue reflections past the socket deadline.
+            # Retry only missing replies after all original calls have settled.
+            for a, attempt in timed_out.items():
+                records[a] = dict(write(a), previous_attempts=[attempt])
             prefix = "before" if phase == "before" else "strategy"
             (out / f"{prefix}-{label}.json").write_text(json.dumps(records, indent=1))
             return records
@@ -249,6 +262,7 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         record_game_reference(out, a, iteration, json.loads(r["request"]["messages"][1]["content"]))
     usage = {}
     phases = {"planning": plans, "reflection": reflections}
+    phases["reflection"] = [audit for r in reflections for audit in [*r.get("previous_attempts", []), r]]
     phases["decision"] = [r["reply"]["_audit"] for r in events
                           if r["type"] in ("decision", "cost_review") and "_audit" in r["reply"]]
     if solo:

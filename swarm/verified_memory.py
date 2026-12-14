@@ -247,7 +247,11 @@ def verify_packet(packet, events, agent, score, phase, goal=None):
     expected = ActionHistory.from_events(events).view(agent)
     if feedback["team_score"].get("combined_solo_turn"):
         expected = compact_history(expected)
-    if feedback["action_history"] != expected:
+    delivered = feedback["action_history"]
+    if goal and goal.get("messaging_revision") == 2:
+        from .messaging import expand_history
+        delivered = expand_history(delivered)
+    if delivered != expected:
         raise ValueError("notebook prompt differs from player's actual action history")
     receipts = own_receipts(events, agent)
     if phase == "after":

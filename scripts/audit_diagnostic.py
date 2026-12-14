@@ -22,7 +22,11 @@ def audit_game(root, private, group, score, previous_total):
     reflections = json.loads((group / f"strategy-{label}.json").read_text())
     if events[0]["manifest"].get("pre_action_prediction"):
         verify_predictions(events)
-    verify_calls(events, plans, reflections, score, previous_total)
+    recovered = []
+    if (group / f"unscored-transport-{label}.json").exists():
+        from scripts.team_audit import verify_ledger
+        recovered = verify_ledger(group / "calls.jsonl", events, plans, reflections)
+    verify_calls(events, plans, reflections, score, previous_total, recovered)
     h, counts, digest = replay(log, asset, public, [r["strategy"] for r in plans], None)
     private_truth = json.loads((asset / "siblings.json").read_text())
     siblings = {frozenset((f"{a}.{i}", f"{b}.{j}")) for a, i, b, j in private_truth}

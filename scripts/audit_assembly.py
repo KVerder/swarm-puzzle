@@ -146,7 +146,7 @@ def motion_audit(records, public, geometry, siblings):
     }
 
 
-def verify_calls(records, plans, reflections, score, previous_total):
+def verify_calls(records, plans, reflections, score, previous_total, recovery_attempts=()):
     usage = Counter()
     if (records[0].get("manifest") or {}).get("pre_action_prediction"):
         usage.update(prediction_input=0, prediction_output=0)
@@ -201,6 +201,10 @@ def verify_calls(records, plans, reflections, score, previous_total):
             raise ValueError("unexpected model-facing instructions, schema, observation or tools")
         decisions.append(packet)
     decisions.extend(r.get("attempt", {}) for r in records if r["type"] == "model_error")
+    decisions.extend(attempt for r in records if r["type"] == "admission_closed" for attempt in r.get("unadmitted", []))
+    reflections = [audit for r in reflections for audit in [*r.get("previous_attempts", []), r]]
+    decisions.extend(a for a in recovery_attempts if a["phase"] == "decision")
+    reflections.extend(a for a in recovery_attempts if a["phase"] == "reflection")
     unknown = 0
     for phase, packets in (("decision", decisions), ("planning", plans), ("reflection", reflections)):
         for audit in packets:
@@ -222,7 +226,14 @@ def verify_calls(records, plans, reflections, score, previous_total):
         scored = score["trial"] == 5
     if records[0].get("manifest", {}).get("team_series_length"):
         scored = score["trial"] == records[0]["manifest"]["team_series_length"]
-    if score["compute_seconds"] > 600 or score["scored"] != scored:
+    meta = records[0].get("manifest") or {}
+    if meta.get("workbench_horizon_s"):
+        # Workbench compute_seconds includes postgame reflection and recovery.
+        outside_budget = (score["elapsed_sim_seconds"] > meta["workbench_horizon_s"] or
+                          score["stop"] == "wall_deadline" and not any(e["type"] == "admission_closed" for e in records))
+    else:
+        outside_budget = score["compute_seconds"] > 600
+    if outside_budget or score["scored"] != scored:
         raise ValueError("compute limit or scoring designation violated")
 
 

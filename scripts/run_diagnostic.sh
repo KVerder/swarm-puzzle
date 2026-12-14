@@ -26,8 +26,9 @@ for attempt in $(seq 1 24); do
     if curl -fsS "http://$OLLAMA_HOST/api/tags" >/dev/null 2>&1; then ok=1; break; fi
 done
 test "$ok" -eq 1
-# Allow for both 140s notebook phases, an in-flight batch and rendering.
-limit=$(.venv/bin/python -c 'import json,sys; from swarm.experiment import Experiment; c=Experiment(**json.load(open(sys.argv[1]))); print(c.decision_seconds+315*((c.agents+9)//10)+300)' "$4")
+# Include sequential postgame timeout retries in the outer watchdog.
+# The gameplay deadline is enforced separately inside the runner.
+limit=$(.venv/bin/python -c 'import json,sys; from swarm.experiment import Experiment; c=Experiment(**json.load(open(sys.argv[1]))); print(c.decision_seconds+315*((c.agents+9)//10)+140*c.agents+300)' "$4")
 public=$1 private=$2 output=$3 settings=$4
 run_game() {
     timeout --kill-after=2s "${limit}s" .venv/bin/python scripts/diagnostic_trial.py "$public" "$private" "$output" "$settings" --host "http://$OLLAMA_HOST" "$@" || {

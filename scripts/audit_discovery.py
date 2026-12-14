@@ -7,7 +7,7 @@ from pathlib import Path
 from itertools import combinations
 
 from scripts.check_paired_trials import rows
-from swarm.disclosures import FACE, SHARD
+from swarm.disclosures import FACE, SHARD, possession_claims
 from swarm.solo_turn import model_view
 
 
@@ -45,6 +45,9 @@ def audit(records, siblings):
     for a, b in records[0]["edges"]:
         neighbours[a].add(b)
         neighbours[b].add(a)
+    typed = records[0].get("manifest", {}).get("scheduler_revision") == 2
+    possession_updates = defaultdict(list)
+    placed = set(records[0].get("anchors", []))
     faces, shards = defaultdict(set), defaultdict(set)
     messages, reads, requests = {}, defaultdict(set), set()
     all_requests = set()
@@ -70,16 +73,18 @@ def audit(records, siblings):
                 schema = {"anyOf": []}
                 counts["model_errors"] += 1
             assert "neighbour_faces" not in obs
-            assert set(obs["inventory_reports"]) == {str(n) for n in neighbours[a]}
+            visible = [] if records[0].get("manifest", {}).get("blind_silent") and obs.get("communication") == "silent" else neighbours[a]
+            assert set(obs["inventory_reports"]) == {str(n) for n in visible}
             own = {f for f, *_ in obs["held"]}
             vase = {f for f, *_ in obs["on_vase"]}
             mentioned, pieces = set(), set()
-            for n in neighbours[a]:
+            if typed:
+                local = placed | {int(f.split(".")[0]) for f in own}
+                assert obs["inventory_reports"] == possession_claims(possession_updates[a], visible, local)
+            for n in visible:
                 report = obs["inventory_reports"][str(n)]
-                assert (
-                    set(report["faces"]) == faces[a, n]
-                    and set(report["shards"]) == shards[a, n]
-                )
+                if not typed:
+                    assert set(report["faces"]) == faces[a, n] and set(report["shards"]) == shards[a, n]
                 mentioned.update(report["faces"])
                 pieces.update(report["shards"])
             if a not in openings:
@@ -126,6 +131,17 @@ def audit(records, siblings):
             pending_requests.discard(r.get("request"))
         if phase != "completed":
             continue
+        if typed:
+            if kind == "message" and "disclose" in r:
+                for recipient in r["recipients"]:
+                    possession_updates[recipient].append({"type":"peer_message", "from":a, "disclose":r["disclose"]})
+            elif kind in ("request_compare", "request_give") and r["receipt"]["status"] != "already_resolved":
+                possession_updates[r["recipient"]].append(dict(r, type="request_notice", requester=a))
+            elif kind in ("give", "accept_transfer"):
+                for watcher in {a, r["receiver"], r.get("requester", a)}:
+                    possession_updates[watcher].append({"type":"ownership_notice", "to":r["receiver"], "shard":r["shard"]})
+            elif kind == "snap" and r["result"] is True:
+                placed.update([r["shard"], *map(int, r.get("followers", {}))])
         if kind.startswith("request_"):
             all_requests.add((a, r["recipient"], r["request"]))
         if kind == "request_collaboration":

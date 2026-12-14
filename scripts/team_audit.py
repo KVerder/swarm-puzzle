@@ -67,16 +67,83 @@ def verify_ledger(path, records, plans, reflections=()):
             raise ValueError("duplicate call identity")
         expected[key] = (packet, phase, identity, state)
 
+    seen_turns = [0] * header["agents"]
+    late_actors = set()
+
+    def add_late(attempt, closure):
+        from swarm.messaging import expand_history
+        obs = json.loads(attempt["request"]["messages"][1]["content"])
+        a = obs["agent"]
+        if (not closure or not header["manifest"].get("workbench_horizon_s")
+                or type(a) is not int or not 0 <= a < header["agents"] or a in late_actors
+                or obs["simulated_seconds"] != round(closure["time"], 2)
+                or obs["action_history"]["turns"] != seen_turns[a]
+                or attempt["state"] not in ("failed", "completed")):
+            raise ValueError("invalid record of a call outside the admission window")
+        identity = f"{prefix}{a}.{seen_turns[a]+1}"
+        if obs.get("messaging_revision") == 2:
+            obs["action_history"] = expand_history(obs["action_history"])
+        if attempt["identity"] != identity or attempt["request"] != pilot.decision_request(obs):
+            raise ValueError("deadline call differs from the decision protocol")
+        late_actors.add(a)
+        add(attempt, "decision", identity, attempt["state"])
+
     for phase, packets in (("planning", plans), ("reflection", reflections)):
         for a, packet in enumerate(packets):
-            add(packet, phase, a if single_cell else prefix + str(a), "completed")
+            identity = a if single_cell else prefix + str(a)
+            for attempt in packet.get("previous_attempts", []):
+                if phase != "reflection" or attempt["request"] != packet["request"] or attempt.get("failure_kind") != "timeout":
+                    raise ValueError("invalid notebook retry")
+                add(attempt, phase, identity, "failed")
+            add(packet, phase, identity, "completed")
     for e in records:
+        if e["type"] in ("decision", "model_error"):
+            seen_turns[e["agent"]] += 1
+        if e["type"] == "admission_closed" and "unadmitted" in e:
+            for attempt in e["unadmitted"]:
+                add_late(attempt, e)
         if e["type"] == "decision":
             add(e["reply"]["_audit"], "decision", e["decision_id"], "completed")
         if e["type"] == "model_error":
             if "attempt" not in e or e["attempt"]["request"] != pilot.decision_request(e["observation"]):
                 raise ValueError("missing or altered failed attempt")
             add(e["attempt"], "decision", e["decision_id"], "failed")
+    # A recovered legacy workbench game may have a separate manifest of transport
+    # attempts. Independently check every listed call against its archived request.
+    recovery_attempts = []
+    supplement = path.parent / f"unscored-transport-{iteration:02}.json"
+    if supplement.exists():
+        if single_cell or not header["manifest"].get("workbench_horizon_s"):
+            raise ValueError("unexpected transport recovery manifest")
+        entries = read(supplement)
+        extra = {r["call_id"]: r for r in entries}
+        if len(extra) != len(entries) or extra.keys() & expected.keys():
+            raise ValueError("duplicate recovery reference")
+        closed = next((r for r in records if r["type"] == "admission_closed"), None)
+        with path.open() as stream:
+            for line in stream:
+                r = json.loads(line)
+                if r["state"] == "started" or r["call_id"] not in extra:
+                    continue
+                meta = extra.pop(r["call_id"])
+                if any(meta[k] != r[k] for k in ("phase", "identity", "state")):
+                    raise ValueError("recovered call metadata differs")
+                recovery_attempts.append(r)
+                a = int(r["identity"].split(".")[1])
+                if not 0 <= a < header["agents"]:
+                    raise ValueError("unknown actor in transport recovery manifest")
+                if r["phase"] == "reflection":
+                    if (r["state"] != "failed" or r.get("failure_kind") != "timeout" or
+                            r["identity"] != prefix + str(a) or r["request"] != reflections[a]["request"]):
+                        raise ValueError("recovered reflection differs from its retry")
+                elif r["phase"] == "decision":
+                    add_late(r, closed)
+                    continue
+                else:
+                    raise ValueError("unexpected recovered call phase")
+                add(r, r["phase"], r["identity"], r["state"])
+        if extra:
+            raise ValueError("missing recovered calls")
     pending = set()
     with path.open() as stream:
         for line in stream:
@@ -94,7 +161,7 @@ def verify_ledger(path, records, plans, reflections=()):
             elif (
                 key in pending
                 and r["state"] == state
-                and (r == packet if phase == "decision" else r["response"] == packet["response"])
+                and (r == packet if phase == "decision" or state == "failed" else r["response"] == packet["response"])
             ):
                 pending.remove(key)
                 del expected[key]
@@ -102,6 +169,7 @@ def verify_ledger(path, records, plans, reflections=()):
                 raise ValueError("call state or response differs")
     if expected:
         raise ValueError("incomplete call ledger")
+    return recovery_attempts
 
 
 def verify_provenance(log, records, asset, public, notes):

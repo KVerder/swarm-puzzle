@@ -98,6 +98,7 @@ def verify(private):
 
 
 def decision_request(observation):
+    wire = solo_turn.model_view(observation) if observation.get("messaging_revision") == 2 else observation
     schema = {
         "type": "object",
         "properties": {
@@ -125,7 +126,7 @@ def decision_request(observation):
                 "For wait use empty source and target. An optional message goes to neighbours. "
                 "Copy face IDs as strings. Reply using action, source, target and message.",
             },
-            {"role": "user", "content": json.dumps(observation, separators=(",", ":"))},
+            {"role": "user", "content": json.dumps(wire, separators=(",", ":"))},
         ],
     }
     if "actions" in observation:
@@ -291,6 +292,7 @@ def trial(
     strategies=None,
     manifest=None,
     replay_wall_stop=None,
+    replay_unadmitted=(),
     observe_completion=None,
     observe_event=None,
     discarded_attempts=None,
@@ -354,7 +356,10 @@ def trial(
     contacts = []
     occupied, reserved, busy = set(), set(), set()
     evidence = [{} for _ in range(count)]
-    inbox = [[] for _ in range(count)]
+    threaded = modern and config.get("messaging_revision") == 2
+    late_batch = list(replay_unadmitted)
+    from swarm.messaging import Inbox
+    inbox = [Inbox(lambda: clock) if threaded else [] for _ in range(count)]
     turns = [0] * count
     failures = [[] for _ in range(count)]
     actions = []
@@ -466,6 +471,7 @@ def trial(
         table.structured_receipts = bool(manifest.get("action_contract_revision"))
         table.private_benches = manifest.get("inventory_visibility") == "communicated"
         table.inventory = inventories
+        table.threaded_requests = threaded
         table.request_interface = 8 if modern else manifest.get("verified_memory", 0)
         table.request_ledger = manifest.get("request_revision", 1) >= 2
     write(
@@ -502,6 +508,8 @@ def trial(
                       **({"decision_id": f"{seed}.{agent}.{turns[agent]}", "observation": observation}
                          if current else {}))
                 continue
+            if threaded and observation["recent_events"]:
+                inbox[agent].cursor = observation["recent_events"][-1]["inbox_seq"]
             write(
                 "decision",
                 decision_id=f"{seed}.{agent}.{turns[agent]}",
@@ -522,7 +530,7 @@ def trial(
             sent = isinstance(message, str) and bool(message.strip()) and bool(recipients)
             relay = reply.get("relay_of")
             if current and sent and relay is not None:
-                known = {e["message_id"] for e in observation["recent_events"] if "message_id" in e}
+                known = {e["message_id"] for e in [*observation.get("earlier_messages", []), *observation["recent_events"]] if "message_id" in e}
                 if type(relay) is not int or relay not in known:
                     reason_text = "Choose a delivered message ID from your recent events to mark a relay."
                     write("message_rejected", agent=agent, time=clock, reason=reason_text)
@@ -750,7 +758,8 @@ def trial(
             admitting = False
             reason = "sample_complete" if sampled else "horizon" if at_horizon else "wall_deadline"
             if decisions is None or modern:
-                write("admission_closed", decisions=sum(turns), time=clock)
+                write("admission_closed", decisions=sum(turns), time=clock,
+                      **({"unadmitted": late_batch} if threaded and late_batch else {}))
             if not events and not (queue and queue.bookings):
                 break
         if moving:
@@ -816,7 +825,9 @@ def trial(
                 observation["scoring"] = (
                     "One point per correct loose shard. Time earns no points on an incomplete vase."
                 )
-                observation["recent_events"] = inbox[agent][-20:]
+                observation["recent_events"] = inbox[agent].batch() if threaded else inbox[agent][-20:]
+                if threaded:
+                    observation.update(messaging_revision=2, earlier_messages=inbox[agent].earlier_messages())
                 if moving:
                     if current:
                         shown = [q["pair"][0] for q in observation["requests"] if q["kind"] == "request_compare"]
@@ -918,9 +929,10 @@ def trial(
         proposals = team.collect(pending, modern)
         if proposals and math.isfinite(hard_end) and time.monotonic() >= deadline:
             # The simultaneous decision batch missed admission. All wire calls remain in calls.jsonl.
+            late_batch = [getattr(error, "attempt", {}) if error else reply.get("_audit", {})
+                          for _, _, _, _, reply, error in proposals]
             if discarded_attempts is not None:
-                discarded_attempts.extend(getattr(error, "attempt", {}) if error else reply.get("_audit", {})
-                                          for _, _, _, _, reply, error in proposals)
+                discarded_attempts.extend(late_batch)
             continue
         resolve_batch(proposals)
         if modern:

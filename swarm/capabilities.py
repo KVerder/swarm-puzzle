@@ -2,10 +2,13 @@
 
 from collections import defaultdict
 
+from . import messaging
 from .verified_memory import LOCATIONS, ORDERS
 
 
 def capabilities(obs):
+    threaded = obs.get("messaging_revision") == 2
+    pending = obs.get("outgoing_requests", []) if threaded else []
     variants = []
 
     def add(verb, optional=(), **args):
@@ -67,7 +70,7 @@ def capabilities(obs):
     msg = dict(
         to=["all", *neighbours],
         message={"type": "string", "minLength": 1},
-        relay_of=[e["message_id"] for e in obs["recent_events"] if "message_id" in e],
+        relay_of=[e["message_id"] for e in [*obs.get("earlier_messages", []), *obs["recent_events"]] if "message_id" in e],
         disclose=held,
     )
     add("message", optional=("relay_of", "disclose"), **msg)
@@ -75,6 +78,10 @@ def capabilities(obs):
         return {"anyOf": variants}
     if partner:
         add("end_collaboration")
+    elif threaded:
+        for n in neighbours:
+            active = [q for q in pending if q["recipient"] == n and q["kind"] == "request_collaboration"]
+            add("request_collaboration", neighbour=[n], seconds=messaging.durations_except(active))
     else:
         add(
             "request_collaboration",
@@ -85,14 +92,22 @@ def capabilities(obs):
         )
     shards = sorted({f.split(".")[0] for f in held})
     for verb in ("give", "request_give"):
-        add(verb, source=shards, neighbour=neighbours)
+        if threaded and verb == "request_give":
+            for n in neighbours:
+                blocked = {str(q["shard"]) for q in pending if q["kind"] == verb and q["recipient"] == n}
+                add(verb, source=[s for s in shards if s not in blocked], neighbour=[n])
+        else:
+            add(verb, source=shards, neighbour=neighbours)
     reports = obs["inventory_reports"]
     for n in neighbours:
         remote = reports[str(n)]
-        add("request_receive", source=remote["shards"], neighbour=[n])
+        blocked = {str(q["shard"]) for q in pending if q["kind"] == "request_receive" and q["recipient"] == n}
+        add("request_receive", source=[s for s in remote["shards"] if str(s) not in blocked], neighbour=[n])
         for group, faces in sources.items():
             targets = [f for f in held + vase + remote["faces"] if int(f.split(".")[0]) not in group]
-            add("request_compare", optional=("target",), source=faces, neighbour=[n], target=targets)
+            for batch, available, open_ended in messaging.comparison_options(faces, targets, n, pending):
+                add("request_compare", optional=("target",) if open_ended else (),
+                    source=batch, neighbour=[n], target=available)
     for q in obs["requests"]:
         if q["requester"] not in neighbours:
             continue
@@ -110,7 +125,7 @@ def capabilities(obs):
             add(op, request=rid)
     outgoing = [q["request"] for q in obs["outgoing_requests"]]
     add("withdraw", request=outgoing)
-    if not held:
+    if not held or threaded:
         add("wait_for_update", request=outgoing)
     return {"anyOf": variants}
 
@@ -148,6 +163,10 @@ def team_rules(obs):
         " quote(operation,source,target) gives a conditional time estimate for comparison or placement "
         "without making a test. It costs 0.05 seconds. Times can change when pieces move."
     )
+    if obs.get("messaging_revision") == 2:
+        rules += " " + messaging.HISTORY_KEY
+        rules += (" recent_events is your ordered batch since your last successful decision call. "
+                  "earlier_messages keeps previous peer messages available for relay.")
     channel = obs.get("communication", "full")
     if channel == "silent":
         return rules + " All direct communication and exchanges are disabled."
@@ -158,6 +177,11 @@ def team_rules(obs):
     )
     if channel == "messages":
         return rules + " Joint operations and transfers are disabled."
+    wait_rule = (" An open request has a stable ID. Check requests and outgoing_requests for its status. "
+                 "Sending it again is unnecessary. You can act locally, withdraw it, send new information, "
+                 "or explicitly wait_for_update(request) for inbox or vase changes."
+                 if obs.get("messaging_revision") == 2 else
+                 " With no held pieces wait_for_update listens for changes.")
     return (
         rules
         + " You may discuss"
@@ -167,7 +191,7 @@ def team_rules(obs):
             "participants for the next compatible opportunity, even while the requester is busy. "
             "A booking takes 0.05 seconds to register and commits both people until start or cancellation. "
             f"Requests expire after {obs.get('request_lifetime_s', 15):g} simulated seconds. "
-            "withdraw cancels your pending request. With no held pieces wait_for_update listens for changes. "
+            "withdraw cancels your pending request." + wait_rule + " "
             "peer_readings are attributed measurements from other players, separate from your own."
         )
     )

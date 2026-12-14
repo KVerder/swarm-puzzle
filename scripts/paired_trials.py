@@ -147,6 +147,10 @@ def reflection_request(
     if score.get("search_assistance") == "off":
         request["messages"][0]["content"] = (
             "Write a short private future_plan. Avoid specific IDs. Cite completed events for historical claims.")
+    if score.get("messaging_revision") == 2:
+        from swarm.messaging import compact_history
+        feedback["action_history"] = compact_history(feedback["action_history"])
+        request["messages"][1]["content"] = json.dumps(feedback, separators=(",", ":"))
     return request, receipts
 
 

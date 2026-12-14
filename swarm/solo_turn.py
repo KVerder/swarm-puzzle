@@ -60,6 +60,9 @@ def compact_history(history):
 
 
 def model_view(observation):
+    if observation.get("messaging_revision") == 2:
+        from .messaging import compact_history as thread_history
+        return dict(observation, action_history=thread_history(observation["action_history"]))
     if not observation.get("combined_solo_turn"):
         return observation
     return {**{k:v for k,v in observation.items() if k != "price_sheet"},

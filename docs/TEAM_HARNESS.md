@@ -109,3 +109,17 @@ The primary analysis refuses an incomplete block, a mismatched design, any model
 - The current opening diagnostic changes neighbor order, shard labels and available worksheet rows separately. Pass --host for fresh inference. The offline round trip checks legality only. The row audit reports one-based displayed rank, off-page selections, empty pages and disabled worksheets. Choosing a pair displayed at rank one cannot establish that a player consulted the worksheet.
 
 Use fresh held-out pilot blocks to estimate variation and the incidence of failures before choosing a sample size. Prespecify a primary family, degree or interaction contrast. The design compares two graph families at two degrees. It cannot identify an optimal network density.
+
+## Pending requests, inboxes and action history
+
+New team manifests set `messaging_revision=2`. A comparison request identifies its sender, neighbor, source face and optional target face. The request keeps its ID until it closes. The command schema omits its exact duplicate while it is open. The planner also checks for duplicates at admission. A targeted and an open-ended request about the same source are distinct. Transfer requests apply the same rule to the shard and direction. Collaboration requests distinguish durations. Withdraw, decline, expiry or completion releases the corresponding choice. Agents can exchange free-form follow-ups over their existing links.
+
+Each agent gets one chronological inbox batch at its next decision. Every item carries a private sequence number and its simulated delivery time. A burst larger than 20 items survives intact. A failed inference leaves the batch available for retry. Pending incoming and outgoing requests remain visible, and an earlier peer message can still be relayed by ID. A player holding pieces may inspect while awaiting a reply or explicitly subscribe to inbox or vase changes. The existing shared clock advances to completion or expiry while players are subscribed.
+
+The observer retains original commands, timestamps and receipts. Model requests can represent recurring history entries with a template and the original decision and event IDs. The model receives the decoding convention. The auditor expands the history and compares it to the player's observation. Planning and reflection use the same representation, and the private on-disk history is expanded for reading. Replay selects the archived protocol from its manifest.
+
+### Candidate test for action and communication rounds
+
+The current scheduler already freezes observations for simultaneous proposals. A global action phase followed by a global communication phase would add a synchronization barrier. If a message depends on the result of an inspection, a separate post-action inference would also add a model call.
+
+A smaller experiment would give a ready agent **one** inference in which it may choose a physical action, a message, or both. A message chosen from the initial observation can travel immediately on a legal link. An optional instruction to share the resulting measurement can name its recipient in advance and dispatch the recorded reading only after the inspection completes. A failed admission must never generate a measurement. Keep comms-only turns, physical durations, message travel time, recipient consent and per-agent event logs. Compare this option to single-command play on the same fractures. Count actual calls, placements, wall time, simulated time and use of peer evidence. This is a proposed treatment.

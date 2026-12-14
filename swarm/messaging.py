@@ -1,0 +1,98 @@
+"""Public per-player views used by the threaded communication protocol."""
+from collections import defaultdict
+from copy import deepcopy
+import json
+
+
+HISTORY_KEY = ("Receipt templates replace decision_id and event_id with null. Each records row gives the "
+               "template index then those IDs in event order, decision_id first. "
+               "order and start_exceptions_s preserve chronology.")
+
+
+def compact_history(history):
+    if not history["records"]:
+        return history
+    templates, indices, instances = [], {}, []
+    for record in history["records"]:
+        template = deepcopy(record)
+        ids = []
+        for event in template["events"]:
+            for field in ("decision_id", "event_id"):
+                if field in event:
+                    ids.append(event[field])
+                    event[field] = None
+        key = json.dumps(template, sort_keys=True, separators=(",", ":"))
+        if key not in indices:
+            indices[key] = len(templates)
+            templates.append(template)
+        instances.append([indices[key], *ids])
+    if len(templates) == len(instances):
+        return history
+    packed = dict(history, templates=templates, records=instances)
+    if len(json.dumps(packed, separators=(",", ":"))) >= len(json.dumps(history, separators=(",", ":"))):
+        return history
+    return packed
+
+
+def expand_history(history):
+    if "templates" not in history:
+        return history
+    records = []
+    for index, *ids in history["records"]:
+        record = deepcopy(history["templates"][index])
+        values = iter(ids)
+        for event in record["events"]:
+            for field in ("decision_id", "event_id"):
+                if field in event:
+                    event[field] = next(values)
+        if list(values):
+            raise ValueError("extra receipt IDs in compact history")
+        records.append(record)
+    return {**{k: v for k, v in history.items() if k != "templates"}, "records": records}
+
+
+class Inbox(list):
+    """The environment enriches receipts in place, so store delivery times separately."""
+    def __init__(self, now):
+        super().__init__()
+        self.now = now
+        self.times = []
+        self.cursor = 0
+
+    def append(self, item):
+        super().append(item)
+        self.times.append(self.now())
+
+    def batch(self):
+        return [dict(self[i], delivered_at_s=self.times[i], inbox_seq=i + 1)
+                for i in range(self.cursor, len(self))]
+
+    def earlier_messages(self):
+        return [dict(item, inbox_seq=i + 1, delivered_at_s=self.times[i])
+                for i, item in enumerate(self[:self.cursor]) if item.get("type") == "peer_message"]
+
+
+def comparison_options(faces, targets, neighbour, pending):
+    """Partition sources by legal target set, including the independent targetless choice."""
+    blocked = defaultdict(set)
+    for q in pending:
+        if q["kind"] == "request_compare" and q["recipient"] == neighbour:
+            source, *other = q["pair"]
+            blocked[source].add(other[0] if other else None)
+    groups = defaultdict(list)
+    for source in faces:
+        groups[frozenset(blocked[source])].append(source)
+    for excluded, sources in groups.items():
+        yield sources, [t for t in targets if t not in excluded], None not in excluded
+
+
+def durations_except(pending):
+    bounds = sorted({q["seconds"] for q in pending if isinstance(q["seconds"], (int, float))})
+    intervals = [{"type": "number", "exclusiveMinimum": lo, "exclusiveMaximum": hi}
+                 for lo, hi in zip([0, *bounds], bounds)]
+    last = bounds[-1] if bounds else 0
+    if last < 600:
+        intervals.append({"type": "number", "exclusiveMinimum": last, "maximum": 600})
+    if not any(q["seconds"] == "until_ended" for q in pending):
+        intervals.append({"const": "until_ended"})
+    return {"anyOf": intervals}

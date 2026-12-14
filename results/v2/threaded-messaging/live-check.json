@@ -1,0 +1,58 @@
+{
+  "legacy": {
+    "frozen_choice": {
+      "action": "request_compare",
+      "source": "3.1",
+      "neighbour": 1,
+      "target": "9.1"
+    },
+    "score": {
+      "trial": 1,
+      "correct": 0,
+      "total": 7,
+      "decisions": 6,
+      "work_seconds": 0.3,
+      "elapsed_sim_seconds": 0.15,
+      "wall_seconds": 267.412,
+      "stop": "sample_complete",
+      "solve_seconds": null
+    },
+    "actions": [
+      "request_compare",
+      "browse",
+      "request_compare",
+      "request_compare",
+      "request_compare",
+      "request_compare"
+    ],
+    "model_errors": 0
+  },
+  "threaded": {
+    "frozen_choice": {
+      "action": "request_compare",
+      "source": "3.1",
+      "neighbour": 1,
+      "target": "9.1"
+    },
+    "score": {
+      "trial": 1,
+      "correct": 0,
+      "total": 7,
+      "decisions": 6,
+      "work_seconds": 0.967,
+      "elapsed_sim_seconds": 0.817,
+      "wall_seconds": 260.12,
+      "stop": "sample_complete",
+      "solve_seconds": null
+    },
+    "actions": [
+      "request_compare",
+      "browse",
+      "request_compare",
+      "browse",
+      "request_compare",
+      "accept_compare"
+    ],
+    "model_errors": 0
+  }
+}

@@ -420,6 +420,7 @@ class AssemblyTable(TableActions):
         self.structured_receipts = False
         self.private_benches = False
         self.request_ledger = False
+        self.threaded_requests = False
         self.request_interface = 0
         self.agreements = {}
         self.now = 0.0
@@ -503,18 +504,22 @@ class AssemblyTable(TableActions):
         if partner and (
             kind in ("snap", "join", "split", "check", "request_collaboration")
             or (n is not None and n != partner["with"])
-            or (q and q["requester"] != partner["with"])
+            or (q and q["requester"] != partner["with"] and not (self.threaded_requests and kind in ("wait_for_update","withdraw")))
         ):
             raise ValueError("exclusive collaboration active; end it before this action")
         base = dict(kind=kind, agent=agent, participants=[agent], locks=[], duration=0.05)
         if kind in ("follow_request", "wait_for_update"):
-            if held or not q or q["requester"] != agent:
-                raise AdmissionError("choose your own pending request while your bench is empty")
+            if (held and not self.threaded_requests) or not q or q["requester"] != agent:
+                raise AdmissionError("choose your own pending request" if self.threaded_requests else "choose your own pending request while your bench is empty")
             return dict(base, request=rid, notify_on_change=True), True
         if kind == "end_collaboration":
             if not partner:
                 raise ValueError("no active collaboration")
             return dict(base, partner=partner["with"]), True
+        if self.threaded_requests and kind in ("request_receive", "request_give"):
+            for pending in self.requests.values():
+                if (pending["kind"], pending["requester"], pending["recipient"], str(pending.get("shard"))) == (kind, agent, n, a):
+                    raise AdmissionError(f"Request {pending['request']} is already open")
         if kind in ("request_compare", "request_collaboration"):
             if n not in self.neighbours[agent] or type(n) is not int:
                 raise ValueError("choose a connected neighbour")
@@ -557,6 +562,8 @@ class AssemblyTable(TableActions):
                     raise ValueError("same request already pending with this neighbour")
                 if pending.get("seconds") != event.get("seconds"):
                     continue
+                if self.threaded_requests:
+                    raise AdmissionError(f"Request {pending['request']} is already open")
                 event.pop("request_kind")
                 event.update(request=pending["request"], reminder=True)
                 return event, True

@@ -29,6 +29,7 @@ def record_game_reference(group, agent, iteration, reflection_feedback):
     history = folder / "history"
     history.mkdir(parents=True, exist_ok=True)
     (folder / "README.md").write_text(reflection_feedback["mechanics"])
+    from .messaging import expand_history
     (history / f"game-{iteration:02}.json").write_text(
-        json.dumps(reflection_feedback["action_history"], indent=2) + "\n"
+        json.dumps(expand_history(reflection_feedback["action_history"]), indent=2) + "\n"
     )

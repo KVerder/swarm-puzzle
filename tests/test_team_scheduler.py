@@ -270,8 +270,9 @@ def test_joint_start_and_bilateral_status(play, verb):
     (joint,) = [r for r in rows if r["type"] == "completed" and r["kind"].startswith("accept_")]
     assert joint["participants"] == [0, 1]
     for a in (0, 1):
-        view = [r["observation"] for r in rows if r["type"] == "decision" and r["agent"] == a][-1]
-        assert any(e.get("status") == "completed" for e in view["recent_events"])
+        updates = [e for r in rows if r["type"] == "decision" and r["agent"] == a
+                   for e in r["observation"]["recent_events"]]
+        assert sum(e.get("status") == "completed" for e in updates) == 1
 
 
 def test_inventory_change_while_acceptance_queued(play):
@@ -471,3 +472,126 @@ def test_correct_snap_scores_only_when_motion_finishes(play, pz16, tmp_path):
         path.write_text("".join(json.dumps(row) + "\n" for row in records))
         counts, pending = audit_trial(path)
         assert pending == 0 and counts["snap_completed"] == expected
+
+
+def test_open_comparison_masks_only_exact_duplicate_until_closed(play):
+    def policy(o, t):
+        bare = dict(request(o))
+        targeted = dict(bare)
+        del bare["target"]
+        if not o["agent"]:
+            schema = reply_schema(o)
+            if t == 0:
+                return bare
+            if t == 1:
+                assert not valid_command(bare, schema) and valid_command(targeted, schema)
+                return targeted
+            if t == 2:
+                assert len(o["outgoing_requests"]) == 2
+                assert not valid_command(bare, schema) and not valid_command(targeted, schema)
+                assert valid_command(inspect(o), schema)
+                return dict(action="withdraw", request=o["outgoing_requests"][0]["request"])
+            assert valid_command(bare, schema) and not valid_command(targeted, schema)
+            return bare
+        return browse()
+
+    rows = play(policy, turns=4)
+    requests = [e for e in rows if e["type"] == "completed" and e["kind"] == "request_compare"]
+    assert len(requests) == len({e["request"] for e in requests}) == 3
+    assert not any(e.get("reminder") for e in rows)
+
+
+def test_inbox_batch_and_relay_of_previously_seen_message(play):
+    def policy(o, t):
+        if t == 2 and o["agent"] == 1:
+            old = o["earlier_messages"][0]
+            assert old["text"] == "Hello"
+            assert all(e.get("message_id") != old["message_id"] for e in o["recent_events"])
+            return dict(message(o), relay_of=old["message_id"])
+        return message(o)
+
+    rows = play(policy, turns=3)
+    assert any(e["type"]=="completed" and "relay_of" in e for e in rows)
+    for a in (0,1):
+        deliveries = [item for e in rows if e["type"]=="decision" and e["agent"]==a
+                      for item in e["observation"]["recent_events"]]
+        assert [d["inbox_seq"] for d in deliveries] == list(range(1, len(deliveries)+1))
+        assert all(item["delivered_at_s"] <= e["time"] for e in rows if e["type"]=="decision"
+                   for item in e["observation"]["recent_events"])
+
+
+def test_wait_with_shards_wakes_on_expiry(play):
+    def policy(o, t):
+        if not o["agent"] and t == 0:
+            return request(o)
+        if not o["agent"] and t == 1:
+            assert o["held"]
+            return dict(action="wait_for_update", request=o["outgoing_requests"][0]["request"])
+        return browse()
+
+    rows = play(policy, turns=3, request_lifetime_s=0.5)
+    assert any(e["type"] == "notification" and e["agent"] == 0 for e in rows)
+    assert any(e["type"] == "request_status" and e["status"] == "expired" for e in rows)
+
+
+def test_history_templates_retain_every_receipt():
+    from swarm.messaging import compact_history, expand_history
+    record = lambda i: {"command":{"action":"message"},"events":[{"decision_id":f"0.1.{i}","event_id":i,
+                                                                   "text":"Same message"}]}
+    history = {"turns":3, "records":[record(i) for i in range(3)],"order":[[0,1],[1,1],[2,1]],
+               "start_exceptions_s":[[1,0.05]]}
+    compact = compact_history(history)
+    assert len(compact["templates"]) == 1
+    assert expand_history(compact) == history
+
+
+def test_inbox_retains_a_burst_until_read():
+    from swarm.messaging import Inbox
+
+    now = 1.0
+    inbox = Inbox(lambda: now)
+    for i in range(24):
+        inbox.append({"type":"peer_message", "message_id":i, "text":"A"})
+    first = inbox.batch()
+    assert len(first) == 24
+    assert inbox.batch() == first
+    inbox.cursor = first[-1]["inbox_seq"]
+    now = 1.5
+    inbox.append({"type":"request_status", "request":8, "status":"expired"})
+    assert inbox.batch() == [{"type":"request_status", "request":8, "status":"expired",
+                              "inbox_seq":25, "delivered_at_s":1.5}]
+    assert [m["message_id"] for m in inbox.earlier_messages()] == list(range(24))
+
+
+def test_collaboration_duplicate_preserves_other_durations(play):
+    def policy(o, t):
+        if o["agent"]:
+            return browse()
+        cmd = dict(action="request_collaboration", neighbour=1, seconds=5)
+        if t:
+            schema = reply_schema(o)
+            assert not valid_command(cmd, schema)
+            for duration in (4.999, 5.001, 600, "until_ended"):
+                assert valid_command(dict(cmd, seconds=duration), schema)
+            return browse()
+        return cmd
+
+    play(policy, turns=2)
+
+
+def test_pending_thread_is_scoped_to_one_neighbor(play):
+    def policy(o, t):
+        if o["agent"]:
+            return browse()
+        command = dict(action="request_compare", neighbour=1, source=o["held"][0][0])
+        if t:
+            schema = reply_schema(o)
+            assert not valid_command(command, schema)
+            command["neighbour"] = 2
+            assert valid_command(command, schema)
+        return command
+
+    rows = play(policy, turns=2, players=3, graph_edges=[[0,1],[0,2]])
+    sent = [e for e in rows if e["type"] == "completed" and e["kind"] == "request_compare"]
+    assert [e["recipient"] for e in sent] == [1,2]
+    assert sent[0]["request"] != sent[1]["request"]

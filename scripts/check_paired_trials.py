@@ -176,9 +176,13 @@ def verify_choice(row):
         schema = routed_schema(obs, schema)
     elif request != pilot.decision_request(obs):
         raise ValueError("decision request differs from expected model, options or messages")
+    wire = json.loads(request["messages"][1]["content"])
+    if obs.get("messaging_revision") == 2:
+        from swarm.messaging import expand_history
+        wire["action_history"] = expand_history(wire["action_history"])
     if (schema != request["format"] or not valid_command(raw, schema)
             or request["messages"][0]["content"] != rules_for(obs)
-            or json.loads(request["messages"][1]["content"]) != obs):
+            or wire != obs):
         raise ValueError("model-facing schema, prompt or reply differs")
     command = decode_routed(raw, obs) if routed else raw
     if command != {k:v for k,v in row["reply"].items() if k!="_audit"}:
@@ -245,6 +249,8 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("scheduler_revision") == 2:
                     expected_fields.update(("capability_revision","communication","fit_noise","request_lifetime_s",
                                             "search_assistance","model_seed","peer_readings"))
+                    if meta.get("messaging_revision") == 2:
+                        expected_fields.update(("messaging_revision", "earlier_messages"))
                     if meta["search_assistance"] == "optional":
                         expected_fields.add("page")
                     if meta.get("verified_memory"):
@@ -425,6 +431,7 @@ def replay(log, asset, public, notes, previous_header):
                     manifest=meta,
                     sample_turns=meta.get("proposal_limit", original[-1]["decisions"]
                                           if original[-1]["stop"] == "sample_complete" else None),
+                    replay_unadmitted=next((r.get("unadmitted", []) for r in original if r["type"]=="admission_closed"), []),
                     replay_wall_stop=next((r["decisions"] for r in original if r["type"]=="admission_closed"), None),
                 )
         finally:

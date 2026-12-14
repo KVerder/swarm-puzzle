@@ -74,6 +74,7 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
         ledger.append(json.dumps(dict(iteration=n, seed=3, digest=digest(data.read_bytes()))))
     (root / "fractures.jsonl").write_text("\n".join(ledger))
     errors = {0}
+    reflection_timeouts = [True]
 
     def backend(req, timeout):
         if isinstance(req, str):
@@ -84,6 +85,9 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
             body = json.loads(req.data)
             view = json.loads(body["messages"][1]["content"])
             if "team_score" in view:
+                if view.get("phase") == "after" and reflection_timeouts:
+                    reflection_timeouts.pop()
+                    raise TimeoutError("reflection timeout")
                 choice = dict(
                     worksheet_order="inventory order",
                     search_location="both locations",
@@ -129,5 +133,8 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
             [p["strategy"] for p in plans],
             None,
         )
+    assert not reflection_timeouts
+    assert sum(len(p.get("previous_attempts", [])) for p in json.loads(
+        (out / "strategy-01.json").read_text())) == 1
     assert any(e["state"] == "failed" for e in rows(out / "calls.jsonl"))
     assert "Ask a neighbour" in read_verified_skills(out, range(2), rows(out / "scores.jsonl"))[0]

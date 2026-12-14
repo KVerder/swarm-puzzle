@@ -12,6 +12,7 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
         raise ValueError("invalid request lifetime")
     return dict(
         scheduler_revision=2,
+        messaging_revision=2,
         capability_revision=2,
         notebook_revision=2,
         search_assistance=assistance,
@@ -161,7 +162,7 @@ def planning_goal(meta, size, neighbours):
     """Public, reproducible team instructions. No answer files or hidden graph edges."""
     from .assembly_protocol import GOAL, SINGLE_GOAL, team_goal
 
-    goal = {key: meta[key] for key in protocol()}
+    goal = {key: meta[key] for key in protocol() if key != "messaging_revision" or key in meta}
     goal.update(
         action_history_revision=1,
         action_contract_revision=1,
