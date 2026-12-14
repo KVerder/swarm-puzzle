@@ -917,7 +917,8 @@ def trial(
                 observation.update(capability_revision=2, model_seed=config.get("model_seed", 42), search_assistance=config["search_assistance"],
                                    communication=config["communication"], fit_noise=noise_bound,
                                    request_lifetime_s=queue.lifetime,
-                                   peer_readings=[e for e in inbox[agent] if e.get("type") == "comparison_result"])
+                                   peer_readings=inbox[agent].readings() if threaded else
+                                   [e for e in inbox[agent] if e.get("type") == "comparison_result"])
                 if config.get("interface_revision") == 3:
                     observation["interface_revision"] = 3
                     if config.get("proposal_limit") is not None:

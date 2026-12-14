@@ -274,3 +274,29 @@ def test_control_plans_are_distinct_only_on_new_interface():
     assert study.control_plan({"policy": "first"}) == study.PLAN
     assert study.control_plan({"policy": "first", "interface_revision": 3}) != study.PLAN
     assert study.control_plan({"policy": "dimensions", "interface_revision": 3}) == study.PLAN
+
+
+def test_concurrency_benchmark_uses_frozen_public_packets(puzzle, tmp_path, monkeypatch):
+    from scripts import benchmark_team
+
+    _, folder = mock_play(puzzle, tmp_path, monkeypatch, cap=10)
+    obs = benchmark_team.observations(folder / "trial.jsonl", 4)
+    original = deepcopy(obs)
+
+    def serve(request, timeout):
+        body = json.loads(request.data)
+        view = json.loads(body["messages"][1]["content"])
+        assert "private_hashes" not in view
+        reply = dict(action="message", to="all", message="hello")
+        packet = dict(message=dict(content=json.dumps(reply)), prompt_eval_count=110, eval_count=8,
+                      prompt_eval_cached_count=5, prompt_eval_duration=250000000, eval_duration=500000000)
+        return io.BytesIO(json.dumps(packet).encode())
+
+    monkeypatch.setattr(pilot, "urlopen", serve)
+    path = tmp_path / "bench.jsonl"
+    for width in (1, 2, 4):
+        data = benchmark_team.measure("http://mock.invalid", obs, width, path, str(width), 35)
+        assert data["summed_prefill_s"] == 1 and data["summed_decode_s"] == 2
+        assert data["prompt_tokens"] == 440 and data["cached_tokens"] == 20
+        assert data["actions"] == {"message": 4} and not data["failures"]
+    assert obs == original and len(rows(path)) == 24

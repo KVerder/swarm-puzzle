@@ -58,6 +58,9 @@ class Inbox(list):
         self.now = now
         self.times = []
         self.cursor = 0
+        self._indexed = 0
+        self._messages = []
+        self._readings = []
 
     def append(self, item):
         super().append(item)
@@ -67,9 +70,25 @@ class Inbox(list):
         return [dict(self[i], delivered_at_s=self.times[i], inbox_seq=i + 1)
                 for i in range(self.cursor, len(self))]
 
+    def _index(self):
+        # The completion handler can turn an untyped delivery into a reading
+        # in place. Index only at observation time, after that handler returns.
+        for i in range(self._indexed, len(self)):
+            item = self[i]
+            if item.get("type") == "peer_message":
+                self._messages.append(i)
+            elif item.get("type") == "comparison_result":
+                self._readings.append(item)
+        self._indexed = len(self)
+
     def earlier_messages(self):
-        return [dict(item, inbox_seq=i + 1, delivered_at_s=self.times[i])
-                for i, item in enumerate(self[:self.cursor]) if item.get("type") == "peer_message"]
+        self._index()
+        return [dict(self[i], inbox_seq=i + 1, delivered_at_s=self.times[i])
+                for i in self._messages if i < self.cursor]
+
+    def readings(self):
+        self._index()
+        return self._readings.copy()
 
 
 def comparison_options(faces, targets, neighbour, pending):

@@ -44,7 +44,10 @@ def check_identity(folder, header, asset, public):
                 del profile["messaging_revision"]
             settings = dict(settings, protocol=profile)
         else:
-            profile = team.matched_profile(settings["assistance"], settings.get("notebook_revision", 2))
+            revision = settings.get("notebook_revision", settings["protocol"]["notebook_revision"])
+            if revision not in (2, 3):
+                raise ValueError("unsupported notebook revision")
+            profile = team.matched_profile(settings["assistance"], revision)
             previous = {k: v for k, v in profile.items() if k != "interface_revision"}
             if settings["protocol"] not in (profile, previous):
                 raise ValueError("unsupported study protocol")

@@ -96,7 +96,7 @@ def trial_manifest(args, cell, entry, study_hash):
     horizon = getattr(args, "horizon", None)
     profile = getattr(args, "protocol", None)
     if profile is None:
-        profile = team.matched_profile(args.assistance, getattr(args, "notebook_revision", 2))
+        profile = team.matched_profile(args.assistance, getattr(args, "notebook_revision", 3))
     objective = (
         "Maximize the number of correctly attached loose pieces by the end of the team's "
         f"{args.proposals} decision budget."
@@ -393,7 +393,7 @@ def run(args):
             cells=design,
             fixtures=fixtures[: args.blocks],
             policy=args.policy,
-            notebook_revision=getattr(args, "notebook_revision", 2),
+            notebook_revision=getattr(args, "notebook_revision", 3),
             assistance=args.assistance,
             proposals=args.proposals,
             per_agent=getattr(args, "per_agent", None),

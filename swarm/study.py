@@ -49,7 +49,7 @@ def identity(settings):
 def pin(path, settings, resume=False):
     if "cells" in settings:
         from .team import matched_profile
-        profile = matched_profile(settings["assistance"], settings.get("notebook_revision", 2))
+        profile = matched_profile(settings["assistance"], settings.get("notebook_revision", 3))
         settings = dict(settings, protocol=profile)
     data = json.dumps(identity(settings), sort_keys=True, indent=2)
     if resume:

@@ -77,7 +77,9 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
     reflection_timeouts = [True]
 
     def backend(req, timeout):
-        if isinstance(req, str):
+        if isinstance(req, str) and req.endswith("/api/version"):
+            packet = {"version": "test-server"}
+        elif isinstance(req, str):
             packet = dict(models=[dict(name=pilot.MODEL, digest=pilot.MODEL_ID, size=1, details={})])
         elif req.full_url.endswith("/show"):
             packet = {"model_info": {"general.parameter_count": 1}}
@@ -91,7 +93,7 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
                 choice = dict(
                     worksheet_order="inventory order",
                     search_location="both locations",
-                    test_at_or_above=0.7,
+                    test_at_or_above="0.7",
                     future_plan="Ask a neighbour before a long move.",
                 )
                 if "cite_events" in body["format"]["properties"]:
@@ -133,6 +135,7 @@ def test_model_adapter_and_series_resume(pz16, tmp_path, monkeypatch):
             [p["strategy"] for p in plans],
             None,
         )
+    assert json.loads((out / "model.json").read_bytes())["ollama_version"] == "test-server"
     assert not reflection_timeouts
     assert sum(len(p.get("previous_attempts", [])) for p in json.loads(
         (out / "strategy-01.json").read_text())) == 1

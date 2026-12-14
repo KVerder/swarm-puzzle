@@ -8,7 +8,12 @@ test ! -e "$3"
 export PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0
 export OLLAMA_HOST=127.0.0.1:11438
 iterations=$(.venv/bin/python -c 'import json,sys; from swarm.experiment import Experiment; print(Experiment(**json.load(open(sys.argv[1]))).iterations)' "$4")
-if [ "$iterations" -gt 1 ]; then
+if [ -n "${SWARM_OLLAMA_SLOTS:-}" ]; then
+    case "$SWARM_OLLAMA_SLOTS" in
+        1|2|4) OLLAMA_NUM_PARALLEL=$SWARM_OLLAMA_SLOTS ;;
+        *) echo "SWARM_OLLAMA_SLOTS must be 1, 2 or 4" >&2; exit 1 ;;
+    esac
+elif [ "$iterations" -gt 1 ]; then
     OLLAMA_NUM_PARALLEL=1
 else
     OLLAMA_NUM_PARALLEL=$(.venv/bin/python -c 'import json,sys; from swarm.experiment import Experiment; print(min(10,Experiment(**json.load(open(sys.argv[1]))).agents))' "$4")

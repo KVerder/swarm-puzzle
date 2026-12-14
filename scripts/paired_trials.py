@@ -199,6 +199,8 @@ def record_model(host, root, *, resume=False):
         info = json.load(response)["model_info"]
     metadata = {k: model[k] for k in ("name", "digest", "size", "details")}
     metadata["parameter_count"] = info["general.parameter_count"]
+    with urlopen(host + "/api/version", timeout=15) as response:
+        metadata["ollama_version"] = json.load(response)["version"]
     path = root / "model.json"
     if resume:
         if json.loads(path.read_text()) != metadata:

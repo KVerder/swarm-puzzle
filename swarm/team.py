@@ -25,7 +25,7 @@ def protocol(*, assistance="optional", communication="full", lifetime=15.0):
 
 def current_protocol(**options):
     """Explicit opt-in for new games. Keep the historical protocol replayable."""
-    return dict(protocol(**options), admission_revision=2, interface_revision=3)
+    return dict(protocol(**options), admission_revision=2, interface_revision=3, notebook_revision=3)
 
 
 def matched_profile(assistance, notebook_revision):

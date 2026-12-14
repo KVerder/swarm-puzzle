@@ -2,6 +2,39 @@
 
 This update follows the [review of the original five games](HARNESS_REVIEW_V2.md) and the [source review](HARNESS_SOURCES.md). New team diagnostics, the team workbench and the natural-summary paired team experiment use the revised protocol. Historical records select their old interface through their manifests. The separate solo experiment uses its existing price and approval protocol.
 
+## Interface revision 3 and admission revision 2
+
+New matched trials pin the resolved team protocol in study.json. The messaging revision
+controls request threading. The interface revision separately controls task wording,
+navigation and prompt ordering. Earlier matched logs retain their original manifest shape.
+Before explicit protocol pins, the recorded source inventory distinguishes studies made
+before and after the threaded messaging module appeared. Retain study.json with the logs.
+
+- A player without links gets a local plan and local commands. Silent players can still
+  observe neighbour identities unless the study enables `--blind-silent`.
+- Each player sees the same remaining shared proposal allowance at the beginning of an
+  epoch, including that epoch. The scheduler retains the seeded partial last batch.
+- The worksheet opens at the selected plan. Its source counts bound valid zero-based
+  offsets for each candidate source. A browse must change a setting or offset. Different
+  settings can still produce the same visible rows. The harness never executes a
+  measurement or placement on a player's behalf.
+- Timed collaboration durations are whole seconds from 1 to 600. An open-ended agreement
+  remains available. This changes the allowed actions compared with fractional durations
+  in older contracts. The [grammar converter](https://github.com/ollama/ollama/blob/v0.11.10/llama/llama.cpp/common/json-schema-to-grammar.cpp#L906-L934)
+  illustrates why integer intervals are safer to constrain. Python validates every reply.
+- Stable content comes first in each user message. Dynamic time, history and remaining
+  budget come last. History templates remain reversible and incoming evidence remains
+  available across turns. The full observer log stays separate. Long games can still fill
+  a context window. Keep checking maximum prompt size and failed calls.
+- A batch must return before the real deadline. At equality or later, none of its
+  proposals count. Queued workers skip expired calls. Wire attempts already issued are
+  recorded, metered and replay-checked against the frozen observation. This rule governs
+  admission. Draining admitted physical events and closing the server may take longer.
+- The workbench checks the full fixture set once and rebinds the active fixture against
+  pinned hashes on subsequent games. Its two-clock mode starts the wall window just before
+  planning. With no shared physical limit, the decision window follows planning.
+  Preflight, planning, gameplay and reflection times are reported separately.
+
 ## What is a regression case?
 
 A regression case preserves a specific failure as a repeatable test. For example, two players exchange comparison requests. One accepts and the other sends a message at the same simulated moment. If a message is rejected, the recipient must never receive it. The test exercises different resolution orders without needing a GPU. It accepts any valid outcome that respects that invariant.
@@ -44,7 +77,7 @@ PUBLIC=runs/matched-fixtures
 .venv/bin/python scripts/network_study.py "$PUBLIC" "$PRIVATE" runs/control --blocks 2 --proposals 183 --policy first
 ```
 
-Use --policy uniform for a seeded random worksheet control. The dimensions policy computes an independent nearest-dimensions view from public observations, even with --assistance off. It shares the first-row rule under the default settings. First and uniform require suggestions. For the model, select --policy model and point --host at a separately running isolated Ollama server with the pinned model. Use scripts/isolated_ollama.sh with a dedicated loopback port and a read-only model store. The model receives its private plan for a single fresh attempt. The matched runner does not carry plans across cells.
+Use --policy uniform for a seeded random worksheet control. The dimensions policy ranks public observations by dimension differences, even with --assistance off. In revision 3 the first policy uses inventory order. Earlier versions used the same dimensions ranking for both policies. First and uniform require suggestions. For the model, select --policy model and point --host at a separately running isolated Ollama server with the pinned model. Use scripts/isolated_ollama.sh with a dedicated loopback port and a read-only model store. The model receives its private plan for a single fresh attempt. The matched runner does not carry plans across cells.
 
 A proposal cap includes attempts that fail to decode and rejected commands. A seeded subset of available agents fills the final partial batch. The independent --seconds wall limit still applies. With no budget option, wall admission defines the experiment. Actions already admitted drain. Keep the budget regimes in different output directories. The program refuses paired analysis when a capped arm is cut short. A complete solve can end early. Check per-actor opportunities, errors and pending work as well as endpoint scores.
 
@@ -52,7 +85,7 @@ Compare messages-only with silent for the incremental value of messages under sh
 
 ## Initial offline verification before the study safeguards
 
-The first-row control ignored all graph-local interaction. Across two fractures at 57 decisions, each set of twelve cells produced one identical final state per fracture. Neither block made an attachment. At 183 decisions on the first fracture, each of the twelve cells made one attachment and ended at 7.297 simulated seconds. One replay independently checked 172 inspection returns, one correct snap and ten rejected attempts. This is a consistency test with low progress. It cannot measure intelligent coordination, model skill or the effect of topology. No live model measurements are reported here.
+The historical first-row control, equivalent to the current dimensions policy, ignored all graph-local interaction. Across two fractures at 57 decisions, each set of twelve cells produced one identical final state per fracture. Neither block made an attachment. At 183 decisions on the first fracture, each of the twelve cells made one attachment and ended at 7.297 simulated seconds. One replay independently checked 172 inspection returns, one correct snap and ten rejected attempts. This is a consistency test with low progress. It cannot measure intelligent coordination, model skill or the effect of topology. No live model measurements are reported here.
 
 The physical implementation and logical study share the motion speed law. The logical model uses exact placement checks, conditional returns, and a designated mover for joint comparisons. Pose and cost checks are useful regression tests. Physical equivalence to unconstrained assembly has not been demonstrated. Benchmark before making claims about real-world handling times.
 

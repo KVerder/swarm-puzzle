@@ -1,6 +1,6 @@
 # Swarm puzzle
 
-[Current team protocol and matched network runner](docs/TEAM_HARNESS.md) · [Agent harness sources](docs/HARNESS_SOURCES.md)
+[Current team protocol and matched network runner](docs/TEAM_HARNESS.md) · [Agent harness sources](docs/HARNESS_SOURCES.md) · [Performance measurements and test protocol](docs/TEAM_PERFORMANCE.md)
 
 LLM agent swarms on static communication networks reassemble a broken 3D vase. The experiment measures how network topology (ring, small-world, scale-free, random, complete) affects the speed, token cost and quality of collective problem-solving.
 
@@ -69,7 +69,7 @@ Earlier protocols remain available for historical replay. [Previous three-agent 
 ## Setup
 ```bash
 uv sync
-uv run pytest            # ~125 tests, ~3 min
+uv run pytest
 ```
 
 ## Use
