@@ -208,14 +208,15 @@ def render(folder, asset, workers):
     header, final = records[0], {**records[-1], **scores[-1]}
     final["series_count"] = len(scores)
     fps = 60
+    world_seed = (header.get("manifest") or {}).get("world_seed", header["trial"] - 1)
     scene = {
         "puzzle_dir": str(asset),
         "vase_path": "polyhaven-antique-ceramic-vase-01.glb",
         "n_agents": header["agents"],
         "edges": header["edges"],
-        "seed": header["trial"] - 1,
+        "seed": world_seed,
         "ownership": {int(k): v for k, v in header["ownership"].items()},
-        "physics": vars(PhysicsConfig(seed=header["trial"] - 1)),
+        "physics": vars(PhysicsConfig(seed=world_seed)),
         "size": (960, 432),
     }
     frames = snapshots(

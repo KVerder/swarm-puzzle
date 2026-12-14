@@ -8,13 +8,16 @@ import json
 import mimetypes
 from pathlib import Path
 import subprocess
+import sys
 import threading
+import webbrowser
 import uuid
 
 from swarm.experiment import Experiment
 
 REPO = Path(__file__).resolve().parents[1]
 FILMS = {
+    "ring-45": ("Ten Mistrals · 45 pieces · game five", "ten-agent-ring-45-five/final-trial.mp4"),
     "receipt-solo": ("One Mistral · five-game final", "receipt-search/five-solo/final-trial.mp4"),
     "receipt-duo": ("Two Mistrals · same final fracture", "receipt-search/two-follow/final-trial.mp4"),
     "solo-quoted": ("One Mistral · cost quotes and full history", "solo-five-quoted/final-trial.mp4"),
@@ -48,15 +51,13 @@ class Workbench:
             config_path = self.output / f"{name}.json"
             config_path.write_text(json.dumps(asdict(config), indent=2))
             folder = self.output / name
+            if self.fixtures is None or config.puzzle_seed is not None:
+                argv = [sys.executable, "-m", "scripts.workbench_fixtures"]
+            else:
+                argv = [str(REPO / "scripts/run_diagnostic.sh"), str(self.fixtures), str(self.private)]
             with (self.output / f"{name}.log").open("x") as log:
                 self.process = subprocess.Popen(
-                    [
-                        str(REPO / "scripts/run_diagnostic.sh"),
-                        str(self.fixtures),
-                        str(self.private),
-                        str(folder),
-                        str(config_path),
-                    ],
+                    [*argv, str(folder), str(config_path)],
                     cwd=REPO,
                     stdout=log,
                     stderr=subprocess.STDOUT,
@@ -226,14 +227,25 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("fixtures", type=Path)
-    p.add_argument("private", type=Path)
+    p.add_argument("fixtures", type=Path, nargs="?")
+    p.add_argument("private", type=Path, nargs="?")
+    p.add_argument("--open", action=argparse.BooleanOptionalAction, default=False, help="open the browser on startup")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--output", type=Path, default=REPO / "runs/workbench")
     args = p.parse_args()
+    if bool(args.fixtures) != bool(args.private):
+        p.error("supply both fixture directories, or omit both for automatic setup")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.app = Workbench(
-        args.fixtures.resolve(), args.private.resolve(), args.output.resolve()
+        args.fixtures and args.fixtures.resolve(), args.private and args.private.resolve(), args.output.resolve()
     )
-    print(f"http://127.0.0.1:{server.server_port}", flush=True)
-    server.serve_forever()
+    url = f"http://127.0.0.1:{server.server_port}"
+    print(url, flush=True)
+    if args.open:
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

@@ -300,11 +300,12 @@ def trial(
     if not 0 <= noise_bound <= 1:
         raise ValueError("invalid fit noise")
     config = manifest or {}
+    world_seed = config.get("world_seed", seed)
     modern = config.get("scheduler_revision") == 2
     if modern and not (config.get("full_actions") and config.get("action_contract_revision")
                        and config.get("motion_revision", 1) >= 3 and config.get("request_revision", 1) >= 2):
         raise ValueError("queued scheduling needs moving actions and a request ledger")
-    rng = random.Random(config.get("deal_seed", seed))
+    rng = random.Random(config.get("deal_seed", world_seed))
     placed = set(public["anchors"])
     shards = [shard for shard in range(public["shards"]) if shard not in placed]
     rng.shuffle(shards)
@@ -314,10 +315,10 @@ def trial(
         raise ValueError("deal and seat assignments must be permutations")
     owner = {shard: roles[i % count] for i, shard in enumerate(shards)}
     hands, initial = station_layout(count, {s: seats[a] for s,a in owner.items()},
-                                    config.get("pose_seed", seed), geometry)
+                                    config.get("pose_seed", world_seed), geometry)
     hands = {a: hands[seats[a]] for a in ids}
     if modern:
-        rng = random.Random(config.get("tie_seed", seed))
+        rng = random.Random(config.get("tie_seed", world_seed))
     descriptors = public["faces"]
     shard_of = {face: int(face.split(".")[0]) for face in descriptors}
     neighbours = {i: sorted({(i - 1) % count, (i + 1) % count} - {i}) for i in range(count)}
@@ -427,7 +428,7 @@ def trial(
         shard, idx = map(int, face.split("."))
         desc = descriptors[face]
         area, perimeter = perceived_dimensions(
-            config.get("noise_seed", seed), agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
+            config.get("noise_seed", world_seed), agent, shard, idx, desc["area_cm2"], desc["perimeter_cm"], size_noise
         )
         return [face, area, perimeter]
 
@@ -747,7 +748,7 @@ def trial(
         pending = []
         order = list(range(count))
         if modern and sample_turns is not None and sample_turns-sum(turns) < count:
-            random.Random(f"{config.get('tie_seed',seed)}-{sum(turns)}").shuffle(order)
+            random.Random(f"{config.get('tie_seed',world_seed)}-{sum(turns)}").shuffle(order)
         for agent in order:
             if modern and sample_turns is not None and sum(turns)+len(pending)>=sample_turns:
                 break
@@ -948,7 +949,7 @@ def trial(
                         if pair not in clean_scores:
                             clean_scores[pair] = boundary_score(descriptors, geometry, *pair)
                         clean = clean_scores[pair]
-                    clean, reported = fit_reading(descriptors, config.get("noise_seed", seed), viewer, a, b, clean=clean, noise_bound=noise_bound)
+                    clean, reported = fit_reading(descriptors, config.get("noise_seed", world_seed), viewer, a, b, clean=clean, noise_bound=noise_bound)
                     write(
                         "measurement",
                         agent=viewer,
@@ -992,7 +993,7 @@ def trial(
                 continue
             a, b = event["pair"]
             if event["kind"] == "fit":
-                clean, result = fit_reading(descriptors, seed, agent, a, b)
+                clean, result = fit_reading(descriptors, world_seed, agent, a, b)
                 write(
                     "measurement",
                     agent=agent,

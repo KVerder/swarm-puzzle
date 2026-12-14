@@ -17,12 +17,16 @@ class Experiment:
     fit_noise: float = 0.1
     fracture: int = 10
     decision_seconds: int = 100
+    puzzle_seed: int | None = None
     communication: str = "full"
     search_assistance: str = "optional"
 
     def __post_init__(self):
         from .team import protocol
         protocol(assistance=self.search_assistance, communication=self.communication)
+        if self.puzzle_seed is not None and (type(self.puzzle_seed) is not int or not 0 <= self.puzzle_seed < 2**32):
+            raise ValueError("puzzle_seed must be an integer from 0 to 4294967295")
+
         for name, low, high in (
             ("agents", 1, 100),
             ("fracture", 1, 10),

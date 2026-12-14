@@ -1,0 +1,12 @@
+#!/bin/sh
+# Start the local workbench from this checkout.
+set -eu
+cd "$(dirname "$0")"
+if command -v uv >/dev/null 2>&1; then
+    exec uv run --locked python -m scripts.workbench --open "$@"
+fi
+if [ -x .venv/bin/python ]; then
+    exec .venv/bin/python -m scripts.workbench --open "$@"
+fi
+echo "Install uv, then run ./gui again." >&2
+exit 1

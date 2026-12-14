@@ -63,3 +63,36 @@ def test_solo_instructions_distinguish_exact_rejection_from_command_cancellation
         assert "permanently rules out that exact pair of faces" in text
         assert "rejection before testing gives no verdict" in text
     assert "Choose the exact test" not in solo_manual(3)
+
+
+def test_puzzle_and_network_seed_are_independent():
+    from dataclasses import replace
+
+    base = Experiment(agents=12, graph="random_edges", density=0.4, seed=11, puzzle_seed=0)
+    assert replace(base, puzzle_seed=4294967295).preview()["edges"] == base.preview()["edges"]
+    assert replace(base, seed=12).preview()["edges"] != base.preview()["edges"]
+    for invalid in (-1, 0.5, True, 2**32):
+        with pytest.raises(ValueError, match="puzzle_seed"):
+            replace(base, puzzle_seed=invalid)
+
+
+def test_managed_seed_cache_publishes_only_complete_bundles(tmp_path, monkeypatch):
+    from scripts import workbench_fixtures as fixtures
+
+    attempts = []
+    def prepare(public, private, seed_base, count, **options):
+        attempts.append((seed_base, count, options))
+        private.mkdir(parents=True)
+        if len(attempts) == 1:
+            raise ValueError("incomplete fracture")
+        public.mkdir()
+        (public / "fractures.jsonl").write_text("complete")
+
+    monkeypatch.setattr(fixtures, "prepare_fractures", prepare)
+    cache = tmp_path / "cache"
+    with pytest.raises(ValueError):
+        fixtures.fixture_bundle(cache, 0)
+    assert not (cache / "seed-0").exists()
+    bundle = fixtures.fixture_bundle(cache, 0)
+    assert fixtures.fixture_bundle(cache, 0) == bundle
+    assert attempts == [(-1, 1, {"attempts": 1})] * 2

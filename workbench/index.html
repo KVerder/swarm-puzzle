@@ -152,6 +152,17 @@
       </output>
       <input id="fit_noise" max="1" min="0" step=".01" type="range" value=".1"/>
      </div>
+     <div class="row">
+      <label for="seed">
+       Network seed
+      </label>
+      <input id="seed" max="4294967295" min="0" required="" type="number" value="0"/>
+     </div>
+     <div class="row">
+      <label for="puzzle_seed">Puzzle seed</label>
+      <input id="puzzle_seed" min="0" max="4294967295" type="number" placeholder="Use fixture"/>
+     </div>
+     <p class="seed-help">Set a puzzle seed to repeat the fracture, starting positions and noise. The network seed controls random links.</p>
      <details>
       <summary>
        Fixture and timing
@@ -162,12 +173,6 @@
        </label>
        <select id="fracture">
        </select>
-      </div>
-      <div class="row">
-       <label for="seed">
-        Network seed
-       </label>
-       <input id="seed" max="4294967295" min="0" required="" type="number" value="0"/>
       </div>
       <div class="row">
        <label for="decision_seconds">

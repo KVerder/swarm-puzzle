@@ -16,13 +16,17 @@ Asset: [Antique Ceramic Vase 01](https://polyhaven.com/a/antique_ceramic_vase_01
 
 ## Local experiment workbench
 
-The [workbench](http://127.0.0.1:8765/) previews the actual graph, launches a single scored Mistral attempt and plays the 3D replays. Set agent count, graph family, target density, rewiring probability, seed, visual fit noise, fixture and decision time. Fixed graph families determine their own density. The preview reports realized density and connected components. Runs use up to ten inference slots for up to 100 logical agents. The ten-iteration matched study uses the paired runner.
-
-Start the server from a checkout with the project environment, prepared public fixtures, and the corresponding private fracture assets outside the checkout.
+From the repository root, run:
 
 ```sh
-PYTHONPATH=. .venv/bin/python scripts/workbench.py runs/llm/communicated-ring /path/to/private-fractures --port 8765
+./gui
 ```
+
+The launcher uses uv to sync the locked Python environment and opens the workbench in your default browser. On a headless machine, use `./gui --no-open` and open the URL printed in the terminal. Ctrl+C stops the server. A fresh checkout needs uv; an existing project virtual environment also works when uv is unavailable.
+
+Preview the network, export settings, watch archived 3D replays or launch a single scored Mistral trial. **Network seed** controls random graph generation. **Puzzle seed** controls the 30-piece Voronoi fracture, assignment, starting poses, comparison noise and scheduling tie breaks. Leave puzzle seed blank to use the selected archived fixture. Equal seeds reproduce the initial setup; the compute deadline can still affect the number of model decisions. Target density and rewiring only apply to graph families that use them.
+
+The first trial prepares and caches its fixtures outside the checkout under `$XDG_CACHE_HOME/swarm-puzzle/fixtures-v1` (default `~/.cache/swarm-puzzle/fixtures-v1`). Later runs reuse them. The Linux trial runner requires Bubblewrap and the pinned local Ollama Mistral model. Preview and archived replays work without them. For prebuilt fixture directories, pass both paths to `./gui PUBLIC_FIXTURES PRIVATE_ASSETS`.
 
 [Ten matched fractures and both final videos](results/v2/communicated-ring/README.md) · [Solo Mistral and scripted control](results/v2/solo-mistral/README.md) · [Two-agent diagnostic](results/v2/two-mistral/README.md)
 
