@@ -414,3 +414,37 @@ def test_combined_decision_quotes_every_legal_pair_before_consent(assembly):
     assert seen == expected
     with pytest.raises(ValueError, match="before its price"):
         decode_reply(dict(action="snap", execute=True, source="1.0", target="0.0|1|2", attached_after=1))
+
+
+def test_crossed_requests_allow_independent_choices_on_either_route(assembly):
+    from swarm.action_contract import valid_command
+    from swarm.assembly_protocol import reply_schema
+    from swarm.search_workspace import decode_routed, routed_schema
+
+    t = assembly
+    t.request_ledger = True
+    t.request_interface = 8
+    with pytest.raises(ValueError, match="duration"):
+        exercise(t, 0, dict(action="request_collaboration", neighbour=1, seconds=6e15))
+    outgoing, *_ = exercise(t, 0, dict(action="request_collaboration", neighbour=1, seconds=30))
+    incoming, *_ = exercise(t, 1, dict(action="request_collaboration", neighbour=0, seconds="until_ended"))
+    obs = t.observed(0, set(), set(), [])
+    obs.update(held=[["1.0", 1, 2]], on_vase=[["0.0", 1, 2]], neighbours=[1], verified_memory=8, action_contract_revision=1,
+               worksheet=dict(test_at_or_above=.8, measured_rows=[], unmeasured_rows=[dict(pair="1.0>0.0")]),
+               inspection_action="inspect_edges")
+    assert obs["requests"][0]["request"] == incoming["request"]
+    assert obs["outgoing_requests"][0]["request"] == outgoing["request"]
+    schema = routed_schema(obs, reply_schema(obs))
+    accept = dict(action="accept_collaboration", request=incoming["request"])
+    for route in ("direct", "worksheet"):
+        for command in (accept, dict(action="decline", request=incoming["request"]),
+                        dict(action="request_collaboration", neighbour=1, seconds=30)):
+            wire = dict(route=route, **command)
+            assert valid_command(wire, schema) and decode_routed(wire, obs) == command
+        operands = dict(pair="1.0>0.0") if route == "worksheet" else dict(source="1.0", target="0.0")
+        assert valid_command(dict(route=route, action="inspect_edges", **operands), schema)
+    exercise(t, 0, accept)
+    t.now = 6e15
+    assert t.partner(1)["until"] is None
+    exercise(t, 1, dict(action="end_collaboration"))
+    assert t.partner(0) is None

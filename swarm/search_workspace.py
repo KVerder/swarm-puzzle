@@ -203,6 +203,11 @@ def worksheet_page(obs):
     return [("inspect_edges", r["pair"]) for r in sheet["unmeasured_rows"]]
 
 
+PUBLIC_COMMUNICATION = {"message", "request_compare", "accept_compare", "request_give", "request_receive",
+                        "accept_transfer", "give", "request_collaboration", "accept_collaboration",
+                        "end_collaboration", "decline", "wait_for_update"}
+
+
 def routed_schema(obs, canonical):
     from copy import deepcopy
 
@@ -220,7 +225,8 @@ def routed_schema(obs, canonical):
         for route in ("worksheet", "direct"):
             branch = deepcopy(base)
             fields = branch["properties"]
-            if route == "worksheet" and op != "follow_request":
+            shared_command = obs.get("verified_memory", 0) >= 8 and op in PUBLIC_COMMUNICATION
+            if route == "worksheet" and op != "follow_request" and not shared_command:
                 if op not in ("snap", "join", "inspect_edges"):
                     continue
                 sources = props["source"].get("enum", [props["source"].get("const")])
@@ -261,7 +267,7 @@ def decode_routed(wire, obs):
 
     route = wire["route"]
     body = {k: v for k, v in wire.items() if k != "route"}
-    if body["action"] == "follow_request":
+    if body["action"] == "follow_request" or (obs.get("verified_memory", 0) >= 8 and body["action"] in PUBLIC_COMMUNICATION):
         return body
     if route == "direct":
         return decode_reply(body) if obs.get("combined_solo_turn") else body

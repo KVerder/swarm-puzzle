@@ -209,6 +209,10 @@ def replay(log, asset, public, notes, previous_header):
                 if meta.get("combined_solo_turn"):
                     expected_fields.update(("combined_solo_turn", "loose_count", "anchor_count", "attached_now",
                                             "decision_window_s", "price_sheet"))
+                if meta.get("team_series_length"):
+                    expected_fields.update(("team_series_length", "fit_noise"))
+                if meta.get("verified_memory", 0) >= 8 and "wake_reason" in observation:
+                    expected_fields.add("wake_reason")
                 if meta.get("single_attempt"):
                     expected_fields.update(("single_attempt","fit_noise"))
                 if meta.get("solo_guidance_revision"):

@@ -137,7 +137,7 @@ def audit(records, siblings):
             counts["sender_notifications_elected"] += bool(r.get("notify_on_change"))
         elif kind == "accept_collaboration":
             counts["collaboration_proposals_accepted"] += 1
-        elif kind == "follow_request":
+        elif kind in ("follow_request", "wait_for_update"):
             counts["local_request_subscriptions"] += 1
         deliveries = []
         if kind == "message":

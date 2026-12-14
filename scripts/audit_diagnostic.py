@@ -12,8 +12,7 @@ from scripts.audit_discovery import audit
 from scripts.check_paired_trials import replay, rows
 
 
-def run(root, private, group, dest):
-    score = rows(group / "scores.jsonl")[0]
+def audit_game(root, private, group, score, previous_total):
     label = f"{score['trial']:02}"
     asset = private / f"fracture-{label}"
     public = json.loads((root / f"observations-{label}.json").read_text())
@@ -23,7 +22,7 @@ def run(root, private, group, dest):
     reflections = json.loads((group / f"strategy-{label}.json").read_text())
     if events[0]["manifest"].get("pre_action_prediction"):
         verify_predictions(events)
-    verify_calls(events, plans, reflections, score, 0)
+    verify_calls(events, plans, reflections, score, previous_total)
     h, counts, digest = replay(log, asset, public, [r["strategy"] for r in plans], None)
     private_truth = json.loads((asset / "siblings.json").read_text())
     siblings = {frozenset((f"{a}.{i}", f"{b}.{j}")) for a, i, b, j in private_truth}
@@ -43,24 +42,23 @@ def run(root, private, group, dest):
                     [x, y] == list(key)
                     for x, y, _ in e["observation"]["own_fit_readings"]
                 )
-    dest.mkdir(parents=True, exist_ok=True)
-    (dest / "diagnostic-audit.json").write_text(
-        json.dumps(
-            dict(
-                score=score,
-                replay=counts,
-                terminal_digest=digest,
-                network=h["edges"],
-                held_shards=dict(Counter(h["ownership"].values())),
-                discovery=trace,
-                motion=motion,
-                selected_actions=actions,
-                most_selected_fit_pairs=pairs.most_common(10),
-                chosen_fits_with_prior_reading=feedback_visible,
-            ),
-            indent=2,
-        )
+    return dict(
+        score=score, replay=counts, terminal_digest=digest, network=h["edges"],
+        held_shards=dict(Counter(h["ownership"].values())), discovery=trace, motion=motion,
+        selected_actions=actions, most_selected_fit_pairs=pairs.most_common(10),
+        chosen_fits_with_prior_reading=feedback_visible,
     )
+
+
+def run(root, private, group, dest):
+    scores = rows(group / "scores.jsonl")
+    dest.mkdir(parents=True, exist_ok=True)
+    previous_total = 0
+    for score in scores:
+        report = audit_game(root, private, group, score, previous_total)
+        name = "diagnostic-audit" if len(scores) == 1 else f"audit-{score['trial']:02}"
+        (dest / f"{name}.json").write_text(json.dumps(report, indent=2))
+        previous_total = score["cumulative_tokens"]
     with tarfile.open(dest / "trial-log.tar.gz", "w:gz") as t:
         for f in sorted(group.rglob("*")):
             if f.is_file() and f.suffix in (".jsonl", ".json", ".md", ".txt"):

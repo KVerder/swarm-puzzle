@@ -42,6 +42,20 @@ You may attach a message to any action, send to a neighbour or all connected nei
 a private note. Use actual IDs from your observation. There is no wait action."""
 )
 
+MAX_TIMED_COLLABORATION_S = 600
+UNTIL_ENDED = "until_ended"
+
+
+def collaboration_end(event):
+    return None if event["seconds"] == UNTIL_ENDED else event["end"] + event["seconds"]
+
+
+def team_goal(count):
+    return (f"Your group plays {count} fresh vases with private strategy notebooks. Only game {count} "
+            "is scored, by the least shared simulated time to attach every loose piece. "
+            "An unfinished vase has no solve time. Earlier games allow exploration. There is no token budget.")
+
+
 OPERATIONS = (*ACTIONS, "request_collaboration", "accept_collaboration", "end_collaboration")
 
 
@@ -134,6 +148,8 @@ def _base_rules(observation):
         rules = RULES.replace("similarity scale", "complementarity scale") + CURRENT_RULES
     if observation.get("single_attempt"):
         rules = rules.replace(GOAL, SINGLE_GOAL).replace("by up to 0.10", f"by up to {observation['fit_noise']:.3g}")
+    if observation.get("team_series_length"):
+        rules = rules.replace(GOAL, team_goal(observation["team_series_length"]))
     if "inventory_reports" in observation:
         rules += DISCOVERY_RULES
     rules += history_guide
@@ -183,7 +199,14 @@ def rules_for(observation):
                           "take your next turn. notify_on_change resumes on a new inbox item or vase placement. "
                           "Your request stays pending without reminders. decide_immediately keeps you active "
                           "after delivery. This choice is yours. Messages and other legal actions remain available.")
-                if observation["verified_memory"] >= 7:
+                if observation["verified_memory"] >= 8:
+                    rules = rules.replace(" There is no wait action.", "")
+                    rules += (" Both routes support the same communication actions. requests contains incoming "
+                              "requests. outgoing_requests contains yours. wait_for_update registers locally for "
+                              "0.05 simulated seconds and sends no message. wake_reason explains why you resumed. "
+                              f"Collaboration seconds may be positive up to {MAX_TIMED_COLLABORATION_S}, or "
+                              "'until_ended'. Either participant can end either kind of agreement.")
+                elif observation["verified_memory"] >= 7:
                     rules += (" With no available loose edges, the worksheet lets you follow one of your "
                               "already delivered requests by its ID. follow_request costs 0.05 simulated "
                               "seconds to register locally. It sends nothing to the neighbour. You receive "
@@ -240,6 +263,9 @@ def reply_schema(obs):
         "neighbour": {"type": "integer", "enum": obs["neighbours"]},
         "seconds": {"type": "number", "exclusiveMinimum": 0},
     }
+    if obs.get("verified_memory", 0) >= 8:
+        fields["seconds"] = {"anyOf": [{"type": "number", "exclusiveMinimum": 0,
+                                        "maximum": MAX_TIMED_COLLABORATION_S}, {"const": UNTIL_ENDED}]}
     required = {
         "fit": ["source", "target"],
         "snap": ["source", "target"],
@@ -347,8 +373,9 @@ def reply_schema(obs):
         if strict and verb == "message" and "relay_of" in fields:
             extra = ["relay_of"]
         add(verb, names, extra)
-    if "follow_request" in obs.get("actions", []):
-        add("follow_request", ["request"], request_ids=[q["request"] for q in obs["outgoing_requests"]])
+    wait_action = "wait_for_update" if obs.get("verified_memory", 0) >= 8 else "follow_request"
+    if wait_action in obs.get("actions", []):
+        add(wait_action, ["request"], request_ids=[q["request"] for q in obs["outgoing_requests"]])
     for verb in ("accept_compare", "accept_transfer", "accept_collaboration", "decline"):
         if verb == "accept_compare" and "outgoing_requests" in obs:
             for request in obs["requests"]:
@@ -384,12 +411,13 @@ class AssemblyTable(TableActions):
         self.structured_receipts = False
         self.private_benches = False
         self.request_ledger = False
+        self.request_interface = 0
         self.agreements = {}
         self.now = 0.0
 
     def partner(self, agent):
         agreement = self.agreements.get(agent)
-        return agreement if agreement and agreement["until"] > self.now else None
+        return agreement if agreement and (agreement["until"] is None or agreement["until"] > self.now) else None
 
     def audience(self, agent):
         partner = self.partner(agent)
@@ -470,7 +498,7 @@ class AssemblyTable(TableActions):
         ):
             raise ValueError("exclusive collaboration active; end it before this action")
         base = dict(kind=kind, agent=agent, participants=[agent], locks=[], duration=0.05)
-        if kind == "follow_request":
+        if kind in ("follow_request", "wait_for_update"):
             if held or not q or q["requester"] != agent:
                 raise ValueError("choose your own pending request while your bench is empty")
             return dict(base, request=rid, notify_on_change=True), True
@@ -501,7 +529,11 @@ class AssemblyTable(TableActions):
                 event["shown_edge"] = self.inventory[agent][a]
             else:
                 seconds = reply.get("seconds")
-                if type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds <= 0:
+                if self.request_interface >= 8:
+                    timed = type(seconds) in (float, int) and 0 < seconds <= MAX_TIMED_COLLABORATION_S
+                    if not timed and seconds != UNTIL_ENDED:
+                        raise ValueError("choose a bounded duration or until_ended")
+                elif type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds <= 0:
                     raise ValueError("supply a positive duration")
                 event["seconds"] = seconds
             for pending in self.requests.values():
@@ -570,7 +602,7 @@ class AssemblyTable(TableActions):
         elif e["kind"] == "accept_collaboration":
             a, b = e["agent"], e["requester"]
             for actor, other in ((a, b), (b, a)):
-                self.agreements[actor] = {"with": other, "until": e["end"] + e["seconds"]}
+                self.agreements[actor] = {"with": other, "until": collaboration_end(e)}
                 notice = {"agreement": self.agreements[actor]}
                 if self.structured_receipts:
                     notice.update(type="collaboration_notice", status="started", request=e["request"])

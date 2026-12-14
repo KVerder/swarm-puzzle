@@ -13,12 +13,12 @@ import numpy as np
 from scripts import logical_pilot as pilot, paired_trials
 from scripts.check_paired_trials import rows
 from scripts.render_logical_trial import render
-from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL
+from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL, team_goal
 from swarm.experiment import Experiment
 from swarm.skill_notes import record_game_reference, record_skill
 
 
-def run(root, private, out, host, config, *, solo_series=False, combined=False, grounded=None, render_last=True):
+def run(root, private, out, host, config, *, solo_series=False, team_series=False, combined=False, grounded=None, render_last=True):
     start = time.monotonic()
     paired_trials.check_private_directory(private)
     n = config.fracture
@@ -28,10 +28,13 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
     data = (root / f"observations-{label}.json").read_bytes()
     if entry["iteration"] != n or hashlib.sha256(data).hexdigest() != entry["digest"]:
         raise ValueError("fracture digest mismatch")
-    out.mkdir(parents=True, exist_ok=solo_series and n > 1)
+    if team_series and (solo_series or config.agents < 2 or not 1 <= n <= 5):
+        raise ValueError("team series requires multiple agents and fractures 1 through 5")
+    series = solo_series or team_series
+    out.mkdir(parents=True, exist_ok=series and n > 1)
     preview = config.preview()
     (out / "config.json").write_text(json.dumps(preview, indent=2))
-    if not solo_series or n == 1:
+    if not series or n == 1:
         paired_trials.record_model(host, out)
     with np.load(asset / "puzzle.npz") as z:
         geometry = {
@@ -49,10 +52,13 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
     # Pin the interface across all five games, including a series started on an earlier revision.
     contract = {"action_contract_revision": 1, "inspection_action": "inspect_edges"}
     series_manual = 4
-    if solo_series and n > 1:
+    if series and n > 1:
         with (out / "trial-01.jsonl").open() as first:
             first_manifest = json.loads(first.readline())["manifest"]
-            series_manual = first_manifest["solo_manual_revision"]
+            if team_series and first_manifest.get("team_series_length") != 5:
+                raise ValueError("cannot continue a different series")
+            if solo_series:
+                series_manual = first_manifest["solo_manual_revision"]
             if not first_manifest.get("action_contract_revision"):
                 contract = {}
             previous_revision = first_manifest.get("verified_memory", 0)
@@ -61,7 +67,7 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
             grounded = previous_revision
             combined = bool(first_manifest.get("combined_solo_turn"))
     if grounded is None:
-        grounded = 3 if solo else 7
+        grounded = 3 if solo else 8
     combined = combined or (solo and grounded >= 3)
     if solo and not solo_series:
         contract["solo_guidance_revision"] = 4
@@ -92,6 +98,16 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
                 previous = [read_verified_skill(out, 0, scores)]
             else:
                 previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
+    if team_series:
+        if not grounded:
+            raise ValueError("team series requires receipt-verified memory")
+        goal.update(team_series_length=5, single_attempt=False, iteration=n, scoring=team_goal(5))
+        if n > 1:
+            from swarm.verified_memory import read_verified_skills
+            scores = rows(out / "scores.jsonl")
+            if len(scores) != n - 1:
+                raise ValueError("prior iterations incomplete")
+            previous = read_verified_skills(out, range(config.agents), scores)
     with ThreadPoolExecutor(min(10, config.agents)) as pool:
 
         def summaries(phase, previous, feedback, events):
@@ -142,6 +158,8 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
                             manual_sha256=hashlib.sha256(manual.encode()).hexdigest())
             if n == 1:
                 (out / "agent-README.md").write_text(manual)
+        if team_series:
+            manifest.update(team_series_length=5, condition="strategy", single_attempt=False)
         log = out / f"trial-{label}.jsonl"
         with (
             log.open("x") as stream,
@@ -179,7 +197,7 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
         (out / f"gameplay-{label}.json").write_text(json.dumps(score, indent=2))
         reflections = summaries("after", strategy, score, events)
     for a, r in enumerate(reflections):
-        iteration = n if solo_series else 1
+        iteration = n if series else 1
         record_skill(out, a, iteration, strategy[a], r["strategy"])
         record_game_reference(out, a, iteration, json.loads(r["request"]["messages"][1]["content"]))
     usage = {}
@@ -193,17 +211,17 @@ def run(root, private, out, host, config, *, solo_series=False, combined=False, 
         for key, prop in (("input", "prompt_eval_count"), ("output", "eval_count")):
             usage[f"{phase}_{key}"] = sum(r["response"][prop] for r in packets)
     ledger = out / "scores.jsonl"
-    previous_total = rows(ledger)[-1]["cumulative_tokens"] if solo_series and n > 1 else 0
+    previous_total = rows(ledger)[-1]["cumulative_tokens"] if series and n > 1 else 0
     score.update(
         tokens=usage,
         total_tokens=sum(usage.values()),
         cumulative_tokens=previous_total + sum(usage.values()),
         compute_seconds=round(time.monotonic() - start, 3),
-        scored=not solo_series or n == 5,
+        scored=not series or n == 5,
     )
     with ledger.open("a") as stream:
         stream.write(json.dumps(score) + "\n")
-    if render_last and (not solo_series or n == 5):
+    if render_last and (not series or n == 5):
         render(out, asset, 4)
     (out / "wall-seconds.txt").write_text(str(time.monotonic() - start))
 
@@ -212,10 +230,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for arg in ("root", "private", "out", "config"):
         parser.add_argument(arg, type=Path)
-    parser.add_argument("--grounded", type=int, choices=range(8), nargs="?", const=3,
-                        help="pin a harness revision (default for new runs: solo 3, team 7; 0 selects legacy)")
+    parser.add_argument("--grounded", type=int, choices=range(9), nargs="?", const=3,
+                        help="pin a harness revision (default for new runs: solo 3, team 8; 0 selects legacy)")
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--combined", action="store_true")
+    parser.add_argument("--team-series", action="store_true")
     parser.add_argument("--solo-series", action="store_true")
     parser.add_argument("--host", default="http://127.0.0.1:11438")
     args = parser.parse_args()
@@ -225,5 +244,5 @@ if __name__ == "__main__":
         args.out,
         args.host,
         Experiment(**json.loads(args.config.read_text())),
-        solo_series=args.solo_series, combined=args.combined, grounded=args.grounded, render_last=not args.no_render,
+        solo_series=args.solo_series, team_series=args.team_series, combined=args.combined, grounded=args.grounded, render_last=not args.no_render,
     )

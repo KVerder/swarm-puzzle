@@ -209,6 +209,8 @@ def verify_calls(records, plans, reflections, score, previous_total):
     scored = (records[0].get("manifest") or {}).get("single_attempt", False) or score["trial"] == 10
     if (records[0].get("manifest") or {}).get("solo_manual_revision") in (1, 2, 3, 4):
         scored = score["trial"] == 5
+    if records[0].get("manifest", {}).get("team_series_length"):
+        scored = score["trial"] == records[0]["manifest"]["team_series_length"]
     if score["compute_seconds"] > 600 or score["scored"] != scored:
         raise ValueError("compute limit or scoring designation violated")
 

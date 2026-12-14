@@ -275,7 +275,7 @@ def run(
                 if full:
                     goal.update(action_history_revision=1, action_contract_revision=1, inspection_action="inspect_edges")
                     if summary_mode == "natural":
-                        goal["verified_memory"] = 7 if agents > 1 else 3
+                        goal["verified_memory"] = 8 if agents > 1 else 3
                 current = notes
                 if full:
                     pre = list(

@@ -50,7 +50,7 @@ def own_receipts(events, agent):
             command_verb_ok = command_verb == kind
         if not command_verb_ok or command.get("execute") is False:
             raise ValueError("receipt conflicts with the actor's command or consent")
-        elected_notice = command_verb == "follow_request" or command.get("after_delivery") == "notify_on_change"
+        elected_notice = command_verb in ("follow_request", "wait_for_update") or command.get("after_delivery") == "notify_on_change"
         if bool(event.get("notify_on_change")) != elected_notice:
             raise ValueError("decision schedule differs from the actor's election")
         if kind in ("fit", "inspect_edges", "snap", "join", "check"):
@@ -252,38 +252,34 @@ def verify_packet(packet, events, agent, score, phase):
 
 
 def read_verified_skill(group, agent, scores):
-    """Only carry forward a notebook reproducible from this series's raw evidence."""
+    return read_verified_skills(group, [agent], scores)[0]
+
+
+def read_verified_skills(group, agents, scores):
+    """Read each game log once and independently verify every requested actor's notebook."""
     from .skill_notes import skill_entry, skill_path
 
-    entries = [f"# Vase repair skill · agent {agent}\n"]
+    notebooks = {a: f"# Vase repair skill · agent {a}\n" for a in agents}
     for iteration, score in enumerate(scores, 1):
         if score["trial"] != iteration:
             raise ValueError("missing or out-of-order iteration")
         label = f"{iteration:02}"
         with (group / f"trial-{label}.jsonl").open() as stream:
             events = [json.loads(line) for line in stream]
-        notes = []
-        for prefix, phase in (("before", "before"), ("strategy", "after")):
-            packet = json.loads((group / f"{prefix}-{label}.json").read_text())[agent]
-            prior = (
-                ("" if iteration == 1 else "".join(entries))
-                if phase == "before"
-                else notes[0]
-            )
-            feedback = json.loads(packet["request"]["messages"][-1]["content"])
-            if feedback["your_prior_summary"] != prior:
-                raise ValueError(
-                    "previous strategy was not the verified actor notebook or plan"
-                )
-            notes.append(
-                verify_packet(
-                    packet, events if phase == "after" else [], agent, score, phase
-                )
-            )
-        entries.append(skill_entry(iteration, *notes))
-    expected = "".join(entries)
-    if skill_path(group, agent).read_text() != expected:
-        raise ValueError(
-            "carry-forward skill differs from the actor's verified entries"
-        )
-    return expected
+        plans = json.loads((group / f"before-{label}.json").read_text())
+        reflections = json.loads((group / f"strategy-{label}.json").read_text())
+        for agent, previous in notebooks.items():
+            plan = plans[agent]
+            reflection = reflections[agent]
+            before_prompt = json.loads(plan["request"]["messages"][-1]["content"])
+            after_prompt = json.loads(reflection["request"]["messages"][-1]["content"])
+            prior = "" if iteration == 1 else previous
+            if before_prompt["your_prior_summary"] != prior or after_prompt["your_prior_summary"] != plan["strategy"]:
+                raise ValueError("previous strategy was not the verified actor notebook or plan")
+            before = verify_packet(plan, [], agent, score, "before")
+            after = verify_packet(reflection, events, agent, score, "after")
+            notebooks[agent] = previous + skill_entry(iteration, before, after)
+    for agent, expected in notebooks.items():
+        if skill_path(group, agent).read_text() != expected:
+            raise ValueError("carry-forward skill differs from the actor's verified entries")
+    return list(notebooks.values())

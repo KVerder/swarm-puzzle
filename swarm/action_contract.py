@@ -36,9 +36,10 @@ def receipt(event, result, pieces_added):
     elif kind in ("give", "accept_transfer"):
         row.update(status="transferred", holder=event["receiver"], previous_holder=event["holder"])
     elif kind == "accept_collaboration":
-        row.update(status="collaborating", until_simulated_s=event["end"] + event["seconds"])
+        from swarm.assembly_protocol import collaboration_end
+        row.update(status="collaborating", until_simulated_s=collaboration_end(event))
     else:
         row["status"] = {"split": "split_on_bench", "end_collaboration": "collaboration_ended",
                          "decline": "request_declined", "message": "message_delivered",
-                         "follow_request": "notification_registered", "communicate": "send_complete"}[kind]
+                         "wait_for_update": "notification_registered", "follow_request": "notification_registered", "communicate": "send_complete"}[kind]
     return row

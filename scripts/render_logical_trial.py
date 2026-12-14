@@ -37,7 +37,7 @@ def snapshots(header, records, final, n_frames=None, speed=1.0, wall_total=0.0, 
     fits = [row for row in actions if row["kind"] == "fit"]
     comparisons = [row for row in actions if row["kind"] in ("fit", "accept_compare")]
     collaboration = [row for row in actions if row["kind"] == "request_collaboration"]
-    followed = [row for row in actions if row["kind"] == "follow_request"]
+    followed = [row for row in actions if row["kind"] in ("follow_request", "wait_for_update")]
     saved = []
     settled = {}
     last_event = max((row["end"] for row in actions), default=0)

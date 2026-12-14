@@ -338,6 +338,7 @@ def trial(
 
     observer_choices = {}
     subscriptions = {}
+    wake_reasons = {}
 
     def write(record_type, **fields):
         if record_type == "completed" and (manifest or {}).get("action_contract_revision"):
@@ -405,6 +406,7 @@ def trial(
         table.structured_receipts = bool(manifest.get("action_contract_revision"))
         table.private_benches = manifest.get("inventory_visibility") == "communicated"
         table.inventory = inventories
+        table.request_interface = manifest.get("verified_memory", 0)
         table.request_ledger = manifest.get("request_revision", 1) >= 2
     write(
         "header",
@@ -456,8 +458,8 @@ def trial(
                 last_placed, last_inbox, decision_id = subscriptions[agent]
                 if len(placed) == last_placed and len(inbox[agent]) == last_inbox:
                     continue
-                write("notification", agent=agent, decision_id=decision_id, time=clock,
-                      reason="incoming item" if len(inbox[agent]) != last_inbox else "vase placement")
+                wake_reasons[agent] = "incoming item" if len(inbox[agent]) != last_inbox else "vase placement"
+                write("notification", agent=agent, decision_id=decision_id, time=clock, reason=wake_reasons[agent])
                 del subscriptions[agent]
             held = [
                 f
@@ -508,6 +510,10 @@ def trial(
                         else "Your next trial starts with no prior strategy."
                     )
 
+            if moving and manifest.get("team_series_length"):
+                length = manifest["team_series_length"]
+                observation.update(team_series_length=length, scoring=assembly_protocol.team_goal(length),
+                                   fit_noise=noise_bound)
             if moving and manifest.get("single_attempt"):
                 observation.update(single_attempt=True, fit_noise=noise_bound,
                                    scoring=assembly_protocol.SINGLE_GOAL,
@@ -556,7 +562,9 @@ def trial(
                 observation["verified_memory"] = manifest["verified_memory"]
                 observation["worksheet"] = worksheet(observation)
                 if manifest["verified_memory"] >= 7 and not held and observation.get("outgoing_requests"):
-                    observation["actions"].append("follow_request")
+                    observation["actions"].append("wait_for_update" if manifest["verified_memory"] >= 8 else "follow_request")
+                if manifest["verified_memory"] >= 8 and agent in wake_reasons:
+                    observation["wake_reason"] = wake_reasons.pop(agent)
             timeout = 35 if decisions is None else min(35, max(1, deadline - time.monotonic() - 2))
             pending.append((agent, held, exposed, observation, pool.submit(ask, host, observation, timeout)))
         rng.shuffle(pending)
@@ -762,6 +770,7 @@ def trial(
                 continue
             if subscriptions and admitting and len(placed) < public["shards"]:
                 for listener, (_, _, origin) in subscriptions.items():
+                    wake_reasons[listener] = "no runnable peer"
                     write("notification", agent=listener, decision_id=origin, time=clock, reason="no runnable peer")
                 subscriptions.clear()
                 continue
