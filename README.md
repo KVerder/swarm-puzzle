@@ -24,6 +24,8 @@ From the repository root, run:
 
 The launcher uses uv to sync the locked Python environment and opens the workbench in your default browser. On a headless machine, use `./gui --no-open` and open the URL printed in the terminal. Ctrl+C stops the server. A fresh checkout needs uv; an existing project virtual environment also works when uv is unavailable.
 
+For access from another device on your tailnet, start the workbench with `./gui --tailscale --no-open` and open the printed **Tailnet GUI** link on that device. Devices permitted to reach this PC on TCP port 8765 can use the experiment controls and stream replays. The local and remote views share the same runner.
+
 The GUI opens with the five-game Mistral experiment selected. Click **Run experiment** for 10 agents on a ring, 45 shards (three anchors and 42 loose pieces), strategy memory enabled and a 260-second decision window per game. Each iteration starts with a different fracture. With **Strategy memory** selected, each agent reads its own verified notebook before the next game. With it cleared, each agent starts every game with a blank notebook. Both settings save plans, action logs and reflections for all games.
 
 Only the last game determines the experiment score. Once rendering finishes, click **Watch final 3D replay**. The video also stays in **Final 3D replays**. An unfinished vase still gets a replay.

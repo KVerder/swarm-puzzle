@@ -1,9 +1,11 @@
-"""Serve the local experiment workbench and its GPU runner on loopback."""
+"""Serve the experiment workbench on loopback and optionally the host's Tailscale IP."""
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address, ip_network
 import json
 import mimetypes
 from pathlib import Path
@@ -124,14 +126,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def local_host(self):
-        return self.headers.get("Host") in {
-            f"127.0.0.1:{self.server.server_port}",
-            f"localhost:{self.server.server_port}",
-        }
+    def allowed_host(self):
+        names = getattr(self.server, "allowed_names", ("127.0.0.1", "localhost"))
+        return self.headers.get("Host") in {f"{name}:{self.server.server_port}" for name in names}
 
     def do_POST(self):
-        if not self.local_host() or self.headers.get("Origin") not in (
+        if not self.allowed_host() or self.headers.get("Origin") not in (
             None,
             "http://" + self.headers.get("Host", ""),
         ):
@@ -155,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(err)}, 400)
 
     def do_GET(self):
-        if not self.local_host():
+        if not self.allowed_host():
             self.send_error(403)
             return
         app = self.server.app
@@ -229,27 +229,50 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
 
+def tailnet_address():
+    status = json.loads(subprocess.check_output(["tailscale", "status", "--json"], timeout=10))
+    if status.get("BackendState") != "Running":
+        raise ValueError("Connect this PC to Tailscale before starting the tailnet GUI.")
+    device = status["Self"]
+    for value in device["TailscaleIPs"]:
+        if ip_address(value) in ip_network("100.64.0.0/10"):
+            return value, device.get("DNSName", "").rstrip(".")
+    raise ValueError("This PC has no Tailscale IPv4 address.")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("fixtures", type=Path, nargs="?")
     p.add_argument("private", type=Path, nargs="?")
     p.add_argument("--open", action=argparse.BooleanOptionalAction, default=False, help="open the browser on startup")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--tailscale", action="store_true", help="also serve the GUI on this PC's Tailscale IPv4 address")
     p.add_argument("--output", type=Path, default=REPO / "runs/workbench")
     args = p.parse_args()
     if bool(args.fixtures) != bool(args.private):
         p.error("supply both fixture directories, or omit both for automatic setup")
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    server.app = Workbench(
+    app = Workbench(
         args.fixtures and args.fixtures.resolve(), args.private and args.private.resolve(), args.output.resolve()
     )
-    url = f"http://127.0.0.1:{server.server_port}"
-    print(url, flush=True)
-    if args.open:
-        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+    with ExitStack() as stack:
+        server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", args.port), Handler))
+        server.app = app
+        if args.tailscale:
+            try:
+                address, dns = tailnet_address()
+                remote = stack.enter_context(ThreadingHTTPServer((address, server.server_port), Handler))
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                p.exit(1, f"Tailscale listener failed: {error}\n")
+            remote.allowed_names = {address, dns} if dns else {address}
+            remote.app = app
+            threading.Thread(target=remote.serve_forever, daemon=True).start()
+            stack.callback(remote.shutdown)
+            print(f"Tailnet GUI: http://{address}:{remote.server_port}/", flush=True)
+        url = f"http://127.0.0.1:{server.server_port}"
+        print(url, flush=True)
+        if args.open:
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
