@@ -51,7 +51,7 @@ class Workbench:
             config_path = self.output / f"{name}.json"
             config_path.write_text(json.dumps(asdict(config), indent=2))
             folder = self.output / name
-            if self.fixtures is None or config.puzzle_seed is not None:
+            if self.fixtures is None or not config.uses_fixture_selector:
                 argv = [sys.executable, "-m", "scripts.workbench_fixtures"]
             else:
                 argv = [str(REPO / "scripts/run_diagnostic.sh"), str(self.fixtures), str(self.private)]
@@ -63,6 +63,7 @@ class Workbench:
                     stderr=subprocess.STDOUT,
                 )
             self.folder = folder
+            self.config = config
         return self.status()
 
     def status(self):
@@ -71,19 +72,21 @@ class Workbench:
                 return {"status": "idle"}
             code = self.process.poll()
             if code is None:
-                return {
-                    "status": "running",
-                    "message": "Running trial on the local model…",
-                }
-            if code or not (self.folder / "wall-seconds.txt").exists():
+                ledger = self.folder / "scores.jsonl"
+                completed = ledger.read_bytes().count(b"\n") if ledger.is_file() else 0
+                total = self.config.iterations
+                message = (f"Rendering game {total} replay…" if completed == total else
+                           f"Game {completed + 1} of {total} · preparing or running on the local model…")
+                return {"status": "running", "message": message}
+            if code or not (self.folder / "wall-seconds.txt").exists() or not (self.folder / "final-trial.mp4").is_file():
                 return {
                     "status": "failed",
                     "message": f"Trial stopped. See {self.folder.name}.log in the workbench run directory.",
                 }
-            score = json.loads((self.folder / "scores.jsonl").read_text())
+            score = json.loads((self.folder / "scores.jsonl").read_text().splitlines()[-1])
             return {
                 "status": "complete",
-                "message": f"Placed {score['correct']} of {score['total']} pieces.",
+                "message": f"Final game · {score['correct']} of {score['total']} loose shards placed.",
                 "video": f"/runs/{self.folder.name}.mp4",
             }
 
@@ -100,11 +103,12 @@ class Workbench:
         ):
             folder = marker.parent
             saved = folder / "config.json"
-            if saved.is_file():
+            if saved.is_file() and (folder / "final-trial.mp4").is_file():
                 cfg = json.loads(saved.read_text())["config"]
                 entries.append(
                     {
-                        "name": f"{cfg['agents']} agents · {cfg['graph']} · {folder.name[:6]}",
+                        "name": f"{cfg['agents']} agents · {cfg['graph']} · {cfg.get('shard_count', 30)} shards · "
+                                f"game {cfg.get('iterations', 1)} · {folder.name[:6]}",
                         "url": f"/runs/{folder.name}.mp4",
                     }
                 )

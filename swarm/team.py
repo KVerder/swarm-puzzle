@@ -181,6 +181,9 @@ def planning_goal(meta, size, neighbours):
         )
     else:
         goal.update(iteration=meta["iteration"], scoring=GOAL, memory_condition=meta["condition"])
+    if "workbench_memory" in meta:
+        goal["memory_condition"] = ("Carry your private strategy across games." if meta["workbench_memory"]
+                                    else "Your notebook starts empty each game.")
     return goal
 
 

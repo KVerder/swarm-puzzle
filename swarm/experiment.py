@@ -1,4 +1,4 @@
-"""Validated controls for one fresh, scored attempt on an archived fracture."""
+"""Validated workbench controls for a single game or an iterated experiment."""
 
 from dataclasses import dataclass, asdict
 import math
@@ -20,15 +20,26 @@ class Experiment:
     puzzle_seed: int | None = None
     communication: str = "full"
     search_assistance: str = "optional"
+    shard_count: int = 30
+    iterations: int = 1
+    strategy_memory: bool = False
+
+    @property
+    def uses_fixture_selector(self):
+        return self.shard_count == 30 and self.iterations == 1 and self.puzzle_seed is None
 
     def __post_init__(self):
         from .team import protocol
         protocol(assistance=self.search_assistance, communication=self.communication)
+        if type(self.strategy_memory) is not bool:
+            raise ValueError("strategy_memory must be true or false")
         if self.puzzle_seed is not None and (type(self.puzzle_seed) is not int or not 0 <= self.puzzle_seed < 2**32):
             raise ValueError("puzzle_seed must be an integer from 0 to 4294967295")
 
         for name, low, high in (
             ("agents", 1, 100),
+            ("shard_count", 4, 1000),
+            ("iterations", 1, 100),
             ("fracture", 1, 10),
             ("decision_seconds", 1, 480),
             ("seed", 0, 2**32 - 1),
@@ -36,6 +47,8 @@ class Experiment:
             value = getattr(self, name)
             if type(value) is not int or not low <= value <= high:
                 raise ValueError(f"{name} must be an integer from {low} to {high}")
+        if self.puzzle_seed is not None and self.puzzle_seed + self.iterations > 2**32:
+            raise ValueError("puzzle_seed must leave room for every iteration through seed 4294967295")
         for name in ("density", "randomness", "fit_noise"):
             value = getattr(self, name)
             if (

@@ -820,10 +820,6 @@ def trial(
                         else "Your next trial starts with no prior strategy."
                     )
 
-            if moving and manifest.get("team_series_length"):
-                length = manifest["team_series_length"]
-                observation.update(team_series_length=length, scoring=assembly_protocol.team_goal(length),
-                                   fit_noise=noise_bound)
             if moving and manifest.get("single_attempt"):
                 observation.update(single_attempt=True, fit_noise=noise_bound,
                                    scoring=assembly_protocol.SINGLE_GOAL,
@@ -832,6 +828,13 @@ def trial(
                 observation.update(solo_diagnostic=True, actions=list(assembly_protocol.SOLO_ACTIONS),
                                    scoring=assembly_protocol.SOLO_GOAL,
                                    memory_condition="Single trial with your own current plan and notes.")
+            if moving and manifest.get("team_series_length"):
+                length = manifest["team_series_length"]
+                observation.update(team_series_length=length, scoring=assembly_protocol.team_goal(length),
+                                   fit_noise=noise_bound)
+                if manifest.get("solo_diagnostic"):
+                    observation["memory_condition"] = ("Carry your private strategy across games."
+                        if manifest.get("condition") == "strategy" else "Your notebook starts empty each game.")
             if moving and manifest.get("solo_guidance_revision"):
                 observation["solo_guidance_revision"] = manifest["solo_guidance_revision"]
             if moving and manifest.get("cost_quote_revision") and not manifest.get("solo_manual_revision"):

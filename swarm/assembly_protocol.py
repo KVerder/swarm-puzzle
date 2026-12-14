@@ -136,6 +136,8 @@ def _base_rules(observation):
     history_guide = HISTORY_GUIDE if "action_history" in observation else ""
     if observation.get("solo_diagnostic"):
         rules = SOLO_RULES
+        if observation.get("team_series_length"):
+            rules = rules.replace(SOLO_GOAL, team_goal(observation["team_series_length"]))
         if "fit_noise" in observation:
             rules = rules.replace("0.10 noise", f"{observation['fit_noise']:.3g} noise")
         if observation.get("cost_quote_revision"):

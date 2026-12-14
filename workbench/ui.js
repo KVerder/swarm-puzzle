@@ -2,7 +2,7 @@
 const el = id => document.getElementById(id);
 const keys = [
   'agents', 'graph', 'density', 'randomness', 'fit_noise', 'fracture', 'seed',
-  'decision_seconds', 'puzzle_seed', 'communication', 'search_assistance'
+  'decision_seconds', 'puzzle_seed', 'communication', 'search_assistance', 'shard_count', 'iterations'
 ];
 const form = el('controls');
 function config() {
@@ -10,7 +10,8 @@ function config() {
     ['graph', 'communication', 'search_assistance'].includes(id) ? el(id).value : Number(el(id).value)
   ]));
   if (el('puzzle_seed').value === '') data.puzzle_seed = null;
-  else data.fracture = 1;
+  if (data.puzzle_seed !== null || data.shard_count !== 30 || data.iterations !== 1) data.fracture = 1;
+  data.strategy_memory = data.iterations > 1 && el('strategy_memory').checked;
   return data;
 }
 let graph, version = 0, poll, running = false;
@@ -145,7 +146,8 @@ async function preview() {
             ['random_edges', 'watts_strogatz', 'barabasi_albert'].includes(
                 c.graph) &&
       c.agents > 1;
-  el('fracture').disabled = c.puzzle_seed !== null;
+  el('fracture').disabled = c.puzzle_seed !== null || c.shard_count !== 30 || c.iterations !== 1;
+  el('strategy_memory').disabled = c.iterations <= 1;
   el('density').disabled = !adjustable;
   el("communication").disabled = c.agents === 1;
   el("search_assistance").disabled = c.agents === 1;
@@ -187,7 +189,7 @@ function status(s) {
     el('latest').href = s.video;
     el('latest').onclick = e => {
       e.preventDefault();
-      showFilm('Trial replay', s.video);
+      showFilm('Final game replay', s.video);
     };
   }
   clearTimeout(poll);

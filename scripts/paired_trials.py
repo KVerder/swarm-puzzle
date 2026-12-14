@@ -208,7 +208,7 @@ def prepare_fractures(root, private, seed_base, count=10, *, shard_count=30, att
         for iteration in range(1, count + 1):
             # Separate seed sequences keep regeneration independent across trials.
             for attempt in range(attempts):
-                seed = seed_base + iteration + 10 * attempt
+                seed = seed_base + iteration + max(10, count) * attempt
                 puzzle = build_puzzle(vase, shard_count, 0.0, seed)
                 graph = nx.Graph()
                 graph.add_nodes_from(s.id for s in puzzle.shards)

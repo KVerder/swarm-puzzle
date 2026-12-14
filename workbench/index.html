@@ -90,6 +90,18 @@
       <input id="agents" max="100" min="1" required="" type="number" value="10"/>
      </div>
      <div class="row">
+      <label for="shard_count">Shard count</label>
+      <input id="shard_count" type="number" min="4" max="1000" required value="45"/>
+     </div>
+     <div class="row">
+      <label for="iterations">Iterations</label>
+      <input id="iterations" type="number" min="1" max="100" required value="5"/>
+     </div>
+     <div class="row">
+      <label for="strategy_memory">Strategy memory between games</label>
+      <input id="strategy_memory" type="checkbox" checked/>
+     </div>
+     <div class="row">
       <label for="graph">
        Network
       </label>
@@ -160,9 +172,9 @@
      </div>
      <div class="row">
       <label for="puzzle_seed">Puzzle seed</label>
-      <input id="puzzle_seed" min="0" max="4294967295" type="number" placeholder="Use fixture"/>
+      <input id="puzzle_seed" min="0" max="4294967295" type="number" placeholder="Automatic"/>
      </div>
-     <p class="seed-help">Set a puzzle seed to repeat the fracture, starting positions and noise. The network seed controls random links.</p>
+     <p class="seed-help">Set the first puzzle seed to repeat a series. Each subsequent game uses the next seed. The network seed controls random links.</p>
      <details>
       <summary>
        Fixture and timing
@@ -176,17 +188,17 @@
       </div>
       <div class="row">
        <label for="decision_seconds">
-        Decision window (s)
+        Decision window per game (s)
        </label>
-       <input id="decision_seconds" max="480" min="1" required="" type="number" value="100"/>
+       <input id="decision_seconds" max="480" min="1" required="" type="number" value="260"/>
       </div>
       <p>
-       Each fixture has 30 shards, including three anchors. Snap verification is exact. Agents start with a fresh notebook.
+       Shard count includes three anchors. Each iteration uses a fresh fracture. The final game determines the score and gets the 3D replay.
       </p>
      </details>
      <div class="buttons">
       <button id="launch" type="submit">
-       Run trial
+       Run experiment
        <span aria-hidden="true">
         ↗
        </span>
@@ -198,7 +210,7 @@
      <p id="status" role="status">
      </p>
      <a hidden="" id="latest">
-      Watch trial replay
+      Watch final 3D replay
      </a>
     </form>
    </div>

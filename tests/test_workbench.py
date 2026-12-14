@@ -96,3 +96,85 @@ def test_managed_seed_cache_publishes_only_complete_bundles(tmp_path, monkeypatc
     bundle = fixtures.fixture_bundle(cache, 0)
     assert fixtures.fixture_bundle(cache, 0) == bundle
     assert attempts == [(-1, 1, {"attempts": 1})] * 2
+
+
+def test_series_fixture_identity_and_seed_range(tmp_path, monkeypatch):
+    from scripts import workbench_fixtures as fixtures
+
+    calls = []
+    def prepare(public, private, seed_base, count, **options):
+        calls.append((seed_base, count, options))
+        public.mkdir(parents=True)
+        private.mkdir()
+    monkeypatch.setattr(fixtures, "prepare_fractures", prepare)
+    cache = tmp_path / "cache"
+    bundle = fixtures.fixture_bundle(cache, 0, 45, 5)
+    assert bundle == fixtures.fixture_bundle(cache, 0, 45, 5)
+    assert bundle != fixtures.fixture_bundle(cache, 0, 45, 1)
+    assert bundle != fixtures.fixture_bundle(cache, 0, 30, 5)
+    assert calls == [(-1, count, {"shard_count": shards, "attempts": 1})
+                     for count, shards in [(5, 45), (1, 45), (5, 30)]]
+    for invalid in ({"shard_count": 3}, {"iterations": 0}, {"strategy_memory": "off"},
+                    {"puzzle_seed": 2**32 - 1, "iterations": 2}):
+        with pytest.raises(ValueError):
+            Experiment(**invalid)
+
+
+@pytest.mark.parametrize("memory", [True, False])
+def test_series_memory_delivery_scoring_and_replay(tmp_path, monkeypatch, memory):
+    import hashlib
+    import json
+    import numpy as np
+    from scripts import diagnostic_trial as runner
+    from swarm import verified_memory
+
+    public, private, output = (tmp_path / name for name in ("public", "private", "run"))
+    public.mkdir()
+    private.mkdir(mode=0o700)
+    payload = b'{"shards": 45, "anchors": [0,1,2]}'
+    digest = hashlib.sha256(payload).hexdigest()
+    with (public / "fractures.jsonl").open("w") as stream:
+        for n in (1, 2):
+            label = f"{n:02}"
+            (public / f"observations-{label}.json").write_bytes(payload)
+            asset = private / f"fracture-{label}"
+            asset.mkdir()
+            np.savez(asset / "puzzle.npz")
+            (asset / "siblings.json").write_text("[]")
+            print(json.dumps({"seed": 99 + n, "iteration": n, "digest": digest}), file=stream)
+
+    def reflect(host, agent, previous, goal, events, phase, *args):
+        return {"strategy": f"{phase} note {agent} game {goal['iteration']}",
+                "request": {"messages": [{}, {"content": json.dumps({
+                    "your_prior_summary": previous, "mechanics": rules_for(goal), "action_history": {}
+                })}]}, "response": {"prompt_eval_count": 2, "eval_count": 1}}
+
+    def trial(data, geometry, verifier, host, seed, agents, budget, pool, stream, end, *, strategies, manifest, call_log):
+        assert manifest["condition"] == ("strategy" if memory else "no-memory")
+        print(json.dumps({"type": "header", "manifest": manifest}), file=stream)
+        return {"trial": seed + 1, "correct": 0, "total": 42}
+
+    def read_verified(folder, agents, scores):
+        assert memory and len(scores) == 1
+        return [f"verified notebook {agent}" for agent in agents]
+
+    rendered = []
+    monkeypatch.setattr("swarm.fixtures.load_entry", lambda root, private, entry, n: entry)
+    monkeypatch.setattr(runner.paired_trials, "record_model", lambda *args, **kwargs: {})
+    monkeypatch.setattr(runner.paired_trials, "reflect", reflect)
+    monkeypatch.setattr(runner.pilot, "trial", trial)
+    monkeypatch.setattr(verified_memory, "read_verified_skills", read_verified)
+    monkeypatch.setattr(runner, "render", lambda folder, asset, workers: rendered.append(asset.name))
+    config = Experiment(agents=2, shard_count=45, iterations=2, strategy_memory=memory, puzzle_seed=100)
+    runner.run(public, private, output, None, config, game=1)
+    assert not rendered and not (output / "wall-seconds.txt").exists()
+    runner.run(public, private, output, None, config, game=2)
+    before = json.loads((output / "before-02.json").read_text())
+    for agent, plan in enumerate(before):
+        prompt = json.loads(plan["request"]["messages"][-1]["content"])
+        assert prompt["your_prior_summary"] == (f"verified notebook {agent}" if memory else "")
+        assert "Only game 2" in prompt["mechanics"]
+    assert rendered == ["fracture-02"]
+    scores = runner.rows(output / "scores.jsonl")
+    assert [s["scored"] for s in scores] == [False, True]
+    assert scores[-1]["cumulative_tokens"] == sum(s["total_tokens"] for s in scores)

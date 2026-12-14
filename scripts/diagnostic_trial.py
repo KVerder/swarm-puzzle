@@ -20,23 +20,30 @@ from swarm.study import pin
 from swarm.skill_notes import record_game_reference, record_skill
 
 
-def run(root, private, out, host, config, *, solo_series=False, team_series=False, combined=False, grounded=None, render_last=True):
+def run(root, private, out, host, config, *, solo_series=False, team_series=False, combined=False, grounded=None, render_last=True, game=None):
     start = time.monotonic()
     paired_trials.check_private_directory(private)
     if config.puzzle_seed is not None and (solo_series or team_series):
         raise ValueError("a custom puzzle seed selects one workbench trial")
-    n = config.fracture if config.puzzle_seed is None else 1
+    if game is not None and (team_series or solo_series or not 1 <= game <= config.iterations):
+        raise ValueError("invalid workbench game number or series mode")
+    if config.iterations > 1 and game is None:
+        raise ValueError("a multi-game workbench run needs a game number")
+    length = config.iterations if game is not None else 5
+    shared_series = team_series or game is not None
+    memory = config.strategy_memory if game is not None else True
+    n = game or (config.fracture if config.uses_fixture_selector else 1)
     label = f"{n:02}"
     asset = private / f"fracture-{label}"
     entry = rows(root / "fractures.jsonl")[n - 1]
-    if config.puzzle_seed is not None and entry["seed"] != config.puzzle_seed:
+    if config.puzzle_seed is not None and entry["seed"] != config.puzzle_seed + n - 1:
         raise ValueError("prepared fracture differs from the requested puzzle seed")
     data = (root / f"observations-{label}.json").read_bytes()
     if entry["iteration"] != n or hashlib.sha256(data).hexdigest() != entry["digest"]:
         raise ValueError("fracture digest mismatch")
     if team_series and (solo_series or config.agents < 2 or not 1 <= n <= 5):
         raise ValueError("team series requires multiple agents and fractures 1 through 5")
-    series = solo_series or team_series
+    series = solo_series or shared_series
     out.mkdir(parents=True, exist_ok=series and n > 1)
     preview = config.preview()
     resume = series and n > 1
@@ -55,11 +62,14 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
     )
     # Pin the interface across all five games, including a series started on an earlier revision.
     contract = {"action_contract_revision": 1, "inspection_action": "inspect_edges"}
+    if game is not None:
+        contract["workbench_memory"] = memory
     series_manual = 4
     if series and n > 1:
         with (out / "trial-01.jsonl").open() as first:
             first_manifest = json.loads(first.readline())["manifest"]
-            if team_series and first_manifest.get("team_series_length") != 5:
+            if shared_series and (first_manifest.get("team_series_length") != length or
+                                first_manifest.get("condition") != ("strategy" if memory else "no-memory")):
                 raise ValueError("cannot continue a different series")
             if solo_series:
                 series_manual = first_manifest["solo_manual_revision"]
@@ -117,16 +127,19 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                 previous = [read_verified_skill(out, 0, scores)]
             else:
                 previous = [(out / "skills/agent-00/vase-repair-skill.md").read_text()]
-    if team_series:
+    if shared_series:
         if not grounded:
             raise ValueError("team series requires receipt-verified memory")
-        goal.update(team_series_length=5, single_attempt=False, iteration=n, scoring=team_goal(5))
+        goal.update(team_series_length=length, single_attempt=False, iteration=n, scoring=team_goal(length),
+                    memory_condition="Carry your private strategy across games." if memory else
+                                     "Your notebook starts empty each game.")
         if n > 1:
             from swarm.verified_memory import read_verified_skills
             scores = rows(out / "scores.jsonl")
             if len(scores) != n - 1:
                 raise ValueError("prior iterations incomplete")
-            previous = read_verified_skills(out, range(config.agents), scores)
+            if memory:
+                previous = read_verified_skills(out, range(config.agents), scores)
     with ThreadPoolExecutor(min(10, config.agents)) as pool:
 
         def summaries(phase, previous, feedback, events):
@@ -179,9 +192,9 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
             if n == 1:
                 (out / "agent-README.md").write_text(manual)
         if config.puzzle_seed is not None:
-            manifest["world_seed"] = config.puzzle_seed
-        if team_series:
-            manifest.update(team_series_length=5, condition="strategy", single_attempt=False)
+            manifest["world_seed"] = entry["seed"]
+        if shared_series:
+            manifest.update(team_series_length=length, condition="strategy" if memory else "no-memory", single_attempt=False)
         log = out / f"trial-{label}.jsonl"
         with (
             log.open("x") as stream,
@@ -240,13 +253,14 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         total_tokens=sum(usage.values()),
         cumulative_tokens=previous_total + sum(usage.values()),
         compute_seconds=round(time.monotonic() - start, 3),
-        scored=not series or n == 5,
+        scored=not series or n == length,
     )
     with ledger.open("a") as stream:
         stream.write(json.dumps(score) + "\n")
-    if render_last and (not series or n == 5):
+    if render_last and (not series or n == length):
         render(out, asset, 4)
-    (out / "wall-seconds.txt").write_text(str(time.monotonic() - start))
+    if game is None or (render_last and n == length):
+        (out / "wall-seconds.txt").write_text(str(time.monotonic() - start))
 
 
 if __name__ == "__main__":
@@ -257,6 +271,7 @@ if __name__ == "__main__":
                         help="pin a harness revision (default for new runs: solo 3, team 9; 0 selects legacy)")
     parser.add_argument("--no-render", action="store_true")
     parser.add_argument("--combined", action="store_true")
+    parser.add_argument("--game", type=int, help="one-based iteration of a GUI series")
     parser.add_argument("--team-series", action="store_true")
     parser.add_argument("--solo-series", action="store_true")
     parser.add_argument("--host", default="http://127.0.0.1:11438")
@@ -267,5 +282,5 @@ if __name__ == "__main__":
         args.out,
         args.host,
         Experiment(**json.loads(args.config.read_text())),
-        solo_series=args.solo_series, team_series=args.team_series, combined=args.combined, grounded=args.grounded, render_last=not args.no_render,
+        solo_series=args.solo_series, team_series=args.team_series, combined=args.combined, grounded=args.grounded, game=args.game, render_last=not args.no_render,
     )

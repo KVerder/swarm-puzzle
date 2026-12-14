@@ -24,7 +24,11 @@ From the repository root, run:
 
 The launcher uses uv to sync the locked Python environment and opens the workbench in your default browser. On a headless machine, use `./gui --no-open` and open the URL printed in the terminal. Ctrl+C stops the server. A fresh checkout needs uv; an existing project virtual environment also works when uv is unavailable.
 
-Preview the network, export settings, watch archived 3D replays or launch a single scored Mistral trial. **Network seed** controls random graph generation. **Puzzle seed** controls the 30-piece Voronoi fracture, assignment, starting poses, comparison noise and scheduling tie breaks. Leave puzzle seed blank to use the selected archived fixture. Equal seeds reproduce the initial setup; the compute deadline can still affect the number of model decisions. Target density and rewiring only apply to graph families that use them.
+The GUI opens with the five-game Mistral experiment selected. Click **Run experiment** for 10 agents on a ring, 45 shards (three anchors and 42 loose pieces), strategy memory enabled and a 260-second decision window per game. Each iteration starts with a different fracture. With **Strategy memory** selected, each agent reads its own verified notebook before the next game. With it cleared, each agent starts every game with a blank notebook. Both settings save plans, action logs and reflections for all games.
+
+Only the last game determines the experiment score. Once rendering finishes, click **Watch final 3D replay**. The video also stays in **Final 3D replays**. An unfinished vase still gets a replay.
+
+**Network seed** controls random graph generation. **Puzzle seed** sets the first fracture seed and also seeds assignment, starting poses, comparison noise and scheduling tie breaks. Subsequent games use consecutive seeds. Leave it blank for the reproducible default series, or to select an archived fracture in a single 30-shard game. Repeating a configuration reproduces its initial setups. The compute deadline can still affect the number of decisions. Target density and rewiring only apply to graph families that use them.
 
 The first trial prepares and caches its fixtures outside the checkout under `$XDG_CACHE_HOME/swarm-puzzle/fixtures-v1` (default `~/.cache/swarm-puzzle/fixtures-v1`). Later runs reuse them. The Linux trial runner requires Bubblewrap and the pinned local Ollama Mistral model. Preview and archived replays work without them. For prebuilt fixture directories, pass both paths to `./gui PUBLIC_FIXTURES PRIVATE_ASSETS`.
 
