@@ -351,3 +351,13 @@ video {
   color: var(--muted);
   font-size: .9rem;
 }
+
+#live {border:1px solid var(--rule); margin:1.5rem 0 2rem}
+#live[hidden] {display:none}
+.livegrid {display:grid;grid-template-columns:3fr 2fr}
+#liveCanvas {width:100%; height:320px; display:block; background:var(--paper2)}
+.liveLedger {padding:14px 20px;min-width:0}
+.liveLegend,#liveClock,#liveEvents {font-size:.85rem;color:var(--muted)}
+#liveEvents {padding:0;list-style:none;max-height:130px;overflow:auto;margin:.7em 0 0}
+#liveEvents li {border-top:1px solid var(--rule);padding:.2em 0;overflow-wrap:anywhere}
+@media(max-width:650px){.livegrid{grid-template-columns:1fr}#liveCanvas{height:255px}}

@@ -32,11 +32,21 @@
    <p class="intro">
     Configure a group of Mistral agents to reassemble a fractured vase.
    </p>
+   <section id="live" aria-labelledby="liveTitle" hidden>
+    <div class="platehead"><h2 id="liveTitle">Live assembly</h2><span id="liveGame"></span></div>
+    <div class="livegrid">
+     <canvas id="liveCanvas" role="img" aria-label="Live network and vase assembly"></canvas>
+     <div class="liveLedger"><strong id="liveCount"></strong><p id="liveClock"></p>
+      <p class="liveLegend">Moving dot · message<br>Blue flash · edge comparison<br>Orange flash · fit attempt<br>Orange segment · placed shard</p>
+      <ol id="liveEvents" aria-label="Recent actions, latest first"></ol>
+     </div>
+    </div>
+   </section>
    <div class="sheet">
     <section aria-label="Communication graph preview" class="diagram">
      <div class="platehead">
       <h2>
-       Communication network
+       Network preview
       </h2>
       <span id="family">
        Ring
@@ -81,7 +91,7 @@
     </section>
     <form id="controls">
      <h2>
-      Trial parameters
+      Next experiment
      </h2>
      <div class="row">
       <label for="agents">
@@ -128,12 +138,16 @@
         Disconnected
        </option>
       </select>
+     </div>
+     <div class="row">
       <label for="communication">Team communication</label>
       <select id="communication">
        <option value="full">Messages and joint work</option>
        <option value="messages">Messages only</option>
        <option value="silent">Silent</option>
       </select>
+     </div>
+     <div class="row">
       <label for="search_assistance">Team worksheet</label>
       <select id="search_assistance">
        <option value="optional">Optional suggestions</option>
@@ -188,10 +202,12 @@
       </div>
       <div class="row">
        <label for="decision_seconds">
-        Decision window per game (s)
+        Real-time budget per game (s)
        </label>
-       <input id="decision_seconds" max="480" min="1" required="" type="number" value="260"/>
+       <input id="decision_seconds" max="1500" min="1" required="" type="number" value="260"/>
       </div>
+      <div class="row"><label for="simulated_seconds">Shared simulated seconds per game</label>
+       <input id="simulated_seconds" min="1" type="number" placeholder="Unlimited"/></div>
       <p>
        Shard count includes three anchors. Each iteration uses a fresh fracture. The final game determines the score and gets the 3D replay.
       </p>
@@ -240,5 +256,6 @@
   </main>
   <script src="/ui.js">
   </script>
+  <script src="/live.js"></script>
  </body>
 </html>

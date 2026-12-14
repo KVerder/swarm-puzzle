@@ -427,3 +427,47 @@ def test_private_fact_relay_positive_and_negative_controls(play, pz16):
             assert snaps[0]["agent"] == owner and snaps[0]["start"] == pytest.approx(0.1)
         else:
             assert not snaps
+
+
+def test_parallel_inspections_interrupted_at_shared_horizon(play):
+    def separate_targets(o, _):
+        faces = [f[0] for f in o["on_vase"]]
+        shard = sorted({face.split(".")[0] for face in faces})[o["agent"]]
+        return {**inspect(o), "target": next(face for face in faces if face.startswith(shard + "."))}
+    rows = play(separate_targets, workbench_horizon_s=0.01)
+    assert rows[-1]["stop"] == "horizon"
+    assert rows[-1]["elapsed_sim_seconds"] == 0.01
+    assert rows[-1]["work_seconds"] == 0.02
+    assert len([e for e in rows if e["type"] == "interrupted"]) == 2
+    assert not any(e["type"] == "completed" for e in rows)
+
+
+def test_action_exactly_on_shared_deadline_counts(play):
+    rows = play(lambda o, _: message(o), turns=1, workbench_horizon_s=0.05)
+    assert rows[-1]["elapsed_sim_seconds"] == 0.05
+    assert sum(e["type"] == "completed" and e["kind"] == "message" for e in rows) == 2
+    assert all(e["type"] != "interrupted" for e in rows)
+
+
+def test_correct_snap_scores_only_when_motion_finishes(play, pz16, tmp_path):
+    from scripts.audit_logical_trials import audit_trial
+    initial = play(lambda o, t: browse(), turns=1)[0]
+    source, target = next((a,b) for a,b in pz16.true_partner().items()
+                          if str(a[0]) in initial["ownership"] and b[0] in initial["anchors"])
+    actor = initial["ownership"][str(source[0])]
+
+    def policy(o, _):
+        if o["agent"] == actor:
+            return dict(action="snap", source="%d.%d" % source, target="%d.%d" % target)
+        return browse()
+
+    reference = play(policy, turns=1, real=True)
+    finish = next(e["end"] for e in reference if e["type"] == "completed" and e["kind"] == "snap")
+    for horizon, expected in ((finish / 2, 0), (finish, 1)):
+        records = play(policy, turns=1, real=True, workbench_horizon_s=horizon)
+        assert records[-1]["correct"] == expected
+        assert all(e["end"] <= horizon for e in records if e["type"] == "completed")
+        path = tmp_path / "horizon.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in records))
+        counts, pending = audit_trial(path)
+        assert pending == 0 and counts["snap_completed"] == expected

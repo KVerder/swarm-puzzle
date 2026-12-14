@@ -16,6 +16,7 @@ from scripts.render_logical_trial import render
 from swarm.assembly_protocol import SOLO_GOAL, SINGLE_GOAL, team_goal
 from swarm.experiment import Experiment
 from swarm import team, model_calls
+from scripts.workbench_live import LiveGame
 from swarm.study import pin
 from swarm.skill_notes import record_game_reference, record_skill
 
@@ -100,6 +101,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         public = json.loads(data)
         contract.update(combined_solo_turn=1, loose_count=public["shards"] - len(public["anchors"]),
                         anchor_count=len(public["anchors"]), decision_window_s=config.decision_seconds)
+    if config.simulated_seconds is not None:
+        contract["workbench_horizon_s"] = config.simulated_seconds
     goal.update(contract)
     from swarm.fixtures import load_entry
     fixtures = [load_entry(root, private, e, i) for i,e in enumerate(rows(root / "fractures.jsonl"),1)]
@@ -142,6 +145,11 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                 raise ValueError("prior iterations incomplete")
             if memory:
                 previous = read_verified_skills(out, range(config.agents), scores)
+    if not modern and config.simulated_seconds is not None:
+        goal["scoring"] += team.clock_rule(config.simulated_seconds)
+    live = LiveGame(out, n if series else 1, json.loads(data), config, preview["edges"],
+                    games=length if series else 1)
+    discarded_attempts = []
     with ThreadPoolExecutor(min(10, config.agents)) as pool:
 
         def summaries(phase, previous, feedback, events):
@@ -223,7 +231,8 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
                     None,
                     pool,
                     stream,
-                    time.monotonic() + config.decision_seconds,
+                    (start if config.simulated_seconds is not None else time.monotonic()) + config.decision_seconds,
+                    observe_event=live.record, discarded_attempts=discarded_attempts,
                     call_log=out / "calls.jsonl",
                     strategies=strategy,
                     manifest=manifest,
@@ -246,6 +255,9 @@ def run(root, private, out, host, config, *, solo_series=False, team_series=Fals
         phases["prediction"] = [r["reply"]["_audit"] for r in events
                                 if r["type"] == "prediction" and "_audit" in r["reply"]]
     phases["decision"].extend(r.get("attempt", {}) for r in events if r["type"] == "model_error")
+    phases["decision"].extend(discarded_attempts)
+    if discarded_attempts:
+        score["calls_after_deadline"] = len(discarded_attempts)
     usage, unknown = model_calls.usage(phases)
     score["calls_with_unknown_usage"] = unknown
     ledger = out / "scores.jsonl"

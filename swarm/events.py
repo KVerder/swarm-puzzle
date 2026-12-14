@@ -32,6 +32,13 @@ def completed_actions(header, records):
         phase = row["type"]
         if phase == "decision":
             decisions.add((row["decision_id"], row["agent"]))
+        if phase == "interrupted":
+            plan = pending.pop(row["event_id"], None)
+            horizon = header["manifest"].get("workbench_horizon_s")
+            if (not plan or horizon is None or row["time"] != horizon or not plan["start"] <= horizon < plan["end"]
+                    or plan["decision_id"] != row["decision_id"]):
+                raise ValueError("invalid interrupted action")
+            continue
         if phase not in ("scheduled", "completed"):
             continue
         event_id = row["event_id"]

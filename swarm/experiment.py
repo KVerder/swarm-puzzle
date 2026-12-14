@@ -23,6 +23,7 @@ class Experiment:
     shard_count: int = 30
     iterations: int = 1
     strategy_memory: bool = False
+    simulated_seconds: int | None = None
 
     @property
     def uses_fixture_selector(self):
@@ -31,6 +32,8 @@ class Experiment:
     def __post_init__(self):
         from .team import protocol
         protocol(assistance=self.search_assistance, communication=self.communication)
+        if self.simulated_seconds is not None and (type(self.simulated_seconds) is not int or self.simulated_seconds < 1):
+            raise ValueError("simulated_seconds must be a positive integer")
         if type(self.strategy_memory) is not bool:
             raise ValueError("strategy_memory must be true or false")
         if self.puzzle_seed is not None and (type(self.puzzle_seed) is not int or not 0 <= self.puzzle_seed < 2**32):
@@ -41,7 +44,7 @@ class Experiment:
             ("shard_count", 4, 1000),
             ("iterations", 1, 100),
             ("fracture", 1, 10),
-            ("decision_seconds", 1, 480),
+            ("decision_seconds", 1, 1500),
             ("seed", 0, 2**32 - 1),
         ):
             value = getattr(self, name)

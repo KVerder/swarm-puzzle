@@ -33,6 +33,10 @@ def snapshots(header, records, final, n_frames=None, speed=1.0, wall_total=0.0, 
     hands = {int(agent): np.array(point) for agent, point in header["hands"].items()}
     actions = sorted(completed_actions(header, records), key=lambda row: row["start"])
     motions = [row for row in actions if "motion" in row]
+    interrupted = {row["event_id"] for row in records if row["type"] == "interrupted"}
+    motions.extend(row for row in records if row["type"] == "scheduled" and
+                   row.get("event_id") in interrupted and "motion" in row)
+    motions.sort(key=lambda row: row["start"])
     messages = [row for row in actions if row["kind"] == "message"]
     fits = [row for row in actions if row["kind"] == "fit"]
     comparisons = [row for row in actions if row["kind"] in ("fit", "accept_compare")]
@@ -105,7 +109,7 @@ def snapshots(header, records, final, n_frames=None, speed=1.0, wall_total=0.0, 
                 beads.append((row["agent"], row["requester"], (now - row["end"]) / (0.4 * speed)))
         helped = sum(row["end"] <= now and row["kind"] == "accept_compare" for row in actions)
         gifts = sum(row["end"] <= now and row["kind"] in ("give", "accept_transfer") for row in actions)
-        checked = [r for r in motions if r["kind"] == "snap" and r["end"] <= now]
+        checked = [r for r in actions if r["kind"] == "snap" and r["end"] <= now]
         missed = sum(r["result"] is False for r in checked)
         requested = sum(r["end"] <= now and r["kind"] == "request_compare" for r in actions)
         iterations = final.get("series_count", 10)

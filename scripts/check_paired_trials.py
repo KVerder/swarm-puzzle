@@ -74,7 +74,12 @@ def audit_full_events(header, records):
     locks, busy = set(), set()
     requests = {}
     counts = Counter()
+    pending = {}
     for e in records:
+        if e["type"] == "interrupted" and e["event_id"] in pending:
+            action = pending.pop(e["event_id"])
+            locks.difference_update(action["locks"])
+            busy.difference_update(action["participants"])
         if e["type"] == "request_status" and e["status"] in ("withdrawn","stale","expired","closed"):
             requests.pop(e["request"], None)
         if e["type"] not in ("scheduled", "completed"):
@@ -95,6 +100,7 @@ def audit_full_events(header, records):
         if e["type"] == "scheduled":
             if locks.intersection(e["locks"]) or busy.intersection(e["participants"]):
                 raise ValueError("overlapping reservation")
+            pending[e["event_id"]] = e
             locks.update(e["locks"])
             busy.update(e["participants"])
             if kind in ("fit", "snap", "join", "request_compare"):
@@ -107,6 +113,7 @@ def audit_full_events(header, records):
                 if requests.pop(e["request"], None) != agent:
                     raise ValueError("request acted upon without consent of its recipient")
             continue
+        pending.pop(e["event_id"])
         counts[kind] += 1
         locks.difference_update(e["locks"])
         busy.difference_update(e["participants"])

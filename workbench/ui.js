@@ -9,6 +9,7 @@ function config() {
   const data = Object.fromEntries(keys.map(id => [id,
     ['graph', 'communication', 'search_assistance'].includes(id) ? el(id).value : Number(el(id).value)
   ]));
+  data.simulated_seconds = el('simulated_seconds').value === '' ? null : Number(el('simulated_seconds').value);
   if (el('puzzle_seed').value === '') data.puzzle_seed = null;
   if (data.puzzle_seed !== null || data.shard_count !== 30 || data.iterations !== 1) data.fracture = 1;
   data.strategy_memory = data.iterations > 1 && el('strategy_memory').checked;
@@ -181,6 +182,7 @@ async function preview() {
   }
 }
 function status(s) {
+  const wasRunning = running;
   running = s.status === 'running';
   el('launch').disabled = running || !form.checkValidity();
   el('status').textContent = s.message || '';
@@ -193,13 +195,12 @@ function status(s) {
     };
   }
   clearTimeout(poll);
-  if (running)
-    poll = setTimeout(
+  poll = setTimeout(
         () => api('/api/status')
                   .then(status)
                   .catch(e => el('status').textContent = e.message),
         2500);
-  if (s.status === 'complete')
+  if (s.status === 'complete' && wasRunning)
     films().catch(e => el('status').textContent = e.message);
 }
 for (let i = 1; i <= 10; i++) {

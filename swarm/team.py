@@ -153,6 +153,10 @@ class Rendezvous:
             start(event, result, b.decision_id)
 
 
+def clock_rule(seconds):
+    return f" The shared puzzle clock stops at {seconds:g} seconds. Parallel movements overlap. Only finished placements count."
+
+
 def planning_goal(meta, size, neighbours):
     """Public, reproducible team instructions. No answer files or hidden graph edges."""
     from .assembly_protocol import GOAL, SINGLE_GOAL, team_goal
@@ -181,6 +185,8 @@ def planning_goal(meta, size, neighbours):
         )
     else:
         goal.update(iteration=meta["iteration"], scoring=GOAL, memory_condition=meta["condition"])
+    if "workbench_horizon_s" in meta:
+        goal["scoring"] += clock_rule(meta["workbench_horizon_s"])
     if "workbench_memory" in meta:
         goal["memory_condition"] = ("Carry your private strategy across games." if meta["workbench_memory"]
                                     else "Your notebook starts empty each game.")

@@ -44,9 +44,29 @@ class Workbench:
         self.lock = threading.Lock()
         self.process = self.folder = None
 
+    def _follow(self):
+        pointer = self.output / "current-run"
+        if self.process is None and pointer.is_file():
+            key = pointer.read_text().strip()
+            if len(key) == 32 and all(c in "0123456789abcdef" for c in key):
+                self.config = Experiment(**json.loads((self.output / f"{key}.json").read_bytes()))
+                self.folder = self.output / key
+
+    def _active(self):
+        if self.process:
+            return self.process.poll() is None
+        return self.folder and not any((self.folder / f).exists() for f in ("wall-seconds.txt", "failure.json"))
+
+    def live(self):
+        with self.lock:
+            self._follow()
+            path = self.folder and self.folder / "live.json"
+            return json.loads(path.read_bytes()) if path and path.exists() else None
+
     def start(self, config):
         with self.lock:
-            if self.process and self.process.poll() is None:
+            self._follow()
+            if self._active():
                 raise ValueError("Finish the current trial before starting another.")
             name = uuid.uuid4().hex
             self.output.mkdir(parents=True, exist_ok=True)
@@ -70,10 +90,11 @@ class Workbench:
 
     def status(self):
         with self.lock:
-            if not self.process:
+            self._follow()
+            if not self.folder:
                 return {"status": "idle"}
-            code = self.process.poll()
-            if code is None:
+            code = self.process.poll() if self.process else int((self.folder / "failure.json").exists())
+            if self._active():
                 ledger = self.folder / "scores.jsonl"
                 completed = ledger.read_bytes().count(b"\n") if ledger.is_file() else 0
                 total = self.config.iterations
@@ -162,10 +183,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/status":
             self.send_json(app.status())
             return
+        if self.path == "/api/live":
+            self.send_json(app.live())
+            return
         if self.path == "/api/films":
             self.send_json(app.films())
             return
-        public = {"/": "index.html", "/ui.js": "ui.js", "/style.css": "style.css"}
+        public = {"/": "index.html", "/ui.js": "ui.js", "/live.js": "live.js", "/style.css": "style.css"}
         if self.path in public:
             path = REPO / "workbench" / public[self.path]
         elif (

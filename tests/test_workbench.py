@@ -149,7 +149,7 @@ def test_series_memory_delivery_scoring_and_replay(tmp_path, monkeypatch, memory
                     "your_prior_summary": previous, "mechanics": rules_for(goal), "action_history": {}
                 })}]}, "response": {"prompt_eval_count": 2, "eval_count": 1}}
 
-    def trial(data, geometry, verifier, host, seed, agents, budget, pool, stream, end, *, strategies, manifest, call_log):
+    def trial(data, geometry, verifier, host, seed, agents, budget, pool, stream, end, *, strategies, manifest, call_log, observe_event, discarded_attempts):
         assert manifest["condition"] == ("strategy" if memory else "no-memory")
         print(json.dumps({"type": "header", "manifest": manifest}), file=stream)
         return {"trial": seed + 1, "correct": 0, "total": 42}
@@ -195,3 +195,24 @@ def test_normalized_threshold_grammar_and_receipt_backed_reflection():
         assert json.loads(plan.splitlines()[0].removeprefix("Next search settings "))["test_at_or_above"] == float(threshold)
         retained, flags = notebook_response("malformed", {}, goal, "after", plan)
         assert retained.startswith(plan) and flags["strategy_source"] == "retained_pretrial_plan"
+
+
+def test_live_schematic_uses_only_confirmed_placements(tmp_path):
+    import json
+    from scripts.workbench_live import LiveGame
+    cfg = Experiment(shard_count=53, agents=5, iterations=10)
+    params = ({"anchors":[7,11,49], "shards":53}, cfg, cfg.preview()["edges"])
+    observer = LiveGame(tmp_path, 1, *params)
+    row = dict(agent=0, end=0.5, shard=5, followers={"19": []}, pair=["5.0","11.0"])
+    for kind, result in (("fit", .99), ("join", True), ("snap", False)):
+        observer.record("completed", dict(row, kind=kind, result=result))
+    def snapshot():
+        return json.loads((tmp_path / "live.json").read_text())
+    assert snapshot()["placed"] == []
+    observer.record("completed", dict(row, kind="snap", result=True))
+    observer.record("completed", dict(agent=1, kind="message", end=.55, recipients=[2], text="Check this."))
+    assert snapshot()["placed"] == [5,19]
+    assert snapshot()["events"][-1]["to"] == [2]
+    observer.record("final", dict(correct=2, stop="wall_deadline", elapsed_sim_seconds=.55))
+    LiveGame(tmp_path, 2, *params)
+    assert snapshot()["game"] == 2 and snapshot()["placed"] == [] and snapshot()["events"] == []

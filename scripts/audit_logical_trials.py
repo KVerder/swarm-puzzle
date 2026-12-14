@@ -8,6 +8,7 @@ from pathlib import Path
 
 def audit_trial(path):
     pending = Counter()
+    plans = {}
     placed = set()
     counts = Counter()
     final = None
@@ -18,6 +19,13 @@ def audit_trial(path):
         if kind == "header":
             placed.update(row["anchors"])
             anchors = len(placed)
+            horizon = (row.get("manifest") or {}).get("workbench_horizon_s")
+        elif kind == "interrupted":
+            plan = plans.pop(row["event_id"], None)
+            if plan is None or row["time"] != horizon or not plan["start"] <= horizon < plan["end"] or plan["decision_id"] != row["decision_id"]:
+                raise ValueError(f"{path}: invalid interruption")
+            pending[json.dumps(plan, sort_keys=True)] -= 1
+            counts["interrupted"] += 1
         elif kind in ("scheduled", "completed"):
             complete = kind == "completed"
             result = row.pop("result", None) if complete else None
@@ -32,10 +40,13 @@ def audit_trial(path):
                         raise ValueError(f"{path}: receipt differs from completed physical action")
             key = json.dumps(row, sort_keys=True)
             if not complete:
+                if horizon is not None:
+                    plans[row["event_id"]] = row
                 pending[key] += 1
                 continue
             if pending[key] <= 0:
                 raise ValueError(f"{path}: completion without matching scheduled event")
+            plans.pop(row.get("event_id"), None)
             pending[key] -= 1
             if row["end"] < row["start"]:
                 raise ValueError(f"{path}: negative duration")

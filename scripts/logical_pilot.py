@@ -292,6 +292,8 @@ def trial(
     manifest=None,
     replay_wall_stop=None,
     observe_completion=None,
+    observe_event=None,
+    discarded_attempts=None,
     sample_turns=None,
     call_log=None,
     policy=None,
@@ -300,6 +302,7 @@ def trial(
     if not 0 <= noise_bound <= 1:
         raise ValueError("invalid fit noise")
     config = manifest or {}
+    hard_end = config.get("workbench_horizon_s", math.inf)
     world_seed = config.get("world_seed", seed)
     modern = config.get("scheduler_revision") == 2
     if modern and not (config.get("full_actions") and config.get("action_contract_revision")
@@ -375,6 +378,8 @@ def trial(
         if history is not None:
             history.record(record_type, fields)
         print(json.dumps({"type": record_type, **fields}), file=log, flush=True)
+        if observe_event is not None:
+            observe_event(record_type, fields)
 
     queue = team.Rendezvous(table, inbox, write, config.get("request_lifetime_s", 15)) if modern else None
     retry_at, failures_in_row = {}, [0] * count
@@ -412,7 +417,7 @@ def trial(
         busy.update(record["participants"])
         duration = record["duration"]
         snap_results[record["agent"]] = outcome
-        work += duration
+        work += min(duration, hard_end - clock)
         schedule(clock + duration, dict(record, start=clock, end=clock+duration), identity)
 
     def verify_pair(action, pair, agent):
@@ -598,7 +603,7 @@ def trial(
                     if modern and verb in ("accept_compare", "accept_collaboration", "accept_transfer"):
                         queue.book(agent, command, f"{seed}.{agent}.{turns[agent]}", clock)
                         failures_in_row[agent] = 0
-                        work += MESSAGE_S
+                        work += min(MESSAGE_S, hard_end - clock)
                         if observe_completion is not None:
                             observer_choices[agent] = reply["_audit"]
                         continue
@@ -661,7 +666,7 @@ def trial(
                 busy.update(record["participants"])
                 duration = record["duration"]
                 snap_results[agent] = outcome
-                work += duration
+                work += min(duration, hard_end - clock)
                 if observe_completion is not None:
                     observer_choices[agent] = reply["_audit"]
                 schedule(clock + duration, {**record, "start": clock, "end": clock + duration})
@@ -670,7 +675,7 @@ def trial(
             if action == "wait":
                 busy.add(agent)
                 duration = 0.1
-                work += duration
+                work += min(duration, hard_end - clock)
                 schedule(
                     clock + duration,
                     {
@@ -709,7 +714,7 @@ def trial(
                 duration = motion["duration"]
                 details["motion"] = motion
             busy.add(agent)
-            work += duration
+            work += min(duration, hard_end - clock)
             schedule(
                 clock + duration,
                 {
@@ -724,6 +729,11 @@ def trial(
             )
 
     while len(placed) < public["shards"] or (full and events) or (queue and queue.bookings):
+        if clock >= hard_end:
+            reason = "horizon"
+            for _, _, event in sorted(events):
+                write("interrupted", event_id=event["event_id"], decision_id=event["decision_id"], time=clock)
+            break
         if modern:
             table.now = clock
             exposed_now = [f for f in faces if shard_of[f] in placed and f not in occupied and f not in reserved]
@@ -835,6 +845,8 @@ def trial(
                 if manifest.get("solo_diagnostic"):
                     observation["memory_condition"] = ("Carry your private strategy across games."
                         if manifest.get("condition") == "strategy" else "Your notebook starts empty each game.")
+            if math.isfinite(hard_end):
+                observation["scoring"] += team.clock_rule(hard_end)
             if moving and manifest.get("solo_guidance_revision"):
                 observation["solo_guidance_revision"] = manifest["solo_guidance_revision"]
             if moving and manifest.get("cost_quote_revision") and not manifest.get("solo_manual_revision"):
@@ -897,11 +909,20 @@ def trial(
                 if not observation["actions"]:
                     continue
             timeout = 35 if decisions is None or modern else min(35, max(1, deadline - time.monotonic() - 2))
+            if math.isfinite(hard_end) and math.isfinite(deadline):
+                timeout = min(timeout, max(0.01, deadline - time.monotonic()))
             pending.append((agent, held, exposed, observation, pool.submit(
                 model_calls.traced, call_log, "decision", f"{seed}.{agent}.{turns[agent]+1}",
                 policy or ask, host, observation, timeout)))
         rng.shuffle(pending)
-        resolve_batch(team.collect(pending, modern))
+        proposals = team.collect(pending, modern)
+        if proposals and math.isfinite(hard_end) and time.monotonic() >= deadline:
+            # The simultaneous decision batch missed admission. All wire calls remain in calls.jsonl.
+            if discarded_attempts is not None:
+                discarded_attempts.extend(getattr(error, "attempt", {}) if error else reply.get("_audit", {})
+                                          for _, _, _, _, reply, error in proposals)
+            continue
+        resolve_batch(proposals)
         if modern:
             next_event = events[0][0] if events else math.inf
             wake = queue.next_time(clock) if (admitting or queue.bookings) else math.inf
@@ -909,7 +930,7 @@ def trial(
                 wake = min([wake, *(t for a,t in retry_at.items() if failures_in_row[a] < 3
                                     and (decisions is None or turns[a] < decisions))])
             if wake < next_event:
-                clock = wake
+                clock = min(wake, hard_end)
                 continue
         if not events:
             if pending:
@@ -923,7 +944,7 @@ def trial(
             if admitting and (decisions is None or any(turn < decisions for turn in turns)):
                 reason = "retry_limit" if any(n>=3 for n in failures_in_row) else "no_legal_options"
             break
-        clock = events[0][0]
+        clock = min(events[0][0], hard_end)
         while events and events[0][0] == clock:
             _, _, event = heapq.heappop(events)
             agent = event["agent"]

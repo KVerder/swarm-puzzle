@@ -28,6 +28,10 @@ For access from another device on your tailnet, start the workbench with `./gui 
 
 The GUI opens with the five-game Mistral experiment selected. Click **Run experiment** for 10 agents on a ring, 45 shards (three anchors and 42 loose pieces), strategy memory enabled and a 260-second decision window per game. Each iteration starts with a different fracture. With **Strategy memory** selected, each agent reads its own verified notebook before the next game. With it cleared, each agent starts every game with a blank notebook. Both settings save plans, action logs and reflections for all games.
 
+During play, **Live assembly** shows the current fracture and communication graph. Dots follow delivered messages, blue lines flash for comparisons, and orange lines flash for exact fit attempts. The three dark segments are anchors. Each orange segment represents one confirmed placement, including members of a group attached together. Segment positions are schematic and stay fixed throughout a game.
+
+**Fixture and timing** lets you set a real-time budget and an optional shared simulated-time limit. With both set, the real-time budget includes planning and closes decision admission. The simulator counts physical actions that finish by the simulated limit. Concurrent actions overlap on the shared clock. Logs, postgame reflections and the final render are saved separately from scored play.
+
 Only the last game determines the experiment score. Once rendering finishes, click **Watch final 3D replay**. The video also stays in **Final 3D replays**. An unfinished vase still gets a replay.
 
 **Network seed** controls random graph generation. **Puzzle seed** sets the first fracture seed and also seeds assignment, starting poses, comparison noise and scheduling tie breaks. Subsequent games use consecutive seeds. Leave it blank for the reproducible default series, or to select an archived fracture in a single 30-shard game. Repeating a configuration reproduces its initial setups. The compute deadline can still affect the number of decisions. Target density and rewiring only apply to graph families that use them.
