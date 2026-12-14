@@ -1,0 +1,6 @@
+TFK mono4 stationary attachment prototype | units mm
+Use the one-piece full-ski for attachment trials. The split nose and tail have an unjoined butt seam and are for layout only.
+Per ski supply TWO 20 mm webbing lashing straps with locking cam buckles. Choose the strap length by measuring the loop on the actual wheel and allowing the buckle manufacturer's threading allowance.
+Each strap has its own transverse pair of 23 x 5.12 mm slots. Pass the strap under the ski and up through the opposite slot, then through an unobstructed opening in the lower wheel above the rim and back to its buckle. Keep the buckle outside the wheel, clear of fork and spokes. Close the cam and check it holds by hand with the buggy empty and stationary. Both strap paths require open space in the wheel; actual spoke and fork positions are unverified.
+The cradle sample includes both slot pairs. Print this first. Check the 47 mm opening against the inflated tyre, both routing paths, and swivel clearance. The underside webbing is exposed. Retention, movement, and cold strength are untested. Keep this prototype for stationary, unoccupied fit checks.
+To regenerate, keep mesh.py beside model.py and run python model.py.
