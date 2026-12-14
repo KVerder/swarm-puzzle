@@ -4,7 +4,7 @@ Each row covers ten planned independent fractures. Counts reflect completed file
 
 | Players × shards | Controller | Scored / planned | Eligible | Solved | Mean attached |
 |---|---|---:|---:|---:|---:|
-| 1x10 | model | 6 / 10 | 6 | 0 | 0.0% |
+| 1x10 | model | 10 / 10 | 10 | 0 | 0.0% |
 | 1x10 | first | 10 / 10 | 10 | 10 | 100.0% |
 | 1x10 | dimensions | 10 / 10 | 10 | 10 | 100.0% |
 | 1x10 | uniform-physical | 10 / 10 | 10 | 0 | 1.4% |
@@ -17,9 +17,9 @@ Each row covers ten planned independent fractures. Counts reflect completed file
 | 1x20 | dimensions | 10 / 10 | 10 | 3 | 68.8% |
 | 1x20 | uniform-physical | 10 / 10 | 10 | 0 | 1.2% |
 | 1x45 | model | 0 / 10 | 0 | 0 | — |
-| 1x45 | first | 1 / 10 | 1 | 0 | 14.3% |
-| 1x45 | dimensions | 1 / 10 | 1 | 0 | 14.3% |
-| 1x45 | uniform-physical | 1 / 10 | 1 | 0 | 0.0% |
+| 1x45 | first | 2 / 10 | 2 | 0 | 16.7% |
+| 1x45 | dimensions | 2 / 10 | 2 | 0 | 16.7% |
+| 1x45 | uniform-physical | 2 / 10 | 2 | 0 | 0.0% |
 | 5x30 | model | 0 / 10 | 0 | 0 | — |
 | 5x30 | first | 0 / 10 | 0 | 0 | — |
 | 5x30 | dimensions | 0 / 10 | 0 | 0 | — |
@@ -27,18 +27,18 @@ Each row covers ten planned independent fractures. Counts reflect completed file
 
 ## Elementary solo comparison
 
-The dimensions control solved 10/10 observed fractures. Mistral finished 0/6 observed fractures. There are 6 matched fractures where the control solved and Mistral exhausted a valid allowance with an unfinished vase.
+The dimensions control solved 10/10 observed fractures. Mistral finished 0/10 observed fractures. There are 10 matched fractures where the control solved and Mistral exhausted a valid allowance with an unfinished vase.
 
 Model command counts across these games follow.
 
 ```json
-{"browse": 242, "inspect_edges": 4, "snap": 6}
+{"browse": 409, "inspect_edges": 5, "snap": 6}
 ```
 
 The 60-run topology pilot is on hold. Even winning all remaining elementary solo pairs would leave Mistral without a majority of paired wins against the dimensions control.
 
 ## Data coverage
 
-Scored baseline cells: 99/200. Recorded pre-game failures: 0. Scored live apparatus cells: 0/22. See the event ledgers for partial runs.
+Scored baseline cells: 106/200. Recorded pre-game failures: 0. Scored live apparatus cells: 0/22. Recorded early apparatus failures: 0.
 
 [Per-game scores](baseline-scores.jsonl) · [Behavior and delivered messages](baseline-behavior.jsonl) · [Model apparatus checks](apparatus-model.jsonl) · [Early failures](baseline-failures.jsonl)

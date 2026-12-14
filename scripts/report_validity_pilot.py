@@ -139,6 +139,9 @@ def report(runs, fixtures, output):
             "The 60-run topology pilot is on hold. Even winning all remaining elementary solo pairs would leave Mistral without a majority of paired wins against the dimensions control.",
         ]
     conf = []
+    conf_failures = [
+        json.loads(path.read_bytes()) for path in sorted((runs / "confounds-model").glob("*/*/failure.json"))
+    ]
     for p in sorted((runs / "confounds-model").glob("*/*/score.json")):
         s = json.loads(p.read_bytes())
         conf.append(
@@ -154,7 +157,7 @@ def report(runs, fixtures, output):
         "",
         (
             f"Scored baseline cells: {len(records)}/200. Recorded pre-game failures: {len(failures)}. "
-            f"Scored live apparatus cells: {len(conf)}/22. See the event ledgers for partial runs."
+            f"Scored live apparatus cells: {len(conf)}/22. Recorded early apparatus failures: {len(conf_failures)}."
         ),
         "",
         (
@@ -165,7 +168,7 @@ def report(runs, fixtures, output):
     write_jsonl(output / "baseline-scores.jsonl", records)
     write_jsonl(output / "baseline-behavior.jsonl", behavior)
     write_jsonl(output / "baseline-failures.jsonl", failures)
-    write_jsonl(output / "apparatus-model.jsonl", conf)
+    write_jsonl(output / "apparatus-model.jsonl", conf + conf_failures)
     tmp = output / "BASELINES.tmp"
     tmp.write_text("\n".join(lines) + "\n")
     tmp.replace(output / "BASELINES.md")

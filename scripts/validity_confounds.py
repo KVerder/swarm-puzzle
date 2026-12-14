@@ -6,6 +6,7 @@ import random
 from pathlib import Path
 
 from scripts.validity_baselines import play_cell
+from swarm.model_calls import CallError
 
 # The silent-blind contrast uses silent, and the local-duration contrast uses broadcast.
 # The other budgeted treatments share the same full-communication reference.
@@ -40,14 +41,20 @@ def main():
             if args.model and name in ("broadcast", "local"):
                 continue
             folder = args.out / f"{n:02}" / name
-            if (folder / "score.json").is_file():
+            if any((folder / filename).is_file() for filename in ("score.json", "failure.json")):
                 continue
             opts = {
                 "proposals": 24,
                 "policy": "model" if args.model else "dimensions",
                 **SETTINGS[name],
             }
-            score = play_cell(args.bundle, folder, 2, n, host=args.host, **opts)
+            try:
+                score = play_cell(args.bundle, folder, 2, n, host=args.host, **opts)
+            except CallError as error:
+                failure = {"block": n, "condition": name, "error": str(error), "phase": error.attempt["phase"]}
+                (folder / "failure.json").write_text(json.dumps(failure))
+                print(json.dumps(failure), flush=True)
+                continue
             print(
                 json.dumps(
                     {

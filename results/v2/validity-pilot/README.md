@@ -59,3 +59,11 @@ During a local run, refresh the report from completed logs with the following co
 ```sh
 .venv/bin/python -m scripts.report_validity_pilot runs/validity "$PRIVATE" runs/validity/report
 ```
+
+## Result of the elementary solo test
+
+On ten held-out 10-shard vases, Mistral attached zero of the seven loose pieces in every game. It used all 42 proposals each time. Of 420 decisions, 409 were browse, five were inspections and six were snap attempts. Every game met its prescribed exposure with zero model errors. Gameplay including planning took 72.8–77.8 real seconds per game. Each finished well before the 480-second decision-admission backstop.
+
+The first-row and public dimensions heuristics solved all ten, and their paired trajectories were identical in all ten. The default worksheet was already ranked by public dimensions. Uniform physical actions solved zero, with one attachment in 70 loose-piece opportunities across ten vases. In game one Mistral reopened the same first worksheet page 42 times. Its private plan proposed working with other players despite its empty neighbor list. The team interface gives a lone model access to browse and general team instructions. These observations isolate a failure of the model and interface together under this allowance. They do not establish a model-only deficit or characterize the separate solo harness. [All ten solo game logs, prompts, replies and scores](solo-10-live.tar.gz)
+
+This result fails the progression rule. The 60-run topology pilot is withheld. The remaining competence and apparatus checks probe coordination and mechanisms without making topology claims.
