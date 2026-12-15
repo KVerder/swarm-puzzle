@@ -63,3 +63,20 @@ def test_challenge_has_a_fresh_unbroken_admission_stream():
     assert seeds == sorted(map(int, meta["accepted_sites_sha256"]))
     assert sorted(seeds + list(map(int, meta["rejected"]))) == list(range(51000, seeds[-1] + 1))
     assert seeds[-1] < 51256
+
+
+def test_descriptive_graph_contrasts_reject_pseudoreplication():
+    from feasibility.diagnostics import data, effects
+    rows = [r for r in data() if r["arm"] == "expert"]
+    summary = effects(rows)
+    assert summary["topology"]["n"] == 48
+    assert summary["topology"]["mean"] == (35 + 39 - 33 - 35) / 96
+    assert summary["density"]["mean"] == (35 + 39 - 33 - 35) / 96
+    assert summary["interaction"]["mean"] == ((39 - 35) - (35 - 33)) / 48
+    with pytest.raises(ValueError):
+        effects(rows + rows[:1])
+    # Unequal topology and degree effects expose accidental column swaps.
+    challenge = effects(data("challenge", "half"))
+    assert challenge["topology"]["mean"] == (21 + 36 - 25 - 23) / 96
+    assert challenge["density"]["mean"] == (23 + 36 - 25 - 21) / 96
+    assert challenge["interaction"]["mean"] == ((36 - 21) - (23 - 25)) / 48

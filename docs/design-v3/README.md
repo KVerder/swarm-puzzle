@@ -1,5 +1,7 @@
 # The vase network experiment
 
+> **Historical proposal.** [V3.1](../design-v3.1/README.md) supersedes the proposed primary outcome, graph treatments, information design, deadline, pilot and precision plan. Consult the [revised study](../design-v3.1/04-next-study.md) before using the remaining mechanics.
+
 **V3 design, revision 1 • 15 December 2026 • Pre-implementation specification**
 
 **Question.** Give a team the same broken vase, the same evidence and the same number of chances to work. How much does it assemble when we change who can cooperate with whom? Does increasing the number of neighbours help more in some networks than others?

@@ -1,5 +1,9 @@
 # Swarm puzzle
 
+**[V3.1 experiment design and feasibility results](docs/design-v3.1/README.md)** · [12-page report (PDF)](docs/design-v3.1/Vase-study-V3.1.pdf) · [Reproduce the study](results/v3.1/README.md)
+
+V3.1 tests whether sharing measurements can improve the chance of completing the vase by a deadline. It includes independent replay, a second set of fresh fractures, and a local model diagnostic. The scripted result supports further development. The tested small model did not qualify. The GUI and matched CLI described below still run the earlier protocol.
+
 [Current team protocol and matched network runner](docs/TEAM_HARNESS.md) · [Agent harness sources](docs/HARNESS_SOURCES.md) · [Performance measurements and test protocol](docs/TEAM_PERFORMANCE.md)
 
 LLM agent swarms on static communication networks reassemble a broken 3D vase. The experiment measures how network topology (ring, small-world, scale-free, random, complete) affects the speed, token cost and quality of collective problem-solving.
