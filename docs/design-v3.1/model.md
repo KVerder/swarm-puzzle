@@ -14,7 +14,7 @@ The adapter keeps every raw reading. It also draws an unranked [scale](../../swa
 
 The display repeats the current physical inventory using the player's groups. It separates piece IDs from face and card IDs. A short list gives already excluded sources for each still visible target. That list uses only this player's exact failures and readings below 800. A conflict does not enter the list. No card, incoming message or earlier claim can change the inventory label.
 
-The packet section repeats the current neighbours, each card’s open or sealed status, whether its original addressee is adjacent and the prior custodians already present in the view. It shows no route or suggested recipient.
+The packet section repeats the current neighbours, each card’s open or sealed status, whether its original addressee is adjacent and the prior custodians already present in the view. A nonadjacent addressee is labelled “via relay” to state that intermediate handoffs are permitted. The adapter supplies no route, guarantee of reachability or suggested recipient. The [frozen replay](../../results/v3.1/decision-evidence/README.md) records how this wording affected work and forwarding.
 
 The chart is **measurement assistance**. It externalizes arithmetic. Success in a two-choice fit exercise can come from reading a row, so report the complete controller as a model with a measurement display. Compare to unassisted prompts and scripted selection on ordinary openings. Do not interpret the assisted score as native spatial reasoning. A failed pair stays visible in the raw evidence. An unrelated face can still use either endpoint. A lost claim changes no measurement. Reserved faces remain inspectable. The raw held rows still support joining and inspection between groups.
 

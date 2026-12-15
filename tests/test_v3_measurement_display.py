@@ -136,10 +136,12 @@ def test_card_display_cannot_choose_a_route_or_reveal_another_inventory():
     c["private_payload"] = "secret"
     assert display(v) == original
     v["neighbours"].remove(c["owner"])
-    assert f"owner {c['owner']} (not adjacent)" in display(v)
+    assert f"owner {c['owner']} (via relay)" in display(v)
+    assert "via a neighbour who passes it on" in display(v)
     assert f"owner {c['owner']} (neighbour)" not in display(v)
     v["channel"] = "silent"
     assert "Packet slot" not in display(v) and "visited" not in display(v)
+    assert "via a neighbour" not in display(v)
 
 
 def test_inventory_uses_groups_without_inferring_from_other_ids():
