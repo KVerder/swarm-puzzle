@@ -2,14 +2,17 @@
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import csv
+from dataclasses import replace
 from hashlib import sha256
 import json
 import math
 from pathlib import Path
 from statistics import mean
 
+import numpy as np
+
 from .audit import audit, same_schedule
-from .game import ARMS, LOOSE, N, draw, play
+from .game import ARMS, LOOSE, N, ROUNDS, draw, play
 from .networks import graph
 
 ROOT = Path(__file__).resolve().parents[1] / "results/v3.1"
@@ -17,12 +20,14 @@ CELLS = ("modular4", "modular6", "random4", "random6")
 H = 24
 GRID = .15
 SILENT = ("fine", "first", "coarse", "careful", "bench")
+CHALLENGE = ("reference", "half", "area1", "area10")
 ARMS_BY_VERSION = {
     "initial": ("fine", "first", "coarse", "careful", "records", "masked", "bench", "tools", "carry"),
     "revised": ARMS,
-    "area10": ("expert", "blank", "careful"),
+    **{trial: ("expert", "blank", "careful") for trial in CHALLENGE},
 }
-VERSIONS = {"dev": ("initial", "revised"), "validation": ("revised", "area10")}
+VERSIONS = {"dev": ("initial", "revised"), "validation": ("revised", "area10"),
+            "challenge": CHALLENGE}
 COMPARISONS = (("expert", "blank"), ("expert", "direct"), ("records", "masked"),
                ("tools", "carry"), ("tools", "bench"))
 
@@ -54,8 +59,11 @@ def work(trace):
 
 
 def one_version(fixture, version):
-    minimum = 10 if version == "area10" else 0
+    minimum = {"area10": 10, "area1": 1}.get(version, 0)
     d = draw(fixture, .5 if version == "initial" else GRID, min_area=minimum)
+    if version == "half":
+        rng = np.random.default_rng([3101, d.seed, 10])
+        d = replace(d, send_slots=rng.integers(2, size=(ROUNDS, N), dtype=bool))
     arms = ARMS_BY_VERSION[version]
     silent = {}
     rows = []
@@ -164,7 +172,8 @@ def describe_cells(rows):
 
 def run(phase, dest, workers):
     data = (ROOT / f"fixtures/{phase}.jsonl").read_bytes()
-    manifest = json.loads((ROOT / "fixtures/manifest.json").read_text())[phase]
+    register = "challenge" if phase == "challenge" else "manifest"
+    manifest = json.loads((ROOT / f"fixtures/{register}.json").read_text())[phase]
     if sha256(data).hexdigest() != manifest["sha256"]:
         raise ValueError("Frozen fixture mismatch")
     jobs = [(json.loads(line), phase) for line in data.splitlines()]
@@ -176,7 +185,10 @@ def run(phase, dest, workers):
         raise ValueError("Incomplete study register")
     report = {v: summarize([r for r in rows if r["version"] == v], ARMS_BY_VERSION[v])
               for v in VERSIONS[phase]}
-    report["checks"] = gates(report["revised"])
+    if phase == "challenge":
+        report["checks"] = {v: gates(report[v]) for v in CHALLENGE}
+    else:
+        report["checks"] = gates(report["revised"])
     if phase == "validation":
         report["descriptive"] = describe_cells(rows)
     dest.mkdir(parents=True, exist_ok=False)
@@ -185,12 +197,12 @@ def run(phase, dest, workers):
         writer.writeheader()
         writer.writerows(rows)
     (dest / "summary.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    print(phase, len(rows), report["checks"], report["revised"]["paired"]["expert-blank"])
+    print(phase, len(rows), report["checks"])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("dev", "validation"))
+    parser.add_argument("phase", choices=tuple(VERSIONS))
     parser.add_argument("dest", type=Path)
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()

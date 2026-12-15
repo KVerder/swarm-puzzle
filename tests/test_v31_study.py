@@ -96,3 +96,17 @@ def test_summary_uses_independent_fractures_and_rejects_missing_cells():
     for bad in (rows[:-1], rows + [rows[0]], rows[8:], [r for r in rows if r["arm"] == "blank"]):
         with pytest.raises(ValueError):
             summarize(bad, ("expert", "blank"))
+
+
+def test_packet_blackout_leaves_work_free(fixture):
+    from dataclasses import replace
+    from feasibility.audit import audit
+    from feasibility.game import N, ROUNDS
+    d = draw(fixture, GRID)
+    g = graph(N, 4, "random", d.seed)
+    blackout = replace(d, send_slots=np.zeros((ROUNDS, N), dtype=bool))
+    a, b = [], []
+    result = play(blackout, g, "expert", a)
+    play(d, g, "careful", b)
+    assert result["packets"] == 0 and a == b
+    audit(blackout, g, "expert", a, result)

@@ -31,6 +31,7 @@ class Draw:
     order: np.ndarray
     preference: np.ndarray
     route: np.ndarray
+    send_slots: np.ndarray | None = None
 
 
 def draw(fixture: dict, step: float = .5, min_area: float = 0) -> Draw:
@@ -149,7 +150,7 @@ def itinerary(d: Draw, g: nx.Graph) -> list[list[tuple[int, int, int]]]:
     for r in range(ROUNDS):
         packets = []
         for a, q in enumerate(queues):
-            if q:
+            if q and (d.send_slots is None or d.send_slots[r, a]):
                 card, b = forward(q, neighbours[a], d.route[r, a])
                 packets.append((a, card, b))
         rounds.append([(a, c.piece, b) for a, c, b in packets])

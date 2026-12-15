@@ -187,6 +187,8 @@ def audit(d, g, arm, trace, result):
         packets = []
         if arm in RELAY:
             packets = _forward(g, owner, d.route[r].tolist(), queue, visited)
+            if d.send_slots is not None:
+                packets = [move for move in packets if d.send_slots[r, move[0]]]
         _expect_moves(frame, "packets", packets)
         totals["packets"] += len(packets)
         gifts, snaps = [], []

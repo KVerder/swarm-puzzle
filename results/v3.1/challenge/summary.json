@@ -1,0 +1,320 @@
+{
+  "area1": {
+    "arms": {
+      "blank": {
+        "arrived12": 34.208333333333336,
+        "arrived4": 21.489583333333332,
+        "available": 0,
+        "claims": 284.4583333333333,
+        "conflicts": 115.60416666666667,
+        "delivered": 41.640625,
+        "games": 192,
+        "gifts": 0,
+        "packets": 142.16145833333334,
+        "parallel": 0,
+        "placed": 32.5,
+        "relay_empty": 5.640625,
+        "restricted": 23.645833333333332,
+        "solved": 28,
+        "solved18": 4,
+        "solved36": 172,
+        "upgraded": 0
+      },
+      "careful": {
+        "arrived12": 0,
+        "arrived4": 0,
+        "available": 0,
+        "claims": 284.4583333333333,
+        "conflicts": 115.60416666666667,
+        "delivered": 0,
+        "games": 48,
+        "gifts": 0,
+        "packets": 0,
+        "parallel": 0,
+        "placed": 32.5,
+        "relay_empty": 0,
+        "restricted": 23.645833333333332,
+        "solved": 7,
+        "solved18": 1,
+        "solved36": 43,
+        "upgraded": 0
+      },
+      "expert": {
+        "arrived12": 34.208333333333336,
+        "arrived4": 21.489583333333332,
+        "available": 33.197916666666664,
+        "claims": 237.06770833333334,
+        "conflicts": 66.85416666666667,
+        "delivered": 41.229166666666664,
+        "games": 192,
+        "gifts": 0,
+        "packets": 140.96875,
+        "parallel": 0,
+        "placed": 40.4375,
+        "relay_empty": 10.869791666666666,
+        "restricted": 22.177083333333332,
+        "solved": 125,
+        "solved18": 20,
+        "solved36": 191,
+        "upgraded": 0
+      }
+    },
+    "blocks": 48,
+    "game_rows": 432,
+    "paired": {
+      "expert-blank": {
+        "lower95": 0.1519065104329277,
+        "mean": 0.5052083333333334,
+        "negative": 1,
+        "positive": 36,
+        "tied": 11
+      }
+    }
+  },
+  "area10": {
+    "arms": {
+      "blank": {
+        "arrived12": 34.208333333333336,
+        "arrived4": 21.489583333333332,
+        "available": 0,
+        "claims": 289.8958333333333,
+        "conflicts": 118.79166666666667,
+        "delivered": 41.671875,
+        "games": 192,
+        "gifts": 0,
+        "packets": 142.26041666666666,
+        "parallel": 0,
+        "placed": 31.0625,
+        "relay_empty": 5.114583333333333,
+        "restricted": 23.791666666666668,
+        "solved": 24,
+        "solved18": 0,
+        "solved36": 160,
+        "upgraded": 0
+      },
+      "careful": {
+        "arrived12": 0,
+        "arrived4": 0,
+        "available": 0,
+        "claims": 289.8958333333333,
+        "conflicts": 118.79166666666667,
+        "delivered": 0,
+        "games": 48,
+        "gifts": 0,
+        "packets": 0,
+        "parallel": 0,
+        "placed": 31.0625,
+        "relay_empty": 0,
+        "restricted": 23.791666666666668,
+        "solved": 6,
+        "solved18": 0,
+        "solved36": 40,
+        "upgraded": 0
+      },
+      "expert": {
+        "arrived12": 34.208333333333336,
+        "arrived4": 21.489583333333332,
+        "available": 33.791666666666664,
+        "claims": 246.34895833333334,
+        "conflicts": 71.55208333333333,
+        "delivered": 41.375,
+        "games": 192,
+        "gifts": 0,
+        "packets": 141.36979166666666,
+        "parallel": 0,
+        "placed": 39.515625,
+        "relay_empty": 9.6875,
+        "restricted": 22.619791666666668,
+        "solved": 110,
+        "solved18": 10,
+        "solved36": 190,
+        "upgraded": 0
+      }
+    },
+    "blocks": 48,
+    "game_rows": 432,
+    "paired": {
+      "expert-blank": {
+        "lower95": 0.094614843766261,
+        "mean": 0.4479166666666667,
+        "negative": 2,
+        "positive": 34,
+        "tied": 12
+      }
+    }
+  },
+  "checks": {
+    "area1": {
+      "interior_expert": true,
+      "interior_silent": false,
+      "paired_gain": true,
+      "positive_lower_bound": true,
+      "record_use_opportunity": true
+    },
+    "area10": {
+      "interior_expert": true,
+      "interior_silent": false,
+      "paired_gain": true,
+      "positive_lower_bound": true,
+      "record_use_opportunity": true
+    },
+    "half": {
+      "interior_expert": true,
+      "interior_silent": true,
+      "paired_gain": true,
+      "positive_lower_bound": false,
+      "record_use_opportunity": true
+    },
+    "reference": {
+      "interior_expert": true,
+      "interior_silent": true,
+      "paired_gain": true,
+      "positive_lower_bound": true,
+      "record_use_opportunity": true
+    }
+  },
+  "half": {
+    "arms": {
+      "blank": {
+        "arrived12": 24.447916666666668,
+        "arrived4": 14.359375,
+        "available": 0,
+        "claims": 275.375,
+        "conflicts": 110.64583333333333,
+        "delivered": 32.041666666666664,
+        "games": 192,
+        "gifts": 0,
+        "packets": 108.61979166666667,
+        "parallel": 0,
+        "placed": 33.708333333333336,
+        "relay_empty": 12.630208333333334,
+        "restricted": 23.5,
+        "solved": 44,
+        "solved18": 0,
+        "solved36": 172,
+        "upgraded": 0
+      },
+      "careful": {
+        "arrived12": 0,
+        "arrived4": 0,
+        "available": 0,
+        "claims": 275.375,
+        "conflicts": 110.64583333333333,
+        "delivered": 0,
+        "games": 48,
+        "gifts": 0,
+        "packets": 0,
+        "parallel": 0,
+        "placed": 33.708333333333336,
+        "relay_empty": 0,
+        "restricted": 23.5,
+        "solved": 11,
+        "solved18": 0,
+        "solved36": 43,
+        "upgraded": 0
+      },
+      "expert": {
+        "arrived12": 24.447916666666668,
+        "arrived4": 14.359375,
+        "available": 23.817708333333332,
+        "claims": 247.64583333333334,
+        "conflicts": 75.34895833333333,
+        "delivered": 31.614583333333332,
+        "games": 192,
+        "gifts": 0,
+        "packets": 106.640625,
+        "parallel": 0,
+        "placed": 39.489583333333336,
+        "relay_empty": 16.8125,
+        "restricted": 22.682291666666668,
+        "solved": 105,
+        "solved18": 8,
+        "solved36": 192,
+        "upgraded": 0
+      }
+    },
+    "blocks": 48,
+    "game_rows": 432,
+    "paired": {
+      "expert-blank": {
+        "lower95": -0.03559348956707237,
+        "mean": 0.3177083333333333,
+        "negative": 6,
+        "positive": 27,
+        "tied": 15
+      }
+    }
+  },
+  "reference": {
+    "arms": {
+      "blank": {
+        "arrived12": 34.208333333333336,
+        "arrived4": 21.489583333333332,
+        "available": 0,
+        "claims": 275.375,
+        "conflicts": 110.64583333333333,
+        "delivered": 41.59375,
+        "games": 192,
+        "gifts": 0,
+        "packets": 142.046875,
+        "parallel": 0,
+        "placed": 33.708333333333336,
+        "relay_empty": 6.947916666666667,
+        "restricted": 23.5,
+        "solved": 44,
+        "solved18": 0,
+        "solved36": 172,
+        "upgraded": 0
+      },
+      "careful": {
+        "arrived12": 0,
+        "arrived4": 0,
+        "available": 0,
+        "claims": 275.375,
+        "conflicts": 110.64583333333333,
+        "delivered": 0,
+        "games": 48,
+        "gifts": 0,
+        "packets": 0,
+        "parallel": 0,
+        "placed": 33.708333333333336,
+        "relay_empty": 0,
+        "restricted": 23.5,
+        "solved": 11,
+        "solved18": 0,
+        "solved36": 43,
+        "upgraded": 0
+      },
+      "expert": {
+        "arrived12": 34.208333333333336,
+        "arrived4": 21.489583333333332,
+        "available": 32.572916666666664,
+        "claims": 230.98958333333334,
+        "conflicts": 64.04166666666667,
+        "delivered": 41.130208333333336,
+        "games": 192,
+        "gifts": 0,
+        "packets": 140.578125,
+        "parallel": 0,
+        "placed": 40.822916666666664,
+        "relay_empty": 11.369791666666666,
+        "restricted": 21.770833333333332,
+        "solved": 137,
+        "solved18": 27,
+        "solved36": 191,
+        "upgraded": 0
+      }
+    },
+    "blocks": 48,
+    "game_rows": 432,
+    "paired": {
+      "expert-blank": {
+        "lower95": 0.13107317709959432,
+        "mean": 0.484375,
+        "negative": 2,
+        "positive": 33,
+        "tied": 13
+      }
+    }
+  }
+}

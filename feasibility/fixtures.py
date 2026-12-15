@@ -188,16 +188,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Fresh output directory")
     parser.add_argument("--workers", type=int, default=1, choices=(1, 2, 3))
+    parser.add_argument("--challenge", action="store_true", help="Generate the separate follow-up stream")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     manifest = {"asset_sha256": ASSET_SHA256}
     seen = set()
+    streams = STREAMS
+    register = "manifest"
+    if args.challenge:
+        original = Path(__file__).resolve().parents[1] / "results/v3.1/fixtures/manifest.json"
+        prior = json.loads(original.read_text())
+        seen = {k for phase in STREAMS for k in prior[phase]["accepted_sites_sha256"].values()}
+        streams = {"challenge": (51000, 51256)}
+        register = "challenge"
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for partition, (start, stop) in STREAMS.items():
+        for partition, (start, stop) in streams.items():
             data, manifest[partition] = _partition(start, stop, pool, args.workers, seen)
             (args.output / f"{partition}.jsonl").write_bytes(data)
             print(partition, manifest[partition]["sha256"], flush=True)
-    (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (args.output / f"{register}.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":
