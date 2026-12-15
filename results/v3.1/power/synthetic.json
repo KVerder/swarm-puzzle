@@ -1,0 +1,516 @@
+{
+  "seed": 31415926,
+  "trials_each": 20000,
+  "guarantees": {
+    "fine": {
+      "blocks": 2688,
+      "stake": 0.1,
+      "max_normalized_variance": 0.25,
+      "power_lower_each": 0.8034965418776756,
+      "power_lower_all": 0.4104896256330268
+    },
+    "robust": {
+      "blocks": 9984,
+      "stake": 0.03,
+      "max_normalized_variance": 1.0,
+      "power_lower_each": 0.8147044672855591,
+      "power_lower_all": 0.8102950099996742
+    }
+  },
+  "scenarios": {
+    "tied": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normalized_variance": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "coarse": {
+        "eligible": 20000,
+        "missed_coverage": 0,
+        "false_positive_family": 0,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 0,
+        "false_positive_family": 0,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 0,
+        "false_positive_family": 0,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      }
+    },
+    "independent_null": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normalized_variance": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "coarse": {
+        "eligible": 15637,
+        "missed_coverage": 30,
+        "false_positive_family": 30,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 96,
+        "false_positive_family": 96,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 6,
+        "false_positive_family": 6,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      }
+    },
+    "opposition_null": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normalized_variance": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "coarse": {
+        "eligible": 0
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 6,
+        "false_positive_family": 6,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 46,
+        "false_positive_family": 46,
+        "detected": [
+          0,
+          0,
+          0
+        ],
+        "detected_all": null
+      }
+    },
+    "independent_T05": {
+      "cell_probabilities": [
+        0.475,
+        0.475,
+        0.525,
+        0.525
+      ],
+      "effects": [
+        0.05,
+        -0.0,
+        -0.0
+      ],
+      "normalized_variance": [
+        0.249375,
+        0.249375,
+        0.249375
+      ],
+      "coarse": {
+        "eligible": 15754,
+        "missed_coverage": 34,
+        "false_positive_family": 22,
+        "detected": [
+          1798,
+          0,
+          0
+        ],
+        "detected_all": 1798
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 120,
+        "false_positive_family": 83,
+        "detected": [
+          19608,
+          0,
+          0
+        ],
+        "detected_all": 19608
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 1,
+        "false_positive_family": 1,
+        "detected": [
+          20000,
+          0,
+          0
+        ],
+        "detected_all": 20000
+      }
+    },
+    "independent_D05": {
+      "cell_probabilities": [
+        0.475,
+        0.525,
+        0.475,
+        0.525
+      ],
+      "effects": [
+        0.0,
+        0.05,
+        0.0
+      ],
+      "normalized_variance": [
+        0.249375,
+        0.249375,
+        0.249375
+      ],
+      "coarse": {
+        "eligible": 15781,
+        "missed_coverage": 28,
+        "false_positive_family": 18,
+        "detected": [
+          0,
+          1781,
+          0
+        ],
+        "detected_all": 1781
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 96,
+        "false_positive_family": 56,
+        "detected": [
+          0,
+          19589,
+          0
+        ],
+        "detected_all": 19589
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 2,
+        "false_positive_family": 2,
+        "detected": [
+          0,
+          20000,
+          0
+        ],
+        "detected_all": 20000
+      }
+    },
+    "independent_I10": {
+      "cell_probabilities": [
+        0.525,
+        0.475,
+        0.475,
+        0.525
+      ],
+      "effects": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "normalized_variance": [
+        0.249375,
+        0.249375,
+        0.249375
+      ],
+      "coarse": {
+        "eligible": 15672,
+        "missed_coverage": 37,
+        "false_positive_family": 22,
+        "detected": [
+          0,
+          0,
+          1695
+        ],
+        "detected_all": 1695
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 90,
+        "false_positive_family": 61,
+        "detected": [
+          0,
+          0,
+          19582
+        ],
+        "detected_all": 19582
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 5,
+        "false_positive_family": 3,
+        "detected": [
+          0,
+          0,
+          20000
+        ],
+        "detected_all": 20000
+      }
+    },
+    "independent_all": {
+      "cell_probabilities": [
+        0.475,
+        0.475,
+        0.475,
+        0.575
+      ],
+      "effects": [
+        0.05,
+        0.05,
+        0.1
+      ],
+      "normalized_variance": [
+        0.248125,
+        0.248125,
+        0.248125
+      ],
+      "coarse": {
+        "eligible": 15629,
+        "missed_coverage": 26,
+        "false_positive_family": 0,
+        "detected": [
+          1742,
+          1724,
+          1711
+        ],
+        "detected_all": 19
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 95,
+        "false_positive_family": 0,
+        "detected": [
+          19587,
+          19612,
+          19585
+        ],
+        "detected_all": 18804
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 4,
+        "false_positive_family": 0,
+        "detected": [
+          20000,
+          20000,
+          20000
+        ],
+        "detected_all": 20000
+      }
+    },
+    "shared_all": {
+      "cell_probabilities": [
+        0.475,
+        0.475,
+        0.475,
+        0.575
+      ],
+      "effects": [
+        0.05,
+        0.05,
+        0.1
+      ],
+      "normalized_variance": [
+        0.12375,
+        0.12375,
+        0.12375
+      ],
+      "coarse": {
+        "eligible": 19998,
+        "missed_coverage": 7,
+        "false_positive_family": 0,
+        "detected": [
+          2266,
+          2360,
+          2324
+        ],
+        "detected_all": 36
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 20,
+        "false_positive_family": 0,
+        "detected": [
+          19999,
+          20000,
+          20000
+        ],
+        "detected_all": 19999
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 0,
+        "false_positive_family": 0,
+        "detected": [
+          20000,
+          20000,
+          20000
+        ],
+        "detected_all": 20000
+      }
+    },
+    "mixed_T05": {
+      "cell_probabilities": [
+        0.475,
+        0.475,
+        0.525,
+        0.525
+      ],
+      "effects": [
+        0.05,
+        0.0,
+        0.0
+      ],
+      "normalized_variance": [
+        0.3975,
+        0.0,
+        0.0
+      ],
+      "coarse": {
+        "eligible": 4015,
+        "missed_coverage": 8,
+        "false_positive_family": 0,
+        "detected": [
+          330,
+          0,
+          0
+        ],
+        "detected_all": 330
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 35,
+        "false_positive_family": 0,
+        "detected": [
+          16816,
+          0,
+          0
+        ],
+        "detected_all": 16816
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 11,
+        "false_positive_family": 0,
+        "detected": [
+          20000,
+          0,
+          0
+        ],
+        "detected_all": 20000
+      }
+    },
+    "opposition_T05": {
+      "cell_probabilities": [
+        0.475,
+        0.475,
+        0.525,
+        0.525
+      ],
+      "effects": [
+        0.05,
+        0.0,
+        0.0
+      ],
+      "normalized_variance": [
+        0.9975,
+        0.0,
+        0.0
+      ],
+      "coarse": {
+        "eligible": 0
+      },
+      "fine": {
+        "eligible": 20000,
+        "missed_coverage": 12,
+        "false_positive_family": 0,
+        "detected": [
+          3514,
+          0,
+          0
+        ],
+        "detected_all": 3514
+      },
+      "robust": {
+        "eligible": 20000,
+        "missed_coverage": 41,
+        "false_positive_family": 0,
+        "detected": [
+          19461,
+          0,
+          0
+        ],
+        "detected_all": 19461
+      }
+    }
+  }
+}
