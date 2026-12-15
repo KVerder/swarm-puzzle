@@ -1,0 +1,246 @@
+{
+  "seed": 314159,
+  "trials_each": 20000,
+  "scenarios": {
+    "tied": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "approved": 20000,
+      "median_requested": 192.0,
+      "mean_blocks_if_approved": 192.0,
+      "missed_family": 0,
+      "missed_precision": 0,
+      "excluded_zero": [
+        0,
+        0,
+        0
+      ],
+      "false_positive_family": 0,
+      "median_max_radius": 0.0688
+    },
+    "rare_disagreement": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "approved": 20000,
+      "median_requested": 192.0,
+      "mean_blocks_if_approved": 212.65,
+      "missed_family": 0,
+      "missed_precision": 0,
+      "excluded_zero": [
+        0,
+        0,
+        0
+      ],
+      "false_positive_family": 0,
+      "median_max_radius": 0.07079
+    },
+    "shared_difficulty": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "approved": 20000,
+      "median_requested": 320.0,
+      "mean_blocks_if_approved": 333.19,
+      "missed_family": 2,
+      "missed_precision": 0,
+      "excluded_zero": [
+        0,
+        1,
+        1
+      ],
+      "false_positive_family": 2,
+      "median_max_radius": 0.07263
+    },
+    "independent_null": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "approved": 15733,
+      "median_requested": 480.0,
+      "mean_blocks_if_approved": 483.14,
+      "missed_family": 26,
+      "missed_precision": 0,
+      "excluded_zero": [
+        6,
+        5,
+        15
+      ],
+      "false_positive_family": 26,
+      "median_max_radius": 0.07916
+    },
+    "opposite_families": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "approved": 0,
+      "median_requested": 1120.0
+    },
+    "main_10": {
+      "cell_probabilities": [
+        0.45,
+        0.45,
+        0.55,
+        0.55
+      ],
+      "true_effects": [
+        0.1,
+        0.0,
+        0.0
+      ],
+      "approved": 15552,
+      "median_requested": 512.0,
+      "mean_blocks_if_approved": 484.09,
+      "missed_family": 33,
+      "missed_precision": 0,
+      "excluded_zero": [
+        13044,
+        13,
+        10
+      ],
+      "false_positive_family": 23,
+      "median_max_radius": 0.07892
+    },
+    "main_15": {
+      "cell_probabilities": [
+        0.425,
+        0.425,
+        0.575,
+        0.575
+      ],
+      "true_effects": [
+        0.15,
+        0.0,
+        0.0
+      ],
+      "approved": 15222,
+      "median_requested": 512.0,
+      "mean_blocks_if_approved": 484.69,
+      "missed_family": 18,
+      "missed_precision": 0,
+      "excluded_zero": [
+        15209,
+        6,
+        5
+      ],
+      "false_positive_family": 11,
+      "median_max_radius": 0.0786
+    },
+    "interaction_20": {
+      "cell_probabilities": [
+        0.55,
+        0.45,
+        0.45,
+        0.55
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.2
+      ],
+      "approved": 15591,
+      "median_requested": 480.0,
+      "mean_blocks_if_approved": 483.44,
+      "missed_family": 30,
+      "missed_precision": 0,
+      "excluded_zero": [
+        7,
+        16,
+        13001
+      ],
+      "false_positive_family": 23,
+      "median_max_radius": 0.07897
+    },
+    "main_05": {
+      "cell_probabilities": [
+        0.475,
+        0.475,
+        0.525,
+        0.525
+      ],
+      "true_effects": [
+        0.05,
+        0.0,
+        0.0
+      ],
+      "approved": 15760,
+      "median_requested": 480.0,
+      "mean_blocks_if_approved": 483.4,
+      "missed_family": 32,
+      "missed_precision": 0,
+      "excluded_zero": [
+        1737,
+        9,
+        15
+      ],
+      "false_positive_family": 24,
+      "median_max_radius": 0.07909
+    },
+    "mixed_opposition": {
+      "cell_probabilities": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "true_effects": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "approved": 12844,
+      "median_requested": 512.0,
+      "mean_blocks_if_approved": 450.21,
+      "missed_family": 17,
+      "missed_precision": 153,
+      "excluded_zero": [
+        17,
+        0,
+        0
+      ],
+      "false_positive_family": 17,
+      "median_max_radius": 0.08406
+    }
+  }
+}
