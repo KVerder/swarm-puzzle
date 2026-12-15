@@ -12,7 +12,9 @@ The [llama.cpp server API at build b13331](https://github.com/ggml-org/llama.cpp
 
 ## Start a local deployment
 
-Use a single-file instruction-tuned GGUF with a compatible chat template. A Mistral Instruct GGUF is a candidate to test. The development smoke below used a small Qwen3 GGUF. Neither has passed study admission here. Use a private local machine with sufficient memory. Keep the server isolated from other clients and untrusted browser tabs. The adapter accepts only literal HTTP loopback addresses and no credentials. It makes a single direct request per operation.
+Use a single-file instruction-tuned GGUF with a compatible chat template. The development smoke below used a small Qwen3 GGUF. Mistral 7B Instruct v0.3 passed the deployment check at one slot and failed the instruction check. [Mistral qualification results](../../results/v3.1/mistral-7b-20261215/README.md)
+
+Use a private local machine with sufficient memory. Keep the server isolated from other clients and untrusted browser tabs. The adapter accepts only literal HTTP loopback addresses and no credentials. It makes a single direct request per operation.
 
 The following shell settings reproduce the CPU serving options used for the latest development probe. Supply the actual absolute executable and weights paths. Keep alias, threads, acceleration, model, template, server build and all settings fixed across widths. In a new server process for each width, set `WIDTH` to 1, 2 or 4. Wait for the server to report it is ready before starting the client in another shell.
 

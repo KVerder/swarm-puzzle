@@ -4,6 +4,8 @@
 
 **Next decision.** Can a stronger local language model use the evidence, collaborate and run fast enough to support a network study? The simulator in `swarm/v3/` is ready for screening. No model has passed admission. The effects of topology and density on model teams remain unknown.
 
+**15 December 2026 update.** The scripted demo verified at `280f126`. Mistral 7B Instruct v0.3 passed repeatability at one slot and failed all eight instruction tests. It omitted the packet in all 192 explicit communication exercises. Qualification stopped before solo games. Retire this held-out cohort. [Qualification report](../../results/v3.1/mistral-7b-20261215/README.md)
+
 ## Resume on another device
 
 Use a fresh clone, Git, uv, Python 3.13 and a Linux shell. For an existing checkout, preserve local edits and compare its revision with the reviewed code first. The commands below exercise four graph conditions with a script and verify the results offline. They require no model.
@@ -30,7 +32,7 @@ cmp "$D/run.json" "$D/verified.json"
 
 ## Prompt for the next chat
 
-> Continue KVerder/swarm-puzzle V3.1 from docs/design-v3.1/handoff.md. Check main against 5113cae, read run.md and model.md, and verify the scripted demo. Inspect the local hardware and available GGUF models. Start qualification with a stronger model, preferably Mistral Instruct if available. Report throughput, errors and evidence use. Preserve parallel work and the two clocks. Stop at any failed gate and keep the evidence. Review changes critically, cite primary sources, test, commit and push. Defer confirmation until the pilot, budget, recovery and registration checks pass.
+> Continue KVerder/swarm-puzzle V3.1 from docs/design-v3.1/handoff.md. Check main against 5113cae, read run.md, model.md and the Mistral qualification report, and verify the scripted demo. Inspect the local hardware and available GGUF models. Investigate omitted packets and evidence use on development cases. Use a fresh admission cohort for a changed deployment. Report throughput, errors and evidence use. Preserve parallel work and the two clocks. Stop at any failed gate and keep the evidence. Review changes critically, cite primary sources, test, commit and push. Defer confirmation until the pilot, budget, recovery and registration checks pass.
 
 ---
 
