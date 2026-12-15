@@ -10,6 +10,14 @@ A block draws one new accepted fracture, three fixed anchors, fourteen seats, th
 
 Four full-access games comprise the primary block. Estimate **T** as the average random-minus-modular difference over the two degrees. Estimate **D** as the average six-minus-four difference over the two families. Estimate **I** as the six-minus-four change in random graphs minus the same change in modular graphs. Report all cell rates and simple effects. Every contrast is computed inside each block first. The independent sample size is the number of fractures. Extra repeats on a fracture never add independent units. Separate diagnostics can mask payloads or restrict material transfers, with their own allocation and budget. Holding chosen traffic fixed is appropriate for the deterministic content assay. An adaptive model can change its future traffic in response to receipt, so the corresponding randomized intervention then estimates the total effect of making that channel informative.
 
+### When physical movement matters
+
+Round 24 measures a fixed number of opportunities. The published feasibility runs have no motion clock and no inspection command. A round cannot establish how much physical time a placement costs.
+
+For the physical simulation, require a separate matched run on the [workbench clock](../TEAM_HARNESS.md#what-the-simulated-clock-charges). Freeze a common deadline in simulated seconds on independent calibration cases. Keep initial poses, hand positions and motion limits paired across graphs. Decisions add zero simulated seconds. Inspection stays local. A placement pays for reaching, picking up, carrying, aligning, testing and releasing. A failed fit includes the return trip. Charge the planned trajectory once. Only completed work counts at the deadline. Other actors can continue working while a piece travels.
+
+Before interpreting physical efficiency, verify on identical opening states that inspection finishes earlier than the corresponding placement and that a cutoff between them credits only the inspection reading. Report solve probability by the physical deadline and time spent unsolved separately from the round-based results. The existing workbench exercises the timing rule. Integrating it with the full record-sharing task remains a qualification requirement.
+
 ## Exact task carried forward
 
 * One anchored vase, one public set of open faces and private benches. Every certified initial fracture must be connected through eligible contacts. The scored task is **virtual assembly**. A correct contact fixes the piece's pose on the jig. This design makes no reachability, grip or robot-time claim. Before a physical study, validate contact sizes and collisions separately. Changing contact eligibility changes the puzzle population and requires new calibration.

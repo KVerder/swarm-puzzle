@@ -10,6 +10,8 @@
 
 The earlier proposal used average progress at round 36. In the new development draw, the simple silent matcher with fine readings completed **48/48** vases by then. A team that stops one piece short also scores almost perfectly on progress. We changed the primary outcome to **every loose shard attached by round 24**. We retained progress, conflicts, time spent unsolved and the completion curve.
 
+The deadline counts logical rounds. The [physical timing check](04-next-study.md#when-physical-movement-matters) uses elapsed simulated seconds and charges for actual movement.
+
 The task still uses the repository's 3D vase. We generate 45 physical shards with approximate Voronoi clipping, fix three anchors, and deal three loose pieces to each of 14 seats. A true mating side can snap to its exposed counterpart. The script sees privately held sides, open public targets, measurements and personal failures. Other players can change the public frontier through simultaneous work. A silent game therefore still has indirect coordination.
 
 To test the value of communicating, we gave each piece a fine survey record and filed it with another randomly chosen player. The owner starts with a coarse reading and can guess immediately. One authentic record may move one hop per sender per round, alongside work. A player with no pieces can relay. The scripts use local queues, visited labels and neighbours. They have no route oracle. They always send when they can. Whether a model would choose to do so is open.

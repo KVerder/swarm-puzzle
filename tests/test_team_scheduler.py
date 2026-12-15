@@ -796,6 +796,54 @@ def test_no_alternate_duration_spam_and_no_inventory_leak(play):
     handoff(play, policy, turns=3)
 
 
+def test_motion_cost_distinguishes_inspection_from_placement(play, pz16):
+    """Same actor, pose, faces and decision count. Only the work changes."""
+    header = handoff(play, lambda o, t: standby(), turns=1)[0]
+    source, target = next(
+        (a, b) for a, b in pz16.true_partner().items()
+        if str(a[0]) in header["ownership"] and b[0] in header["anchors"]
+    )
+    actor = header["ownership"][str(source[0])]
+
+    def attempt(action, *, correct=True, **options):
+        def policy(o, t):
+            if o["agent"] != actor:
+                return standby()
+            dest = "%d.%d" % target
+            if not correct:
+                dest = next(row[0] for row in o["on_vase"] if row[0] != dest)
+            return dict(action=action, source="%d.%d" % source, target=dest)
+
+        return handoff(play, policy, turns=1, real=True, **options)
+
+    def motion(rows):
+        event, = [r for r in rows if r["type"] == "completed" and r["agent"] == actor]
+        assert event["start"] == 0
+        assert event["end"] == pytest.approx(sum(s["duration"] for s in event["motion"]["segments"]))
+        assert rows[-1]["elapsed_sim_seconds"] == round(event["end"], 3)
+        return event
+
+    look = motion(attempt("inspect_edges"))
+    place = motion(attempt("snap"))
+    miss = motion(attempt("snap", correct=False))
+    assert look["pair"] == place["pair"]
+    assert place["result"] is True and miss["result"] is False
+    assert look["duration"] < place["duration"]
+    assert look["motion"]["carry_m"] < place["motion"]["carry_m"]
+    outbound, inbound = [s for s in miss["motion"]["segments"] if "rotation" in s]
+    assert inbound["points"] == outbound["points"][::-1]
+    assert inbound["duration"] == outbound["duration"] > 0
+
+    # A deadline between the two completions admits the reading but no attachment.
+    deadline = (look["end"] + place["end"]) / 2
+    reading = attempt("inspect_edges", workbench_horizon_s=deadline)
+    pending = attempt("snap", workbench_horizon_s=deadline)
+    assert any(r["type"] == "measurement" and r["agent"] == actor for r in reading)
+    snap, = [r for r in pending if r["type"] == "scheduled" and r["kind"] == "snap"]
+    assert any(r["type"] == "interrupted" and r["event_id"] == snap["event_id"] for r in pending)
+    assert pending[-1]["correct"] == 0
+
+
 def test_last_placement_wakes_neighbour_and_preserves_empty_players_options(play, pz16):
     # One piece per player makes the first successful snap empty its owner's bench.
     n = len(pz16.shards) - len(pz16.anchors)

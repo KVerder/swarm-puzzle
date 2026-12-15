@@ -17,6 +17,14 @@ New team manifests select `brief_revision=1`. Edit [the Markdown source](../agen
 
 Planning asks for the evidence behind a first move and a reason to change course. Reflection asks which decision to keep or change on a fresh fracture. The notebook schema offers only the player's own completed event IDs for citations. Plans are unverified advice. The next planning call receives prior verified entries only when memory is enabled. Matched trials start fresh.
 
+### What the simulated clock charges
+
+Choosing an action adds no simulated seconds. The real-time window can still close admission. A decision cap counts either an inspection or a placement as one proposal.
+
+In the current team workbench, [the motion planner](../swarm/motion.py) prices a local inspection as reaching, lifting and tilting the piece briefly, looking for 0.12 seconds and putting it back. A placement includes reaching, pickup, carrying and turning toward the target, testing the fit and releasing the piece. A failed fit adds the reverse trip. Paths and starting poses determine the difference. There is no fixed price ratio. Other actors can work concurrently. The team clock follows event completions rather than summing everyone's effort.
+
+[The matched timing test](../tests/test_team_scheduler.py) runs the same actor and face pair from the same starting pose. On its 16-shard fixture, inspection took 0.723 simulated seconds and successful placement took 2.023. With a deadline halfway between, the reading arrived and the placement earned no credit. The test also checks the return path on a different, incompatible target. These are simulator examples, not measurements of a human or robot.
+
 ### Inspect a run
 
 - Look in `scores.jsonl` for `policy`, `brief_revision`, `search_assistance` and `initial_worksheet_orders` in player order. With assistance off, that list is empty. A dimensions control can still calculate its own ranking. During play `observation.page` gives the active sort when enabled.
