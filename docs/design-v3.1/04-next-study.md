@@ -1,5 +1,7 @@
 # The next experiment and its stop rules
 
+**Implementation update.** Use the [execution protocol](run.md), [shipping player guide](../../agents/v3/README.md), [model checks](model.md) and [power plan](power.md) for the implemented version. They supersede the planned implementation status, candidate brief and coarse-only budget in this earlier design.
+
 **Status — design for qualification.** This supersedes the V3 choices on task, graph families, deadline, measurement, controller admission, endpoints, sample size and failure handling. The reduced experiment in this directory runs now. A production harness for the following model experiment remains to be built and independently qualified. Existing V2 runs keep their original meaning.
 
 ## What the model experiment would identify

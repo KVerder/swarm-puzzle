@@ -1,10 +1,22 @@
 # Swarm puzzle
 
-**[V3.1 experiment design and feasibility results](docs/design-v3.1/README.md)** · [12-page report (PDF)](docs/design-v3.1/Vase-study-V3.1.pdf) · [Reproduce the study](results/v3.1/README.md)
+**[V3.1 simulator and experiment protocol](docs/design-v3.1/run.md)** · [Agent guide](agents/v3/README.md) · [Local model setup](docs/design-v3.1/model.md) · [Control results](results/v3.1/harness/README.md) · [Power analysis](docs/design-v3.1/power.md)
 
-V3.1 tests whether sharing measurements can improve the chance of completing the vase by a deadline. It includes independent replay, a second set of fresh fractures, and a local model diagnostic. The scripted result supports further development. The tested small model did not qualify. The GUI and matched CLI described below still run the earlier protocol.
+Does changing who can talk and transfer pieces change a team's chance of finishing the vase? The V3.1 runner pairs four 14-player networks on identical 45-piece fractures. Players can work and send a packet simultaneously. Receiving is passive. A second clock charges for physical handling. The scripted experiment works offline. Model admission is still open.
 
-[Current team protocol and matched network runner](docs/TEAM_HARNESS.md) · [Agent harness sources](docs/HARNESS_SOURCES.md) · [Performance measurements and test protocol](docs/TEAM_PERFORMANCE.md)
+```sh
+uv sync --frozen
+source .venv/bin/activate
+python -m swarm.v3 prepare runs/example-v31 --seed 315031 --controller relay
+python -m swarm.v3 run runs/example-v31
+python -m swarm.v3 verify runs/example-v31 --redraw
+```
+
+Use a fresh directory. The default controller is a deterministic script. The [earlier feasibility study](docs/design-v3.1/README.md), [PDF](docs/design-v3.1/Vase-study-V3.1.pdf) and [data](results/v3.1/README.md) cover the reduced task. The full runner keeps those results separate.
+
+## Earlier team protocol and GUI
+
+[V2 team protocol and matched network runner](docs/TEAM_HARNESS.md) · [Agent harness sources](docs/HARNESS_SOURCES.md) · [Performance measurements and test protocol](docs/TEAM_PERFORMANCE.md)
 
 LLM agent swarms on static communication networks reassemble a broken 3D vase. The experiment measures how network topology (ring, small-world, scale-free, random, complete) affects the speed, token cost and quality of collective problem-solving.
 

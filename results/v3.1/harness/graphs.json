@@ -1,0 +1,36 @@
+{
+  "assignments_sha256": "192048e37ae77790937e86ddac5f15428f7f5c9212ca132d22f9430726e51efe",
+  "blocks": 1000,
+  "mean_path_length": {
+    "modular4": 2.179087912087912,
+    "modular6": 1.835164835164835,
+    "random4": 1.852,
+    "random6": 1.5399340659340661
+  },
+  "orders": {
+    "modular4 modular6 random4 random6": 28,
+    "modular4 modular6 random6 random4": 42,
+    "modular4 random4 modular6 random6": 36,
+    "modular4 random4 random6 modular6": 31,
+    "modular4 random6 modular6 random4": 43,
+    "modular4 random6 random4 modular6": 41,
+    "modular6 modular4 random4 random6": 35,
+    "modular6 modular4 random6 random4": 36,
+    "modular6 random4 modular4 random6": 37,
+    "modular6 random4 random6 modular4": 50,
+    "modular6 random6 modular4 random4": 34,
+    "modular6 random6 random4 modular4": 51,
+    "random4 modular4 modular6 random6": 52,
+    "random4 modular4 random6 modular6": 42,
+    "random4 modular6 modular4 random6": 30,
+    "random4 modular6 random6 modular4": 40,
+    "random4 random6 modular4 modular6": 53,
+    "random4 random6 modular6 modular4": 51,
+    "random6 modular4 modular6 random4": 54,
+    "random6 modular4 random4 modular6": 42,
+    "random6 modular6 modular4 random4": 41,
+    "random6 modular6 random4 modular4": 35,
+    "random6 random4 modular4 modular6": 48,
+    "random6 random4 modular6 modular4": 48
+  }
+}

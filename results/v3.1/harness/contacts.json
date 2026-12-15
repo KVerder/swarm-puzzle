@@ -1,0 +1,30 @@
+{
+  "boards": 100,
+  "identity_digest": "c9d56dbf8b7b5a1d92f878678bff30a0edc5cc7b87aac9e17198982d704816b4",
+  "minimum_area_mm2": {
+    "0": {
+      "contacts": 13046,
+      "boards_changed": 0,
+      "connected": 100,
+      "all_components_anchored": 100
+    },
+    "1": {
+      "contacts": 12911,
+      "boards_changed": 77,
+      "connected": 100,
+      "all_components_anchored": 100
+    },
+    "10": {
+      "contacts": 12612,
+      "boards_changed": 98,
+      "connected": 100,
+      "all_components_anchored": 100
+    },
+    "100": {
+      "contacts": 10872,
+      "boards_changed": 100,
+      "connected": 100,
+      "all_components_anchored": 100
+    }
+  }
+}

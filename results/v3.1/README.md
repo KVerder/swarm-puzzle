@@ -1,5 +1,7 @@
 # V3.1 evidence and reproduction
 
+**Full harness.** [New engineering controls](harness/README.md) and [power scenarios](power/synthetic.json) accompany the [implementation](../../docs/design-v3.1/run.md). The archive below documents the earlier feasibility instrument.
+
 [Findings](../../docs/design-v3.1/README.md) · [Validation decision](../../docs/design-v3.1/02-validation.md) · [Prospective full study](../../docs/design-v3.1/04-next-study.md)
 
 The checkout contains compact geometry tables, one row per diagnostic game, deterministic code to recover each action trace, local model replies, checksums, and separate structural and precision experiments. All fixture directories contain **private simulator truth**. Never supply those files to players. No completed case is eligible for future inference.

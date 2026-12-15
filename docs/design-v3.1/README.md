@@ -1,5 +1,7 @@
 # V3.1 · Does the network help a team finish the vase?
 
+**Implementation update.** The [full harness](run.md) now runs both clocks. See [new controls](../../results/v3.1/harness/README.md), [model admission](model.md) and the [confirmation design](power.md). The feasibility study below and its PDF preserve the original reduced experiment.
+
 **Decision, 15 December 2026.** Advance the virtual puzzle to full-harness development. Keep the model experiment on hold. A relay strategy substantially improved completion by the deadline on two fresh sets of fractures. The observed differences between network types were much smaller, and the local player failed basic tests of whether it uses measurements.
 
 [Development plan](01-development.md) · [Frozen validation](02-validation.md) · [Further challenge](03-robustness.md) · [Next study and player brief](04-next-study.md) · [Reproduction and data](../../results/v3.1/README.md)
