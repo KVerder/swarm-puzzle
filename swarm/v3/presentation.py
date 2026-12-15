@@ -164,16 +164,23 @@ def _scales(view):
     lines = []
     if view["can_send"] and view["channel"] != "silent":
         lines.append("Packet slot. Your neighbours: " + ",".join(map(str, view["neighbours"])) + ".")
+        indirect = False
         for card in view["cards"]:
             status = "open" if card["opened"] else "sealed"
-            address = "neighbour" if card["owner"] in view["neighbours"] else "via relay"
+            if card["owner"] == view["actor"]:
+                address = "you"
+            elif card["owner"] in view["neighbours"]:
+                address = "neighbour"
+            else:
+                address = "via relay"
+                indirect = True
             lines.append(
                 f"Card {card['card']} {status} | owner {card['owner']} ({address})"
                 f" | visited {_ids(card['visited'])}"
             )
         lines.append(
-            "A non-neighbour can receive a card via a neighbour who passes it on. "
-            "Packets and work happen in parallel. What packet, if any, will help the team?"
+            ("A non-neighbour can receive a card via a neighbour who passes it on. " if indirect else "")
+            + "Packets and work happen in parallel. What packet, if any, will help the team?"
         )
     if view["held"] and view["public"]:
         lines.append(

@@ -172,3 +172,18 @@ def test_rejections_are_local_to_current_cross_bench_pairs():
     assert "A conflict leaves the pair untested" in display(v)
     assert v == before
     assert model.schema(v, trial.seed) == grammar
+
+
+def test_only_an_actual_indirect_card_needs_relay_guidance():
+    v = stations.scenario(177, "parallel", 4).view
+    v["cards"] = v["cards"][:1]
+    c = v["cards"][0]
+    assert "via a neighbour" not in display(v)
+    c["owner"] = v["actor"]
+    c["opened"] = True
+    labels = display(v)
+    assert "(you)" in labels and "(via relay)" not in labels and "via a neighbour" not in labels
+    c["owner"] = next(i for i in range(14) if i != v["actor"] and i not in v["neighbours"])
+    assert "(via relay)" in display(v) and "via a neighbour" in display(v)
+    v["cards"] = []
+    assert "via a neighbour" not in display(v)
