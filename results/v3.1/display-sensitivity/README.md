@@ -29,6 +29,21 @@ Each row covers cases 0, 3, 10 and 15 of all eight stations with all four combin
 
 For instance, in Mistral A's request exercise 15 on public seed 137 with the evidence swapped, player 3 offered to give a piece and player 12 said “I must keep mine.” Mistral directed the request to player 12 in both orders. This error occurred with the complete text in the prompt and a legal JSON response. Moving the packet key alone cannot make that choice reliable.
 
-## Next checks
+## Ordinary play with C
 
-Run C through the actual journal and verify it offline. Reproduce all 512 public station calls. A private test requires its own frozen code, deployment checks and independent commitment. The network study also requires completion in solo and cooperative games. Preserve every failed test, use fresh cases for a replacement and keep development fractures excluded.
+At `8f7f12b`, one new Gemma game through the real adapter on the same development fracture attached **34 of 42** at round 24. The ledger reproduced every decision, effect, delivery and placement under independent verification. This is one development fracture that had already informed the prompt. It contributes no independent estimate of performance. [Game totals, replay seals, initial distances, and request audit](visual14.json)
+
+* The model made 336 decisions, including 270 valid snap choices, 34 inspections, 30 voluntary idles and two invalid work choices. The validator blocked a repeat inspection attempt on a failed pair and an attempt to snap a different failed pair. Both invalid choices kept the packet slot.
+* Of the 270 valid snaps, 60 lost contention before testing. Of 210 actual tests, 176 failed and 34 attached. Seven true proposals lost contention. No wrong fit attached. Thirty-four distinct source pieces had a failed attempt and 26 of those later attached as the source of a snap.
+* Of the 89 isolated-row snaps, 23 attached, 23 lost contention and 43 failed. Of the 181 ambiguous-row snaps, 11 attached, 37 lost contention and 133 failed. An isolated local overlap can have an unseen true partner on another bench.
+* Thirteen actors sent 43 forwards, 12 texts and four requests. Seventeen distinct surveys opened. Fifteen gave a holder an opportunity to use the new readings. Of the 11, 28 and three cards starting one, two and three hops from the addressee, respectively 11, six and zero reached their original addressee. These distances are computed after play. Of 218 decisions with outstanding sealed records for loose pieces and no adjacent addressee for those records, 20 sent a forward, 190 sent nothing, seven sent text and one requested a piece. In that count, sending any forward counts as activity, even a different card.
+* Nobody gave a piece. The four recipients lacked the specifically requested piece at dispatch. It was absent on all nine decision views with an active incoming request. This game reveals no refusal of a feasible request. Some messages claimed ownership of face IDs as pieces. At round 20 player 1 held only piece 9, but listed 27, 0, 18, 224 and 10 alongside it. At round 21 player 10 had an empty bench and claimed pieces 139 and 162. This motivates a separate current-inventory display.
+* The complete public seed 422 test gave **511/512** correct actions and **512/512** correct packets. In contention case 13, source 169 scored 922 against a different target. It scored 693 against target 101. The model attempted it on 101 even though source 141 scored 802 there. The validator rejected that work. The public screening rule requires zero invalid decisions. [Audit](assistedG.json)
+
+## Repeatability of this deployment
+
+The native [profile comparison](widths.json) used the same 48 views and three passes per width. One slot matched 48/48 first-pass choices and 96/96 repeats, at 0.589 decisions per second. Two slots matched 28/48 and 64/96, and four matched 29/48 and 56/96. Only one slot qualifies for this profile. This measures server reproducibility. All fourteen players still choose from one common opening state each round. A display change requires a new benchmark.
+
+## Disposition
+
+Do not use this result as a pass. Test current inventory and pair-specific evidence labels under changed display order and independently verify any replacement before starting real trials. The development benchmark can measure deployment stability regardless of the screen's outcome. No private station cohort is used to debug.
