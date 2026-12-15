@@ -17,7 +17,7 @@ from swarm.v3.journal import Journal
 from swarm.v3.model import _file_sha
 from swarm.v3.model_stations import evaluate, schedule
 from swarm.v3.presentation import chart
-from swarm.v3.register import load, require
+from swarm.v3.register import load, read_puzzle, require
 from swarm.v3.study import collect
 
 
@@ -82,11 +82,16 @@ def stations(path):
     }
 
 
+def _edges(view):
+    return {(t, h) for ts, hs in chart(view) for t in ts for h in hs}
+
+
 def classify(view, work):
     """Describe a snap from its pre-choice evidence, without reading true mates."""
-    edges = set()
-    for ts, hs in chart(view):
-        edges.update((t, h) for t in ts for h in hs)
+    return _classification(_edges(view), work)
+
+
+def _classification(edges, work):
     pair = work["target"], work["source"]
     if not edges:
         return "no_overlap_available"
@@ -97,7 +102,52 @@ def classify(view, work):
     return "ambiguous"
 
 
-def game_counts(journal):
+def _traffic(v, packet, counts, seen, feasible):
+    """Count decision opportunities separately from unique actionable requests."""
+    held = {p for group in v["groups"] for p in group}
+    for q in v["requests"]:
+        if q["to"] != v["actor"]:
+            continue
+        seen.add(q["request"])
+        if held and (q["piece"] is None or q["piece"] in held):
+            feasible.add(q["request"])
+    pending = {
+        c["card"]: c["owner"] for c in v["cards"]
+        if not c["opened"] and c["piece"] not in v["attached"]
+    }
+    if not v["can_send"] or not pending:
+        return
+    mode = "direct" if any(t in v["neighbours"] for t in pending.values()) else "indirect"
+    counts[mode + "_opportunities"] += 1
+    if packet["kind"] == "forward" and packet["card"] in pending:
+        counts[mode + "_pending_forwards"] += 1
+        if packet["to"] == pending[packet["card"]]:
+            counts["direct_to_addressee"] += 1
+
+
+def _geometry(v, edges, work, mate, counts):
+    """Observer only. Reconcile choices with physical opportunities after replay."""
+    exposed = {r[0] for r in v["public"]}
+    eligible = exposed.difference(v["reserved"])
+    siblings = {(mate[h], h) for h, *_ in v["held"] if mate[h] in exposed}
+    require(siblings <= edges, "scale omitted a true pair")
+    if v["held"]:
+        counts["holding_decisions"] += 1
+    available = any(t in eligible for t, _ in siblings)
+    if available:
+        counts["true_snap_available"] += 1
+        counts["snap_when_available"] += work["kind"] == "snap"
+    if work["kind"] != "snap":
+        return None
+    target, source = work["target"], work["source"]
+    correct = (target, source) in siblings
+    counts["true_snap_proposed"] += correct
+    if not correct:
+        counts["wrong_with_alternative" if available else "wrong_without_alternative"] += 1
+    return correct
+
+
+def game_counts(journal, *, mate=None):
     """Separate lost claims, wrong physical tests, and accepted packet decisions."""
     counts = Counter()
     kinds = defaultdict(Counter)
@@ -105,6 +155,7 @@ def game_counts(journal):
     attempted = {}
     failed = set()
     recovered = set()
+    seen, feasible = set(), set()
     for frame in journal.frames():
         views = journal.views(frame["step"])
         for d in frame["decisions"]:
@@ -117,25 +168,39 @@ def game_counts(journal):
                     kinds[slot]["invalid"] += 1
                 else:
                     kinds[slot][d[slot]["kind"]] += 1
+            _traffic(view, packet, counts, seen, feasible)
             if packet["kind"] == "forward":
                 card = next(c for c in view["cards"] if c["card"] == packet["card"])
                 counts["to_owner"] += packet["to"] == card["owner"]
                 counts["revisited"] += packet["to"] in card["visited"]
                 counts["already_open"] += card["opened"]
+            edges = _edges(view) if mate is not None or work["kind"] == "snap" else set()
+            correct = None
+            if mate is not None:
+                correct = _geometry(view, edges, work, mate, counts)
             if work["kind"] == "snap":
                 piece = next(row[1] for row in view["held"] if row[0] == work["source"])
-                attempted[frame["step"], actor] = (classify(view, work), piece)
+                attempted[frame["step"], actor] = (
+                    _classification(edges, work), piece, correct
+                )
         for e in frame["completed"]:
             key = e["step"], e["actor"]
             if e["slot"] != "work" or key not in attempted:
                 continue
-            category, piece = attempted.pop(key)
+            category, piece, correct = attempted.pop(key)
+            if correct is not None:
+                if e["status"] == "conflict":
+                    counts["true_snap_lost_to_conflict"] += correct
+                else:
+                    require(e["status"] == ("ok" if correct else "failed"), "inexact fit verdict")
             snaps[category][e["status"]] += 1
             if e["status"] == "failed":
                 failed.add(piece)
             elif e["status"] == "ok" and piece in failed:
                 recovered.add(piece)
     counts.update(
+        requests_seen=len(seen),
+        requests_feasible=len(feasible),
         unfinished_snap=len(attempted),
         source_pieces_failed=len(failed),
         later_snapped_as_source=len(recovered),
@@ -152,6 +217,7 @@ def games(path, expected):
     totals = Counter()
     grouped = {"slots": defaultdict(Counter), "snaps": defaultdict(Counter)}
     for block in manifest["blocks"]:
+        puzzle = read_puzzle(path, block, manifest)
         for game in block["games"]:
             cell, index = game["cell"], block["block"]
             if cell == "uniform":
@@ -164,7 +230,12 @@ def games(path, expected):
             }
             with Journal(path / f"{index}-{cell}.sqlite", header, read_only=True) as journal:
                 journal.verify(row["seal"])
-                data = game_counts(journal)
+                data = game_counts(journal, mate=puzzle.mate)
+            require(
+                data["counts"]["decisions"] == row["decisions"]
+                and data["counts"]["invalid_decisions"] == row["invalid"],
+                "observer totals disagree with sealed game",
+            )
             totals.update(data["counts"])
             totals["games"] += 1
             totals.update({k: row[k] for k in ("solved", "placed", "delivered", "actionable", "input_tokens", "output_tokens")})

@@ -62,9 +62,16 @@ def _centres(rows):
     return cells.items()
 
 
+def _excluded_pairs(view):
+    yield from view["failed"]
+    for a, b, score in view["inspected"]:
+        if score < 800:
+            yield a, b
+
+
 def _blocked(view):
     excluded = defaultdict(set)
-    for a, b in view["failed"] + [row[:2] for row in view["inspected"] if row[2] < 800]:
+    for a, b in _excluded_pairs(view):
         excluded[a].add(b)
         excluded[b].add(a)
     return excluded
@@ -114,7 +121,45 @@ def _ids(values):
     return ",".join(out)
 
 
+def _evidence(view):
+    """Restate only the player's own current holdings and pair-specific exclusions."""
+    pieces = [str(p) for group in view["groups"] for p in group]
+    stock = ", ".join(pieces) if pieces else "empty, no pieces"
+    yield (
+        f"Your physical inventory now: {stock}. These are piece IDs. Face IDs and "
+        "cards are separate. Check claims against this inventory."
+    )
+    if view["can_send"] and view["channel"] == "full":
+        yield (
+            "Other inventories are private. A card names the original addressee. "
+            "A request without a piece ID means any shard."
+        )
+    if not (view["failed"] or view["inspected"]):
+        return
+    yield (
+        "A conflict leaves the pair untested. Scores and failures refer to an exact "
+        "pair only. Keep target and source on the same row."
+    )
+    # Only count exposed mixed pairs. A held-held datum might become relevant
+    # later, after a placement. Keep all original measurements in the raw view.
+    held = {row[0] for row in view["held"]}
+    blocked = defaultdict(dict)
+    for a, b in _excluded_pairs(view):
+        if a in held:
+            a, b = b, a
+        if b in held:
+            blocked[a][b] = None
+    for target, *_ in view["public"]:
+        if target in blocked:
+            sources = ",".join(map(str, blocked[target]))
+            yield f"PUBLIC target {target} rules out HELD source(s) {sources}."
+
+
 def display(view):
+    return "\n".join([*_evidence(view), _scales(view)])
+
+
+def _scales(view):
     """Redraw only current measurements and card metadata. Never import the referee."""
     lines = []
     if view["can_send"] and view["channel"] != "silent":

@@ -40,6 +40,12 @@ At `8f7f12b`, one new Gemma game through the real adapter on the same developmen
 * Nobody gave a piece. The four recipients lacked the specifically requested piece at dispatch. It was absent on all nine decision views with an active incoming request. This game reveals no refusal of a feasible request. Some messages claimed ownership of face IDs as pieces. At round 20 player 1 held only piece 9, but listed 27, 0, 18, 224 and 10 alongside it. At round 21 player 10 had an empty bench and claimed pieces 139 and 162. This motivates a separate current-inventory display.
 * The complete public seed 422 test gave **511/512** correct actions and **512/512** correct packets. In contention case 13, source 169 scored 922 against a different target. It scored 693 against target 101. The model attempted it on 101 even though source 141 scored 802 there. The validator rejected that work. The public screening rule requires zero invalid decisions. [Audit](assistedG.json)
 
+## Retrospective opportunity check
+
+An observer-only pass over the same sealed game verified the observer’s contact table against the game’s puzzle digest, checked all exposed true pairs against the chart and reconciled all verdicts. Of 306 decisions with a held face, 277 had at least one true snap available before contention. Players proposed 248 snaps in these openings. Only 41 proposals selected a true pair. Of 229 wrong proposals, 207 had a true alternative and 22 had none. Totals include proposals lost before the test. The 53 wrong proposals and seven true proposals that lost arbitration account for all 60 conflicts.
+
+The stricter forwarding count gives 13 of 218 remote-only opportunities. The other seven forwards were for already opened cards or pieces already on the vase. Fifteen of 16 direct opportunities led to a pending card being forwarded to its addressee. These are player decisions, with repeated exposure possible. The four distinct incoming requests were never feasible at a recipient decision.
+
 ## Repeatability of this deployment
 
 The native [profile comparison](widths.json) used the same 48 views and three passes per width. One slot matched 48/48 first-pass choices and 96/96 repeats, at 0.589 decisions per second. Two slots matched 28/48 and 64/96, and four matched 29/48 and 56/96. Only one slot qualifies for this profile. This measures server reproducibility. All fourteen players still choose from one common opening state each round. A display change requires a new benchmark.

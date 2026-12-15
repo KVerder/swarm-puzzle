@@ -140,3 +140,33 @@ def test_card_display_cannot_choose_a_route_or_reveal_another_inventory():
     assert f"owner {c['owner']} (neighbour)" not in display(v)
     v["channel"] = "silent"
     assert "Packet slot" not in display(v) and "visited" not in display(v)
+
+
+def test_inventory_uses_groups_without_inferring_from_other_ids():
+    trial = stations.scenario(812, "parallel", 2)
+    view = trial.view
+    view["groups"] = [[34, 22], [18]]
+    prefix = "Your physical inventory now: "
+    assert display(view).startswith(prefix + "34, 22, 18.")
+    view["groups"] = []
+    assert display(view).startswith(prefix + "empty, no pieces.")
+    view["channel"] = "messages"
+    assert "A request without" not in display(view)
+
+
+def test_rejections_are_local_to_current_cross_bench_pairs():
+    trial = stations.scenario(115, "contention", 4)
+    v = trial.view
+    a, b = (r[0] for r in v["held"])
+    x, y = (r[0] for r in v["public"])
+    v.update(
+        failed=[[a, x], [x, a], [a, b], [x, y], [x, 99999]],
+        inspected=[[x, b, 799], [a, y, 800], [b, y, 999]],
+    )
+    before = deepcopy(v)
+    grammar = model.schema(v, trial.seed)
+    lines = [line for line in display(v).splitlines() if "rules out" in line]
+    assert lines == [f"PUBLIC target {x} rules out HELD source(s) {a},{b}."]
+    assert "A conflict leaves the pair untested" in display(v)
+    assert v == before
+    assert model.schema(v, trial.seed) == grammar
