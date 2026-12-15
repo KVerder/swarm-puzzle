@@ -45,8 +45,10 @@ class Backend:
             return self.props
         if route == "/apply-template":
             self.message = payload["messages"][0]["content"]
-            return {"prompt": "" if self.drop_prompt else "[INST]" + self.message + "[/INST]"}
+            prefix = getattr(self, "prefix", "")
+            return {"prompt": "" if self.drop_prompt else prefix + "[INST]" + self.message + "[/INST]"}
         if route == "/tokenize":
+            self.tokenized = payload
             return {"tokens": [99] * self.tokens}
         assert route == "/completion"
         self.sent += 1
@@ -376,3 +378,15 @@ def test_fixed_denominators_and_fastest_passing_width(monkeypatch):
     assert result["profiles"][2]["passed"]
     with pytest.raises(ValueError):
         bench.compare([4, 2])
+
+@pytest.mark.parametrize("token,prefix,add", [("", "", False), ("<s>", "", True), ("<bos>", "<bos>", False)])
+def test_native_special_token_once(backend, token, prefix, add):
+    backend.props["bos_token"] = token
+    backend.prefix = prefix
+    player = backend.connect()
+    view = stations.scenario(10, "fine", 0).view
+    player.prepare(view, 1)
+    assert backend.tokenized["add_special"] is add
+    backend.props["bos_token"] = "<changed>"
+    with pytest.raises(model.ModelError, match="configuration changed"):
+        player.prepare(view, 1)

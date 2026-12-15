@@ -8,6 +8,14 @@ The adapter takes an actor view and an inference seed. There is no argument for 
 
 The model must return both `work` and `packet`. Choosing `{"kind":"none"}` in the packet slot sends nothing. The private note is optional. An omitted packet in a model reply is an invalid slot. A valid work choice still stands. Archived logs and scripted controls retain their original omission semantics. [Matched development test](../../results/v3.1/packet-development/README.md)
 
+### Reading the measurements
+
+The adapter keeps every raw reading. It also draws an unranked [scale](../../swarm/v3/presentation.py) for measurements shared by public faces and this player's loose faces. It sees no other inventory or hidden dimensions. A rounded measurement in the integer interval `[l,h]` allows true dimensions from `(l−0.5)/1.08` to `(h+0.5)/0.92`. When the floor of one applies, the lower bound is zero. Endpoints are inclusive to avoid discarding a rounding tie. Area and perimeter must both overlap. The display groups rows that cover a common point in this plane, then splits rows for already ruled-out combinations. It also labels close geometric centres in log bins of width 0.08 per axis. Different centre bins can still fit. No distance sort, estimated success probability or exact sibling information enters the prompt. Public and held faces retain their own shuffled orders. A second view of evidence can still bias choices.
+
+The chart is **measurement assistance**. It externalizes arithmetic. Success in a two-choice fit exercise can come from reading a row, so report the complete controller as a model with a measurement display. Compare to unassisted prompts and scripted selection on ordinary openings. Do not interpret the assisted score as native spatial reasoning. A failed pair stays visible in the raw evidence. An unrelated face can still use either endpoint. A lost claim changes no measurement. Reserved faces remain inspectable. The raw held rows still support joining and inspection between groups.
+
+The server can omit an initial special token from its rendered text. The adapter records the server's declared beginning-of-sequence token, asks its tokenizer to add native special tokens if that marker is absent, and records the final integer sequence. Check the actual sequence on every new deployment. Preserve the original checkout for offline replay of a superseded deployment.
+
 The sender may work and forward in the same response. An empty bench permits requesting work, text, relay, idle or standby. The grammar randomizes operand and operation order independently of evidence rows. Each operation is ordered by name and a seed specific to the actor and opportunity. Changing a recipient list cannot move an operation. Removing an unavailable operation preserves the relative order of the remaining ones. It includes operands with at least one permissible partner. It never prints a ranked list of pairs. Two individually visible IDs can form an invalid pair. The [local validator](../../swarm/v3/actions.py) checks their relation, previous failures, duplicate measurements, current reservations and all other slot rules. It suppresses only invalid slots within a separable reply. The harness never chooses a replacement move for the player.
 
 The [llama.cpp server API at build b13331](https://github.com/ggml-org/llama.cpp/blob/b13331/tools/server/README.md) documents the native template, tokenizer and completion endpoints, token-array input, generation telemetry and the numerical caveat about prompt caching. Its [grammar guide](https://github.com/ggml-org/llama.cpp/blob/b13331/grammars/README.md) describes the supported JSON Schema subset. The schema directs the sampler. The prompt must still explain the command vocabulary. This implementation uses these native endpoints. It does not assume a generic chat server provides equivalent accounting.
@@ -18,7 +26,7 @@ Use a single-file instruction-tuned GGUF with a compatible chat template. The de
 
 Use a private local machine with sufficient memory. Keep the server isolated from other clients and untrusted browser tabs. The adapter accepts only literal HTTP loopback addresses and no credentials. It makes a single direct request per operation.
 
-The following shell settings reproduce the CPU serving options used for the latest development probe. Supply the actual absolute executable and weights paths. Keep alias, threads, acceleration, model, template, server build and all settings fixed across widths. In a new server process for each width, set `WIDTH` to 1, 2 or 4. Wait for the server to report it is ready before starting the client in another shell.
+The following shell settings reproduce the earlier CPU development probe. Supply the actual absolute executable and weights paths. Keep alias, threads, acceleration, model, template, server build and all settings fixed across widths. In a new server process for each width, set `WIDTH` to 1, 2 or 4. Wait for the server to report it is ready before starting the client in another shell.
 
 ```sh
 SERVER=/absolute/path/to/llama-server
@@ -119,3 +127,17 @@ The qualified profile must subsequently pass the separate solo, team, pilot, pre
 On llama.cpp b13331-9a576d607 with Qwen3-0.6B Q4_K_M, the 48 revised workbench prompts had median 2,082 and maximum 3,870 input tokens. The 512 exercises had median 1,385 and maximum 1,566. The largest round probe used 28,813 of 30,720 input tokens. These are tokenizer measurements. No model has completed the revised admission procedure here.
 
 During one timed move, six neighbours produced a backlog large enough to exceed the input limit. Paging reduced this particular prompt from 179,212 to 7,561 tokens. The synthetic 120-second combination still used 43,566 tokens. The [review](../../results/v3.1/review/README.md) distinguishes the reachable scenario from the deliberately extreme construction. Preflight every decision, record any overflow and test the proposed physical deadline on independent workloads before running timed comparisons. Never truncate a view to rescue a game.
+
+
+## Audit a decision trace
+
+From the repository root, run either command on retained evidence. Both operations are offline and read-only. Station reports require all 512 calls. The game audit first checks the original register, replay and journal seals. It reports pooled counts without comparing network conditions.
+
+```sh
+python -m scripts.v31_diagnostics stations runs/model-check/stations.jsonl
+python -m scripts.v31_diagnostics games runs/solo --expected "$REGISTER"
+```
+
+* For instruction checks, count exact sends and explicit silence separately. For a source switch compare two replies only when both chose the named target. Give the full denominator alongside the number of such pairs.
+* For games, count accepted packet types, repeat visits, reopened traffic, actual deliveries and measurements visible at a decision. A visible reading is an opportunity. It does not prove use.
+* Separate failed physical tests from pre-test contention. Count distinct source pieces used in a failed snap and how many later succeeded as the source of a snap. This conservative measure excludes pieces placed indirectly as group members. No statistic certifies information flow from a text message.

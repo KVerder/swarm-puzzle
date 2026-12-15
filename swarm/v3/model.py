@@ -18,6 +18,8 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import presentation
+
 GUIDE_FILE = Path(__file__).resolve().with_name("guide.md")
 if not GUIDE_FILE.is_file():
     GUIDE_FILE = Path(__file__).resolve().parents[2] / "agents/v3/README.md"
@@ -141,6 +143,8 @@ def _profile(props: dict, weights: Path):
         slots = props["total_slots"]
         if not path.is_absolute() or path.resolve() != weights:
             raise ModelError("Launch llama-server with the exact absolute model path")
+        if not isinstance(props.get("bos_token") or "", str):
+            raise ModelError("Malformed BOS token")
         if not isinstance(template, str) or not template:
             raise ModelError("Missing template")
         if type(context) is not int or context <= MAX_OUTPUT + RESERVE:
@@ -151,6 +155,7 @@ def _profile(props: dict, weights: Path):
             raise ModelError("Unexpected runtime model adapters")
         return {
             "engine": props["build_info"],
+            "bos_token": props.get("bos_token") or "",
             "alias": props["model_alias"],
             "quantization": props["model_ftype"],
             "template_sha256": sha(template),
@@ -174,13 +179,19 @@ def _order(items, seed, tag):
     return sorted(items, key=key)
 
 
-def schema(view: dict, seed: int) -> dict:
+def schema(view: dict, seed: int, *, previous=False) -> dict:
     """Factored grammar. Exact pair validity remains the actor-local reducer's job."""
 
     def pool(values, tag):
         return {"enum": _order(set(values), seed, tag)}
 
     def command(kind, optional=(), **fields):
+        # Put the public target and the card before their dependent operands.
+        # Retain the previous wire order for byte-exact offline replay only.
+        if not previous and "target" in fields:
+            fields["source"] = fields.pop("source")
+        if not previous and "card" in fields:
+            fields["to"] = fields.pop("to")
         return {
             "type": "object",
             "additionalProperties": False,
@@ -257,13 +268,15 @@ def schema(view: dict, seed: int) -> dict:
                 packet.append(command("withdraw", request=pool(pending.values(), "request")))
             if incoming:
                 packet.append(command("decline", request=pool(incoming, "request")))
+    slots = {"packet": packet, "work": work}
+    if previous:
+        slots = {"work": work, "packet": packet}
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["work", "packet"],
+        "required": list(slots),
         "properties": {
-            "work": {"anyOf": _order(work, seed, "work")},
-            "packet": {"anyOf": _order(packet, seed, "packet")},
+            **{name: {"anyOf": _order(values, seed, name)} for name, values in slots.items()},
             "note": {"type": "string", "maxLength": 400},
         },
     }
@@ -277,7 +290,7 @@ def _safe_json(obj):
     return re.sub(r"\[(?=/?[A-Z_]+\])", r"\\u005b", raw)
 
 
-def messages(view, grammar, guide):
+def messages(view, grammar, guide, *, previous=False):
     choices = {
         slot: [op["properties"]["kind"]["const"] for op in grammar["properties"][slot]["anyOf"]]
         for slot in ("work", "packet")
@@ -290,15 +303,15 @@ def messages(view, grammar, guide):
         )
     if "exercise" in view:
         guide += "\nThis is an isolated test. Follow the exercise in the view exactly."
-    return [
-        {
-            "role": "user",
-            "content": guide
-            + "\n\nCurrent view\n"
-            + rendered
-            + "\n\nChoose now. Return one JSON object.",
-        }
-    ]
+    content = guide + "\n\nCurrent view\n" + rendered
+    if previous:
+        content += "\n\nChoose now. Return one JSON object."
+    else:
+        content += "\n\n" + presentation.display(view)
+        if "exercise" in view:
+            content += "\n\nYour task now: " + _safe_json(view["exercise"])
+        content += "\nReply with packet and work in JSON."
+    return [{"role": "user", "content": content}]
 
 
 class LocalModel:
@@ -321,6 +334,7 @@ class LocalModel:
             "weights_sha256": _file_sha(self.weights),
             "guide_sha256": sha(self.guide),
             "adapter_sha256": _file_sha(Path(__file__)),
+            "display_sha256": _file_sha(Path(presentation.__file__)),
             "generation": dict(GENERATION),
             "reserve": RESERVE,
             "host": [platform.system(), platform.machine(), platform.processor()],
@@ -362,12 +376,15 @@ class LocalModel:
         ).get("prompt")
         if not isinstance(rendered, str) or turns[0]["content"] not in rendered:
             raise ModelError("Chat template dropped or changed player text")
+        # /apply-template may omit the tokenizer's BOS. Use the model's
+        # native automatic special tokens exactly once, never a hard-coded ID.
+        bos = self.profile["bos_token"]
         tokens = self._post(
             "/tokenize",
             {
                 "content": rendered,
                 "parse_special": True,
-                "add_special": False,
+                "add_special": bool(bos and not rendered.startswith(bos)),
             },
         ).get("tokens")
         if (

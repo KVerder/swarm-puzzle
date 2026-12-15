@@ -19,6 +19,14 @@ _OPTIONAL_PACKET = "742671e0e4290f635d5bf60a38e3786b43668a08c3e85632168d4a07ce6b
 _PREVIOUS_GUIDE = "8ee07cd604837165d2c33a4dc5acb05beabaec82cf4fd269382cac5808b82279"
 
 
+_PRIOR_GUIDES = {
+    _OPTIONAL_PACKET: _PREVIOUS_GUIDE,
+    # fac6dcd, the packet-only intervention, before adding measurement scales.
+    "5e51665792301dc8848c47b283e89e6f1b58244533d1f71bc8ab77a76796633b":
+        "eba7faf873a53c10b9dc2211eb8d6e648580e3a3c20df5c98668b2b61fef6902",
+}
+
+
 class ReceiptError(ValueError):
     """A receipt is missing evidence or disagrees with its recorded inputs."""
 
@@ -67,9 +75,10 @@ def _verify(view, seed, identity, envelope):
         "controller identity",
     )
     legacy = identity["adapter_sha256"] == _OPTIONAL_PACKET
+    previous = identity["adapter_sha256"] in _PRIOR_GUIDES
     rendered = envelope["rendered"]
     _require(type(rendered) is str, "rendered player turn")
-    if legacy:
+    if previous:
         # Extract only the old guide. Rebuild the observation, options and
         # request independently, and authenticate the extracted bytes.
         prefix = rendered[:rendered.index("\n\nCurrent view\n")]
@@ -78,11 +87,14 @@ def _verify(view, seed, identity, envelope):
         if "exercise" in view:
             prefix = prefix.split("\nThis is an isolated test.")[0]
         guide = prefix[prefix.index("# Repair the vase"):]
-        _require(model.sha(guide) == _PREVIOUS_GUIDE, "historical guide")
+        _require(model.sha(guide) == _PRIOR_GUIDES[identity["adapter_sha256"]], "historical guide")
     else:
         guide = model.GUIDE_FILE.read_text(encoding="utf-8")
     _require(
-        (legacy or identity["adapter_sha256"] == model._file_sha(Path(model.__file__)))
+        (previous or (
+            identity["adapter_sha256"] == model._file_sha(Path(model.__file__))
+            and identity.get("display_sha256") == model._file_sha(Path(model.presentation.__file__))
+        ))
         and identity["guide_sha256"] == model.sha(guide)
         and _sorted(identity["generation"]) == _sorted(model.GENERATION)
         and identity["reserve"] == model.RESERVE,
@@ -93,10 +105,10 @@ def _verify(view, seed, identity, envelope):
     for name in ("grammar", "settings"):
         _require(re.fullmatch("[0-9a-f]{64}", metrics[f"{name}_sha256"]), name)
 
-    grammar = model.schema(view, seed)
+    grammar = model.schema(view, seed, previous=previous)
     if legacy:
         grammar["required"] = ["work"]
-    turn = model.messages(view, grammar, guide)[0]["content"]
+    turn = model.messages(view, grammar, guide, previous=previous)[0]["content"]
     _require(
         turn in rendered and metrics["rendered_sha256"] == model.sha(rendered),
         "rendered player turn",

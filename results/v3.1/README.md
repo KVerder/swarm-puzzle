@@ -2,6 +2,8 @@
 
 **Full harness.** [New engineering controls](harness/README.md) and [power scenarios](power/synthetic.json) accompany the [implementation](../../docs/design-v3.1/run.md). The archive below documents the earlier feasibility instrument.
 
+**Player development.** [Matched Mistral packet intervention](packet-development/README.md) and [measurement scales, live behaviour and scripted controls](measurement-development/README.md). Public development cases cannot qualify a model.
+
 **Model admission.** [Mistral 7B Instruct v0.3](mistral-7b-20261215/README.md) passed deployment at one slot and failed the held-out instruction check. The report includes all three concurrency measurements and hashes of the private receipts.
 
 [Findings](../../docs/design-v3.1/README.md) · [Validation decision](../../docs/design-v3.1/02-validation.md) · [Prospective full study](../../docs/design-v3.1/04-next-study.md)
