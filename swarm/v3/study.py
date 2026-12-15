@@ -74,15 +74,30 @@ def _game(path, manifest, root, b, p, assignment, model, verify):
     return dict(block=block, cell=cell, **outcome)
 
 
-def collect(path, *, verify, expected=None, model=None, redraw=False):
+def collect(path, *, verify, expected=None, model=None, redraw=False, batch=None):
+    """A batch executes a contiguous set of whole blocks without statistical analysis.
+
+    All outcome analyses and qualification gates require the original register.
+    Run verify after the last batch, even if some jobs were interrupted.
+    """
     path = Path(path)
     manifest, root = load(path, expected)
     if not verify and manifest["controller"] == "model":
         require(model is not None and model.identity == manifest["model"], "registered model required")
     phase = manifest["phase"]
     blocks = [b["block"] for b in manifest["blocks"]]
+    schedule = manifest["blocks"]
+    if batch is not None:
+        require(
+            not verify
+            and len(batch) == 2
+            and all(type(i) is int for i in batch)
+            and 0 <= batch[0] < batch[1] <= len(schedule),
+            "invalid execution range",
+        )
+        schedule = schedule[batch[0] : batch[1]]
     rows, missing = [], []
-    for b in manifest["blocks"]:
+    for b in schedule:
         try:
             p = read_puzzle(path, b, manifest, redraw)
         except (OSError, ValueError, KeyError, TypeError, IndexError, ArithmeticError) as error:
@@ -101,6 +116,15 @@ def collect(path, *, verify, expected=None, model=None, redraw=False):
                 missing.append({"block": b["block"], "cell": assignment["cell"], "reason": str(error)})
             else:
                 rows.append(row)
+    if batch is not None:
+        return {
+            "register": root,
+            "phase": phase,
+            "batch": list(batch),
+            "gate": None,
+            "missing": [],
+            "seals": [{"block": r["block"], "cell": r["cell"], "seal": r["seal"]} for r in rows],
+        }
     report = {
         "register": root,
         "phase": phase,

@@ -29,6 +29,13 @@ def main():
         command.add_argument("--timeout", type=float, default=300)
     for command in (run, verify):
         command.add_argument("--expected", help="independently retained register SHA-256")
+    run.add_argument(
+        "--batch",
+        nargs=2,
+        type=int,
+        metavar=("START", "STOP"),
+        help="execute whole blocks [START, STOP), report seals only",
+    )
     verify.add_argument("--redraw", action="store_true", help="rebuild every geometry and witness")
     setup.add_argument("--controller", choices=(*SCRIPTS, "model"), default="relay")
     setup.add_argument("--phase", choices=PHASES, default="demo")

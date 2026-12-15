@@ -222,3 +222,26 @@ def test_width_and_station_logs_must_match_the_candidate(tmp_path, monkeypatch):
     stations["passed"] = False
     with pytest.raises(ValueError, match="failed qualification"):
         register._admit(model, record, [record])
+
+
+def test_disjoint_jobs_never_shrink_the_registered_denominator(tmp_path):
+    path = tmp_path / "paired"
+    sha = register.prepare(path, size=9, horizon=2, blocks=2, seed=64)
+    for bounds in ((1, 1), (-1, 1), (1, 3), (True, 2)):
+        with pytest.raises(ValueError, match="execution range"):
+            study.collect(path, verify=False, batch=bounds)
+    first = study.collect(path, verify=False, expected=sha, batch=(0, 1))
+    assert "rows" not in first and first["gate"] is None and len(first["seals"]) == 1
+    assert first == study.collect(path, verify=False, batch=(0, 1))
+    assert not (path / "results.json").exists()
+    early = study.collect(path, verify=True, expected=sha)
+    assert len(early["rows"]) == len(early["missing"]) == 1
+    assert early["missing"][0]["block"] == "000001"
+    with pytest.raises(ValueError, match="execution range"):
+        study.collect(path, verify=True, batch=(0, 1))
+    second = study.collect(path, verify=False, expected=sha, batch=(1, 2))
+    assert second["seals"][0]["block"] == "000001"
+    assert not (path / "results.json").exists()
+    full = study.collect(path, verify=True, expected=sha)
+    assert not full["missing"]
+    assert [r["seal"] for r in full["rows"]] == [part["seals"][0]["seal"] for part in (first, second)]
