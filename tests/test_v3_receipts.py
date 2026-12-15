@@ -170,7 +170,7 @@ def test_play_preflights_every_pending_actor_before_first_generation(deployment,
             return {"tokens": [9] * 2049}
         result = post(route, payload)
         if route == "/completion":
-            result["content"] = '{"work":{"kind":"idle"}}'
+            result["content"] = '{"work":{"kind":"idle"},"packet":{"kind":"none"}}'
         return result
 
     monkeypatch.setattr(agent, "_post", traced)

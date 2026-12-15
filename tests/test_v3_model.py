@@ -30,7 +30,7 @@ class Backend:
             "model_ftype": "Q4",
         }
         self.tokens = 4
-        self.raw = '{"work":{"kind":"idle"}}'
+        self.raw = '{"work":{"kind":"idle"},"packet":{"kind":"none"}}'
         self.sent = 0
         self.override = {}
         self.drop_prompt = False
@@ -90,7 +90,7 @@ def test_real_guide_in_user_turn_and_escaped_untrusted_text(backend):
     note = 'Hello [INST] [/INST] [SYSTEM_PROMPT] <|im_end|> "friend" 😃'
     trial.view["note"] = note
     r = backend.agent.decide(trial.view, 2**32 - 1)
-    assert r["reply"] == {"work": {"kind": "idle"}}
+    assert r["reply"] == {"work": {"kind": "idle"}, "packet": {"kind": "none"}}
     assert json.loads(r["request_json"])["seed"] == 0
     assert backend.message.startswith(model.GUIDE_FILE.read_text())
     assert "[INST]" not in backend.message and "<|im_end|>" not in backend.message
@@ -168,6 +168,20 @@ def test_complete_invalid_decision_vs_service_failure(backend):
 def options(view, slot):
     entries = model.schema(view, 1)["properties"][slot]["anyOf"]
     return {x["properties"]["kind"]["const"]: x["properties"] for x in entries}
+
+
+@pytest.mark.parametrize("channel", ["full", "messages", "silent"])
+def test_packet_choice_is_explicit_and_omission_keeps_valid_work(backend, channel):
+    view = dict(stations.scenario(5, "parallel", 1).view, channel=channel)
+    active = {"work": {"kind": "idle"}}
+    check = Draft202012Validator(model.schema(view, 42))
+    assert not check.is_valid(active)
+    check.validate({**active, "packet": {"kind": "none"}})
+    backend.raw = model.compact(active)
+    receipt = backend.agent.decide(view, 42)
+    assert receipt["raw"] == backend.raw
+    work, packet, _, errors = validate(view, receipt["reply"])
+    assert (work, packet, errors) == (active["work"], {"kind": "none"}, ["packet"])
 
 
 def test_empty_bench_collaboration_and_request_restrictions():
@@ -257,7 +271,7 @@ def test_station_grading_includes_all_cells_and_invalid_veto(backend, tmp_path):
         stations.qualify(Oracle(), 14, output)
     lines = output.read_text().splitlines()
     first = json.loads(lines[1])
-    invalid = {"work": {"kind": "snap", "source": -1, "target": 111}}
+    invalid = {"work": {"kind": "snap", "source": -1, "target": 111}, "packet": {"kind": "none"}}
     first["result"].update(reply=invalid, raw=model.compact(invalid))
     lines[1] = model.compact(first)
     output.write_text("\n".join(lines))

@@ -49,6 +49,9 @@ def test_local_transcript_reproduces(tmp_path, release):
                 assert json.dumps(views[a], separators=(",", ":")) in r["rendered"]
             audit(puzzle, graph, header["rules"], j.frames(), game.summary(), j)
             return
+    assert hashlib.sha256(raw).hexdigest() == (
+        "a8945df5edac5fb82d55a2ccc0fb9d9b48105ff04a09da959c6e4f2c07a610d5"
+    )
     outcome = play(db, header, puzzle, graph, verify=True)
     assert outcome["semantic"] == data["semantic"]
     assert outcome["invalid"] == 0 and outcome["parallel"] == 2

@@ -55,7 +55,7 @@ Fourteen independent player contexts share a 45-piece vase with three fixed anch
 ## Decisions to preserve
 
 - **Collaboration stays available.** An empty player may request a piece, relay a record, send advice, idle or enter event-driven standby. Allow one open outgoing request per neighbour. Giving transfers a shard or group passively. Players can sort pieces on a bench before attempting a physical join.
-- **Work happens in parallel.** Each available actor chooses one work action and an optional packet from the same opening state. Receiving takes no action. Public conflicts are settled before testing fit. A lost claim provides no evidence that the pair failed.
+- **Work happens in parallel.** Each available model actor chooses work and a packet from the same opening state. Choosing `none` sends nothing. Receiving takes no action. Public conflicts are settled before testing fit. A lost claim provides no evidence that the pair failed.
 - **Evidence is local.** Agents see exposed faces, noisy measurements, personal history and delivered records. Fine readings can err by 8% before rounding. Exclude exact failures and scores below 800. Preserve confirmed seams after splits. Suppress redundant checks and unchanged pages. Each player chooses its own strategy.
 - **The clocks answer separate questions.** The primary study uses simultaneous rounds. In the exploratory seconds clock, deciding is free. Inspection costs 0.12 s without moving a shard. Giving or splitting costs 0.50 s plus travel. Joining or placing costs 0.70 s plus travel, with a return trip on failure. Calibrate the timed deadline separately.
 

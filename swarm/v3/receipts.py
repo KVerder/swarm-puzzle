@@ -13,6 +13,11 @@ from pathlib import Path
 
 from . import model
 
+# The published 5113cae transcripts used a different player contract. Keep
+# replay independent of the installed guide and pin both previous hashes.
+_OPTIONAL_PACKET = "742671e0e4290f635d5bf60a38e3786b43668a08c3e85632168d4a07ce6b6b24"
+_PREVIOUS_GUIDE = "8ee07cd604837165d2c33a4dc5acb05beabaec82cf4fd269382cac5808b82279"
+
 
 class ReceiptError(ValueError):
     """A receipt is missing evidence or disagrees with its recorded inputs."""
@@ -61,9 +66,23 @@ def _verify(view, seed, identity, envelope):
         and metrics["identity_sha256"] == model.sha(_sorted(identity)),
         "controller identity",
     )
-    guide = model.GUIDE_FILE.read_text(encoding="utf-8")
+    legacy = identity["adapter_sha256"] == _OPTIONAL_PACKET
+    rendered = envelope["rendered"]
+    _require(type(rendered) is str, "rendered player turn")
+    if legacy:
+        # Extract only the old guide. Rebuild the observation, options and
+        # request independently, and authenticate the extracted bytes.
+        prefix = rendered[:rendered.index("\n\nCurrent view\n")]
+        if view["total"] == 7:
+            prefix = prefix.split("\nSolo repair.")[0]
+        if "exercise" in view:
+            prefix = prefix.split("\nThis is an isolated test.")[0]
+        guide = prefix[prefix.index("# Repair the vase"):]
+        _require(model.sha(guide) == _PREVIOUS_GUIDE, "historical guide")
+    else:
+        guide = model.GUIDE_FILE.read_text(encoding="utf-8")
     _require(
-        identity["adapter_sha256"] == model._file_sha(Path(model.__file__))
+        (legacy or identity["adapter_sha256"] == model._file_sha(Path(model.__file__)))
         and identity["guide_sha256"] == model.sha(guide)
         and _sorted(identity["generation"]) == _sorted(model.GENERATION)
         and identity["reserve"] == model.RESERVE,
@@ -75,10 +94,11 @@ def _verify(view, seed, identity, envelope):
         _require(re.fullmatch("[0-9a-f]{64}", metrics[f"{name}_sha256"]), name)
 
     grammar = model.schema(view, seed)
+    if legacy:
+        grammar["required"] = ["work"]
     turn = model.messages(view, grammar, guide)[0]["content"]
-    rendered = envelope["rendered"]
     _require(
-        type(rendered) is str and turn in rendered and metrics["rendered_sha256"] == model.sha(rendered),
+        turn in rendered and metrics["rendered_sha256"] == model.sha(rendered),
         "rendered player turn",
     )
     body = envelope["request_json"]
@@ -109,10 +129,7 @@ def _verify(view, seed, identity, envelope):
     )
     raw = envelope["raw"]
     _require(type(raw) is str and len(raw.encode("utf-8")) <= model.MAX_RESPONSE_BYTES, "model text")
-    try:
-        reply = model._loads(raw) if finish != "limit" else None
-    except (ValueError, RecursionError):
-        reply = None
+    reply = model.parse_reply(raw, finish, require_packet=not legacy)
     # A truncated, malformed or non-object reply is still an observed decision.
     # Compare JSON types too, since Python treats False and 0 as equal.
     _require(model.compact(reply) == model.compact(envelope["reply"]), "raw and parsed reply disagree")

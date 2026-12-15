@@ -35,7 +35,8 @@ the rejected slot. A valid choice in the other slot still proceeds.
 
 ## Reply
 
-Return one JSON object with work, optional packet and optional private note.
+Return one JSON object with both work and packet. A private note is optional.
+To send nothing, write "packet":{"kind":"none"}. Always include the packet.
 Work and packet are separate objects. Each needs a "kind" string and the fields
 below for that kind. Use only available kinds and current identifiers. IDs are
 integers except request handles, which are strings. Omit unused fields. For a
@@ -61,7 +62,7 @@ One work choice uses these rules.
 You can send one packet alongside work, including while idle, entering standby or out
 of pieces. Receiving takes no action. Address only a listed neighbour. In messages mode
 only text and forwarding are available, with no gifts. Silent mode disables all
-communication and gifts. If can_send is false, omit your packet.
+communication and gifts. If can_send is false, choose none.
 
 - none sends nothing.
 - text(to, text) sends nonblank text up to 200 characters.

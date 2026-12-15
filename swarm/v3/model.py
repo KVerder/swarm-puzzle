@@ -80,6 +80,21 @@ def _loads(text):
     return obj
 
 
+def parse_reply(raw, finish, *, require_packet=True):
+    """Keep the raw reply for replay. An omitted packet is an invalid slot."""
+    if finish == "limit":
+        return None
+    try:
+        reply = _loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    # Scripted and historical engine inputs can omit packet. A live player
+    # must choose explicitly. Null fails packet validation but preserves work.
+    if require_packet:
+        reply.setdefault("packet", None)
+    return reply
+
+
 def _endpoint(url):
     parsed = urlsplit(url)
     if (
@@ -245,7 +260,7 @@ def schema(view: dict, seed: int) -> dict:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["work"],
+        "required": ["work", "packet"],
         "properties": {
             "work": {"anyOf": _order(work, seed, "work")},
             "packet": {"anyOf": _order(packet, seed, "packet")},
@@ -406,12 +421,8 @@ class LocalModel:
         for field in ("seed", "temperature", "top_p", "repeat_penalty", "n_predict"):
             if settings.get(field) != req[field]:
                 raise ModelError(f"Server changed {field}")
-        try:
-            reply = _loads(raw) if finish != "limit" else None
-        except (ValueError, RecursionError):
-            reply = None
         return {
-            "reply": reply,
+            "reply": parse_reply(raw, finish),
             "raw": raw,
             "request_json": compact(req),
             "rendered": prepared["rendered"],
