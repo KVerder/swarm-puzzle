@@ -1,0 +1,246 @@
+{
+  "phrases": {
+    "independent": "You can communicate while working with no loss of a turn. Choose independently.",
+    "isolated": "One packet travels while you work. Choose none to send nothing.",
+    "packethelp": "Packets and work happen in parallel. What packet, if any, will help the team?"
+  },
+  "sample": {
+    "addressed": {
+      "cases": "sample",
+      "prototype_sha256": "60546bad81b573f88a309872dfe5210ea5844e335e43c3d9321bb6e083eb7346",
+      "result": {
+        "ambiguous": 48,
+        "invalid": 0,
+        "isolated": 33,
+        "packet_forward": 42,
+        "packet_none": 42,
+        "revisit": 18,
+        "sent": 42,
+        "siblings_inspect": 1,
+        "siblings_snap": 14,
+        "to_owner": 17,
+        "total": 84,
+        "work_idle": 3,
+        "work_inspect": 13,
+        "work_snap": 68
+      },
+      "seed": 513,
+      "sha256": "68ef5714dab5b10c65f9118f05dcfe2bb45780bb54180bfcc417c3885c1d0366"
+    },
+    "freelay": {
+      "cases": "sample",
+      "prototype_sha256": "42351ff651bd143018d612cf0038255cf45ebfac2f04c1748a7ae57889c056e2",
+      "result": {
+        "ambiguous": 48,
+        "invalid": 1,
+        "isolated": 32,
+        "packet_forward": 6,
+        "packet_none": 78,
+        "revisit": 2,
+        "sent": 6,
+        "siblings_inspect": 0,
+        "siblings_snap": 12,
+        "to_owner": 1,
+        "total": 84,
+        "work_idle": 4,
+        "work_inspect": 8,
+        "work_snap": 72
+      },
+      "seed": 513,
+      "sha256": "25f1054bf4037deafa39425c9ace8489c6d469399aba80afa8e07c94eddf37aa"
+    },
+    "independent": {
+      "cases": "sample",
+      "prototype_sha256": "ac82326a07f241455cc97d171a89049bd8fab85cc0cedd086d1e1d73a8f2bfe4",
+      "result": {
+        "ambiguous": 49,
+        "invalid": 0,
+        "isolated": 32,
+        "packet_forward": 2,
+        "packet_none": 78,
+        "packet_request_piece": 4,
+        "revisit": 0,
+        "sent": 6,
+        "siblings_inspect": 0,
+        "siblings_snap": 13,
+        "to_owner": 2,
+        "total": 84,
+        "work_changed_vs_isolated": 28,
+        "work_idle": 3,
+        "work_inspect": 15,
+        "work_snap": 66
+      },
+      "seed": 513,
+      "sha256": "2b5ee7aa5331038cdaf1b920b607c65820294dd98eed8e5310c00a1951cc6f71"
+    },
+    "isolated": {
+      "cases": "sample",
+      "prototype_sha256": "9c29eb59efe600597bf592e7062f8b487615b62a5f882d504a549e0ef54cf2dd",
+      "result": {
+        "ambiguous": 49,
+        "invalid": 0,
+        "isolated": 32,
+        "packet_forward": 2,
+        "packet_none": 82,
+        "revisit": 0,
+        "sent": 2,
+        "siblings_inspect": 0,
+        "siblings_snap": 13,
+        "to_owner": 2,
+        "total": 84,
+        "work_changed_vs_isolated": 0,
+        "work_idle": 3,
+        "work_inspect": 8,
+        "work_snap": 73
+      },
+      "seed": 513,
+      "sha256": "b21e6cdd6b1e56dd0ce335ee076bd84fac136bc9c5fc88456b52e05e5494a2e6"
+    },
+    "packethelp": {
+      "cases": "sample",
+      "prototype_sha256": "33dc3c96408cd5abdb952e969c561d5e88e0203c17650f08eb868003b26660dd",
+      "result": {
+        "ambiguous": 49,
+        "invalid": 0,
+        "isolated": 32,
+        "packet_forward": 20,
+        "packet_none": 64,
+        "revisit": 5,
+        "sent": 20,
+        "siblings_inspect": 0,
+        "siblings_snap": 16,
+        "to_owner": 15,
+        "total": 84,
+        "work_changed_vs_isolated": 30,
+        "work_idle": 2,
+        "work_inspect": 6,
+        "work_snap": 75,
+        "work_standby": 1
+      },
+      "seed": 513,
+      "sha256": "b73b2ac0948eedbff2a0990cecc4909db37040d0b28f460782b087946b9070e9"
+    },
+    "teamtwo": {
+      "cases": "open-1",
+      "prototype_sha256": "d1dde68b2187282eea3d769e51025ede2c5a964e20361126342de965945afbca",
+      "result": {
+        "ambiguous": 65,
+        "invalid": 1,
+        "isolated": 10,
+        "outside_overlap": 5,
+        "packet_forward": 20,
+        "packet_none": 64,
+        "revisit": 6,
+        "sent": 20,
+        "siblings_snap": 8,
+        "to_owner": 8,
+        "total": 84,
+        "work_idle": 4,
+        "work_snap": 80
+      },
+      "seed": 513,
+      "sha256": "8195b4ca10117e8664715b81e188cadd692a3ebd2915710fac1b7ef8285011f9"
+    },
+    "workfirst": {
+      "cases": "sample",
+      "prototype_sha256": "f29d87d48063553b53131161595734250449e5583a1cf6afce679a88c8e6a010",
+      "result": {
+        "ambiguous": 50,
+        "invalid": 0,
+        "isolated": 31,
+        "packet_forward": 13,
+        "packet_none": 65,
+        "packet_request_piece": 4,
+        "packet_text": 2,
+        "revisit": 3,
+        "sent": 19,
+        "siblings_inspect": 1,
+        "siblings_snap": 13,
+        "to_owner": 10,
+        "total": 84,
+        "work_idle": 3,
+        "work_inspect": 18,
+        "work_snap": 63
+      },
+      "seed": 513,
+      "sha256": "225e2976a3340cdb8d6dc87474925563727c3045514bc43c17247c028c4e3bc0"
+    }
+  },
+  "stations": {
+    "fullrows": {
+      "cases": "0,3,10,15",
+      "prototype_sha256": "bb7322d345578d6bcf2328dcd34fe084574b74e202866faccb2e1ef33cd4f217",
+      "result": {
+        "correct": 127,
+        "correct_packet": 48,
+        "invalid": 0,
+        "total": 128,
+        "unsolicited": 0,
+        "wanted": 48,
+        "work_correct": 127
+      },
+      "seed": 137,
+      "sha256": "b4a69904cebea5da30838c7e98afdbb3463135915b65770b766d66264e1cb0ab"
+    },
+    "indG": {
+      "cases": "0,3,10,15",
+      "prototype_sha256": "ac82326a07f241455cc97d171a89049bd8fab85cc0cedd086d1e1d73a8f2bfe4",
+      "result": {
+        "correct": 128,
+        "correct_packet": 48,
+        "invalid": 0,
+        "total": 128,
+        "unsolicited": 0,
+        "wanted": 48,
+        "work_correct": 128
+      },
+      "seed": 422,
+      "sha256": "474fc4f1aeb5c0ec442dc6a50884a998e129e34ed1641d7cf1e5752466b938f9"
+    },
+    "indM": {
+      "cases": "0,3,10,15",
+      "prototype_sha256": "ac82326a07f241455cc97d171a89049bd8fab85cc0cedd086d1e1d73a8f2bfe4",
+      "result": {
+        "correct": 82,
+        "correct_packet": 41,
+        "invalid": 2,
+        "total": 128,
+        "unsolicited": 32,
+        "wanted": 48,
+        "work_correct": 112
+      },
+      "seed": 137,
+      "sha256": "425b2cd53d00a098a8107ccae6e2b772fb17ed4e4807df4529c05bf8e15195f1"
+    },
+    "neutralG": {
+      "cases": "0,3,10,15",
+      "prototype_sha256": "9c29eb59efe600597bf592e7062f8b487615b62a5f882d504a549e0ef54cf2dd",
+      "result": {
+        "correct": 128,
+        "correct_packet": 48,
+        "invalid": 0,
+        "total": 128,
+        "unsolicited": 0,
+        "wanted": 48,
+        "work_correct": 128
+      },
+      "seed": 137,
+      "sha256": "eef0343c9b85fd257c8d68bfc3cdca5c9350ddd226a94962866d8ce6bab0edea"
+    },
+    "neutralM": {
+      "cases": "0,3,10,15",
+      "prototype_sha256": "9c29eb59efe600597bf592e7062f8b487615b62a5f882d504a549e0ef54cf2dd",
+      "result": {
+        "correct": 109,
+        "correct_packet": 37,
+        "invalid": 1,
+        "total": 128,
+        "unsolicited": 3,
+        "wanted": 48,
+        "work_correct": 123
+      },
+      "seed": 137,
+      "sha256": "e909d247db42da4380586f2b7fd79b9b419f3c1d6bccf44ac6e7c4b365985f65"
+    }
+  }
+}

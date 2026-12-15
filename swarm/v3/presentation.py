@@ -115,36 +115,48 @@ def _ids(values):
 
 
 def display(view):
-    """Supplement the full observation with locally computed measurement labels."""
+    """Redraw only current measurements and card metadata. Never import the referee."""
     lines = []
-    if view["held"] and view["public"]:
-        lines.append(
-            "Snap scales. Each row is PUBLIC target | HELD source. IDs a..b include both endpoints. Only shared ticks "
-            "are shown. Excludes exact failures and scores below 800. Rows have no "
-            "preference. Other players can contest the same public target."
-        )
-        scales = (
-            ("Range", "Both dimensions could agree. Necessary, never proof.", False),
-            ("Size", "Close centres on both axes. Different ticks can also fit.", True),
-        )
-        for label, caption, centres in scales:
-            lines.append(label + " ticks. " + caption)
-            ticks = list(chart(view, centres=centres))
-            for i, (ts, hs) in enumerate(ticks):
-                lines.append(f"{label} {i} | PUBLIC target: {_ids(ts)} | HELD source: {_ids(hs)}")
-            if not ticks:
-                lines.append("No shared ticks.")
-        if view["reserved"]:
-            lines.append("Inspect only, reserved: " + _ids(view["reserved"]))
     if view["can_send"] and view["channel"] != "silent":
         lines.append("Packet slot. Your neighbours: " + ",".join(map(str, view["neighbours"])) + ".")
-        if view["cards"]:
-            labels = [
-                f"{c['card']} -> {c['owner']} " + ("open" if c["opened"] else "sealed")
-                for c in view["cards"]
-            ]
-            lines.append("Cards here (card -> original addressee): " + ", ".join(labels) + ".")
-        lines.append("Communication costs no work turn. What packet, if any, will help the team?")
+        for card in view["cards"]:
+            status = "open" if card["opened"] else "sealed"
+            address = "neighbour" if card["owner"] in view["neighbours"] else "not adjacent"
+            lines.append(
+                f"Card {card['card']} {status} | owner {card['owner']} ({address})"
+                f" | visited {_ids(card['visited'])}"
+            )
+        lines.append("Packets and work happen in parallel. What packet, if any, will help the team?")
+    if view["held"] and view["public"]:
+        lines.append(
+            "Snap scale. PUBLIC target | HELD source. Only shared measurements are shown. "
+            "Both dimensions overlap after rounding and noise. Failed pairs and scores below "
+            "800 are excluded. IDs a..b include both endpoints. Row order is arbitrary."
+        )
+        lines.append(
+            "Isolated means each of the two faces has only the other within range here. "
+            "Crowded means at least one face has other possibilities. Close centres share "
+            "a smaller size bin. None of these proves fit. Other benches are private."
+        )
+        cells = list(chart(view))
+        adjacent = defaultdict(set)
+        for ts, hs in cells:
+            for t in ts:
+                adjacent[t].update(hs)
+            for h in hs:
+                adjacent[h].update(ts)
+        for ts, hs in cells:
+            # Every member on one side shares every member on the other.
+            # Either side containing two IDs makes the entire row ambiguous.
+            unique = len(adjacent[ts[0]]) == len(adjacent[hs[0]]) == 1
+            kind = "Isolated" if unique else "Crowded"
+            lines.append(f"{kind} | PUBLIC target: {_ids(ts)} | HELD source: {_ids(hs)}")
+        for ts, hs in chart(view, centres=True):
+            lines.append(f"Close centres | PUBLIC target: {_ids(ts)} | HELD source: {_ids(hs)}")
+        if not cells:
+            lines.append("No shared measurements.")
+        if view["reserved"]:
+            lines.append("Inspect only, reserved: " + _ids(view["reserved"]))
     if view["failed"] or view["inspected"]:
         lines.append("Do not repeat an excluded pair in either direction.")
     return "\n".join(lines)

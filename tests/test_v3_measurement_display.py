@@ -97,7 +97,7 @@ def test_unrelated_claims_cannot_change_either_scale_or_inject_template_tokens()
     v["can_send"] = False
     assert "Packet slot." not in display(v)
     v["held"] = []
-    assert "Snap scales." not in display(v)
+    assert "Snap scale." not in display(v)
 
 
 def test_only_evidence_excludes_and_800_is_not_negative():
@@ -109,3 +109,34 @@ def test_only_evidence_excludes_and_800_is_not_negative():
         assert pairs(v, centres=centres) == {(u, a), (u, b)}
     assert "Inspect only" in display(v)
     assert _ids([9, 7, 8, 9, 10, 1, 2, 4]) == "9,7..10,1,2,4"
+
+
+def test_local_ambiguity_is_symmetric_and_counts_across_rows():
+    v = stations.scenario(25, "fine", 0).view
+    v["public"] = [[10, 1, 100, 100, 100, 100], [20, 2, 130, 130, 100, 100]]
+    v["held"] = [[30, 3, 115, 115, 100, 100], [40, 3, 1100, 1100, 300, 300]]
+    assert pairs(v) == {(10, 30), (20, 30)}
+    assert display(v).count("Crowded |") == 2
+    assert "Isolated |" not in display(v)
+    v["failed"] = [[10, 30]]
+    assert "Isolated | PUBLIC target: 20 | HELD source: 30" in display(v)
+    assert "No shared" not in display(v)
+    assert not pairs(v, centres=True)
+    v["inspected"] = [[20, 30, 799]]
+    assert "No shared measurements." in display(v)
+    assert "Isolated |" not in display(v)
+
+
+def test_card_display_cannot_choose_a_route_or_reveal_another_inventory():
+    v = stations.scenario(177, "parallel", 4).view
+    c = v["cards"][0]
+    original = display(v)
+    assert f"Card {c['card']} sealed | owner {c['owner']} (neighbour)" in original
+    c["piece"] = 9999999
+    c["private_payload"] = "secret"
+    assert display(v) == original
+    v["neighbours"].remove(c["owner"])
+    assert f"owner {c['owner']} (not adjacent)" in display(v)
+    assert f"owner {c['owner']} (neighbour)" not in display(v)
+    v["channel"] = "silent"
+    assert "Packet slot" not in display(v) and "visited" not in display(v)
