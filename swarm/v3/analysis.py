@@ -19,7 +19,17 @@ CELLS = ("modular4", "modular6", "random4", "random6")
 FIXED = {"fine": (2688, 0.10), "robust": (9984, 0.03)}
 PROFILES = ("descriptive", "coarse", *FIXED)
 COUNTS = ("placed", "total", "decisions", "packets", "gifts", "delivered", "invalid", "conflicts")
-EXTRA_COUNTS = ("inspections", "interrupted")
+EXTRA_COUNTS = (
+    "inspections",
+    "interrupted",
+    "timely",
+    "actionable",
+    "parallel",
+    "forwarders",
+    "senders",
+    "input_tokens",
+    "output_tokens",
+)
 
 
 def _check(row):

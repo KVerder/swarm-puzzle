@@ -121,6 +121,7 @@ def summarize(rows):
                     "conflicts",
                     "gifts",
                     "timely",
+                    "actionable",
                     "inspections",
                 )
             },

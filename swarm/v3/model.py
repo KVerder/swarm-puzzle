@@ -38,6 +38,15 @@ class ModelError(RuntimeError):
     """A service, identity or capacity failure. Do not score as bad play."""
 
 
+class InputTooLong(ModelError):
+    """Preflight measured an input larger than the remaining slot capacity."""
+
+    def __init__(self, count, limit):
+        self.count = count
+        self.limit = limit
+        super().__init__(f"Input has {count} tokens, limit {limit}. Refusing truncation.")
+
+
 def compact(data) -> str:
     return json.dumps(data, separators=(",", ":"), allow_nan=False, ensure_ascii=False)
 
@@ -140,7 +149,14 @@ def _profile(props: dict, weights: Path):
 
 def _order(items, seed, tag):
     """Order grammar alternatives separately from evidence rows and instructions."""
-    return sorted(items, key=lambda x: sha(compact([seed, tag, x])))
+
+    # Hash only stable identities. Hashing an entire schema changes the
+    # position of a command when its recipient list changes between games.
+    def key(item):
+        identity = item["properties"]["kind"]["const"] if isinstance(item, dict) else item
+        return sha(compact([seed, tag, identity]))
+
+    return sorted(items, key=key)
 
 
 def schema(view: dict, seed: int) -> dict:
@@ -164,6 +180,7 @@ def schema(view: dict, seed: int) -> dict:
         command("standby", ("rounds",), rounds={"type": "integer", "minimum": 1, "maximum": 24}),
     ]
     inspected = {tuple(sorted((a, b))) for a, b, _ in view["inspected"]}
+    inspected.update(tuple(sorted(pair)) for pair in view.get("confirmed", ()))
     excluded = {tuple(sorted((a, b))) for a, b in view["failed"]}
     excluded.update(tuple(sorted((a, b))) for a, b, score in view["inspected"] if score < 800)
     groups = {p: j for j, group in enumerate(view["groups"]) for p in group}
@@ -190,7 +207,7 @@ def schema(view: dict, seed: int) -> dict:
     splittable = [p for group in view["groups"] if len(group) > 1 for p in group]
     if splittable:
         work.append(command("split", piece=pool(splittable, "piece")))
-    pages = set(range(view["pages"])) - {view["selected_page"]}
+    pages = set(range(view["pages"])) - {view["selected_page"]} - set(view.get("unchanged_pages", ()))
     if pages:
         work.append(command("browse", page=pool(pages, "page")))
 
@@ -309,8 +326,10 @@ class LocalModel:
 
     def check_capacity(self, count):
         limit = min(self.profile["context"], 32768) - MAX_OUTPUT - RESERVE
-        if type(count) is not int or not 0 < count <= limit:
-            raise ModelError(f"Input has {count} tokens, limit {limit}. Refusing truncation.")
+        if type(count) is not int or count < 1:
+            raise ModelError("Invalid input token count")
+        if count > limit:
+            raise InputTooLong(count, limit)
 
     def prepare(self, view: dict, seed: int) -> dict:
         """Render and measure exactly, without invoking generation."""

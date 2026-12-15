@@ -189,4 +189,8 @@ def test_invalid_slot_preserves_valid_parallel_action(bad):
     else:
         sim.advance({})
         assert sim.placed == 1 and sim.count["packets"] == 0
-    assert {"kind": "invalid", "slots": [bad]} in sim.views()[0]["inbox"]
+    assert {
+        "kind": "invalid",
+        "slots": [bad],
+        "reasons": {bad: f"invalid {bad} command"},
+    } in sim.views()[0]["inbox"]

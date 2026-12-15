@@ -21,9 +21,8 @@ from .keys import derive
 def work_options(v):
     options = [{"kind": "idle"}, {"kind": "standby"}]
     options.extend({"kind": "standby", "rounds": n} for n in range(1, 25))
-    options.extend(
-        {"kind": "browse", "page": n} for n in range(v["pages"]) if n != v.get("selected_page")
-    )
+    unchanged = {v.get("selected_page"), *v.get("unchanged_pages", ())}
+    options.extend({"kind": "browse", "page": n} for n in range(v["pages"]) if n not in unchanged)
     groups = {p: group for group in v["groups"] for p in group}
     for p in sorted(groups):
         if len(groups[p]) > 1:
@@ -34,6 +33,7 @@ def work_options(v):
     # Index evidence once. Calling work_ok separately on every possible
     # pair would also rebuild the held and public face maps for each pair.
     failed = {tuple(pair) for pair in v["failed"]}
+    confirmed = {tuple(pair) for pair in v.get("confirmed", ())}
     scores = {(a, b): s for a, b, s in v["inspected"]}
     reserved = set(v.get("reserved", ()))
     held = {face: p for face, p, *_ in v["held"]}
@@ -47,7 +47,7 @@ def work_options(v):
                 pair = (x, y) if x < y else (y, x)
                 if pair in failed:
                     continue
-                if pair not in scores:
+                if pair not in scores and pair not in confirmed:
                     options.append({"kind": "inspect", "source": x, "target": y})
                 if kind == "snap" and y in reserved:
                     continue

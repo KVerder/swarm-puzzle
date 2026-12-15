@@ -7,10 +7,22 @@ from pathlib import Path
 import networkx as nx
 
 from . import analysis
-from .journal import JournalError
+from .journal import Journal, JournalError
 from .keys import digest
 from .register import load, read_puzzle, require, write_once
 from .run import play
+
+_EVIDENCE_ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    TypeError,
+    IndexError,
+    ArithmeticError,
+    RecursionError,
+    JournalError,
+    sqlite3.Error,
+)
 
 
 def gate(phase, rows, complete):
@@ -29,7 +41,7 @@ def gate(phase, rows, complete):
         ok = ok and solved >= 6 and progress > uniform
         details.update(progress=progress, uniform_progress=uniform)
     else:
-        used = sum(r["forwarders"] >= 2 and r["timely"] > 0 for r in candidate)
+        used = sum(r["forwarders"] >= 2 and r["actionable"] > 0 for r in candidate)
         ok = ok and 0 < solved < len(candidate) and used * 2 >= len(candidate)
         details.update(games_with_relay=used)
         if phase == "pilot":
@@ -37,7 +49,26 @@ def gate(phase, rows, complete):
     return dict(passed=ok, **details)
 
 
-def _game(path, manifest, root, b, p, assignment, model, verify):
+def _retained_outcomes(path, root, phase):
+    """Index a redundant report once. Even an unreadable report forbids dispatch."""
+    if not path.exists():
+        return None
+    try:
+        report = json.loads(path.read_bytes())
+        if report["register"] != root or report["phase"] != phase:
+            return {}
+        outcomes = {}
+        for row in report["rows"]:
+            key = row["block"], row["cell"]
+            outcomes[key] = (
+                None if key in outcomes else {k: v for k, v in row.items() if k not in ("block", "cell")}
+            )
+        return outcomes
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        return {}
+
+
+def _game(path, manifest, root, b, p, assignment, model, verify, retained):
     cell, block = assignment["cell"], b["block"]
     name = f"{block}-{cell}"
     db, record = path / f"{name}.sqlite", path / f"{name}.result.json"
@@ -58,14 +89,25 @@ def _game(path, manifest, root, b, p, assignment, model, verify):
     marker = path / f"{name}.started"
     if marker.exists():
         require(json.loads(marker.read_bytes()) == digest(header), "changed game marker")
-    if verify or record.exists() or (path / "results.json").exists():
+    if verify or record.exists() or retained is not None:
         require(marker.exists() and db.is_file(), "game journal absent")
-        saved = json.loads(record.read_bytes())
-        require(saved["header"] == digest(header), "game assignment mismatch")
-        outcome = play(db, header, p, graph, verify=True, expected=saved["outcome"]["seal"])
-        require(digest(saved["outcome"]) == digest(outcome), "game result changed")
+        backup = retained.get((block, cell)) if retained is not None else None
+        if record.exists():
+            saved = json.loads(record.read_bytes())
+            require(saved["header"] == digest(header), "game assignment mismatch")
+            expected = saved["outcome"]
+            if backup is not None:
+                require(digest(backup) == digest(expected), "game result changed")
+        else:
+            require(backup is not None, "game result absent")
+            expected = backup
+        outcome = play(db, header, p, graph, verify=True, expected=expected["seal"])
+        require(digest(expected) == digest(outcome), "game result changed")
+        if not verify and not record.exists():
+            write_once(record, {"header": digest(header), "outcome": outcome})
     else:
         if not marker.exists():
+            Journal.initialize(db, header)
             write_once(marker, digest(header))
         else:
             require(db.is_file(), "missing database after game start, refuse redispatch")
@@ -81,26 +123,21 @@ def collect(path, *, verify, expected=None, model=None, redraw=False, batch=None
     Run verify after the last batch, even if some jobs were interrupted.
     """
     path = Path(path)
-    manifest, root = load(path, expected)
+    require(not verify or batch is None, "invalid execution range")
+    manifest, root = load(path, expected, batch=batch)
     if not verify and manifest["controller"] == "model":
         require(model is not None and model.identity == manifest["model"], "registered model required")
     phase = manifest["phase"]
     blocks = [b["block"] for b in manifest["blocks"]]
     schedule = manifest["blocks"]
     if batch is not None:
-        require(
-            not verify
-            and len(batch) == 2
-            and all(type(i) is int for i in batch)
-            and 0 <= batch[0] < batch[1] <= len(schedule),
-            "invalid execution range",
-        )
         schedule = schedule[batch[0] : batch[1]]
     rows, missing = [], []
+    retained = _retained_outcomes(path / "results.json", root, phase)
     for b in schedule:
         try:
             p = read_puzzle(path, b, manifest, redraw)
-        except (OSError, ValueError, KeyError, TypeError, IndexError, ArithmeticError) as error:
+        except _EVIDENCE_ERRORS as error:
             if not verify:
                 raise
             missing.extend(
@@ -109,8 +146,8 @@ def collect(path, *, verify, expected=None, model=None, redraw=False, batch=None
             continue
         for assignment in b["games"]:
             try:
-                row = _game(path, manifest, root, b, p, assignment, model, verify)
-            except (OSError, ValueError, KeyError, TypeError, JournalError, sqlite3.Error) as error:
+                row = _game(path, manifest, root, b, p, assignment, model, verify, retained)
+            except _EVIDENCE_ERRORS as error:
                 if not verify:
                     raise
                 missing.append({"block": b["block"], "cell": assignment["cell"], "reason": str(error)})

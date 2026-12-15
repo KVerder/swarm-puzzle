@@ -51,25 +51,26 @@ def environment():
     }
 
 
+def _sync_directory(path):
+    fd = os.open(path, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def write_once(path, data):
     """Persist a complete JSON artifact without replacing any earlier evidence."""
     payload = canonical(data) + b"\n"
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
         tmp.write(payload)
         tmp.flush()
         os.fsync(tmp.fileno())
-    try:
         try:
             os.link(tmp.name, path)
         except FileExistsError:
             require(path.read_bytes() == payload, f"conflicting artifact {path.name}")
-        fd = os.open(path.parent, os.O_DIRECTORY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-    finally:
-        Path(tmp.name).unlink()
+        _sync_directory(path.parent)
 
 
 def draw(root, phase, block, n):
@@ -156,34 +157,189 @@ def read_puzzle(path, block, manifest, redraw=False):
     return p
 
 
-def load(path, expected=None):
+def _require_held_out(station):
+    from .model_stations import DEVELOPMENT_SEEDS
+
+    seed = station.get("seed")
+    require(
+        type(seed) is int and 0 <= seed < 2**63 and seed not in DEVELOPMENT_SEEDS,
+        "use a held-out station seed outside the public development set",
+    )
+
+
+def _validate_contract(m):
+    try:
+        _check_design(m)
+    except (KeyError, TypeError, AttributeError, IndexError) as error:
+        raise ValueError("incomplete or malformed study register") from error
+
+
+def _check_design(m):
+    """A pinned digest commits the bytes. Check their scientific meaning too."""
+    phase, controller, profile = m["phase"], m["controller"], m["profile"]
+    rules, identity = m["rules"], m["model"]
+    require(m["version"] == "3.1" and phase in PHASES, "unknown protocol or phase")
+    require(type(m["size"]) is int and m["size"] in PLAYERS, "invalid puzzle size")
+    require(type(m["count"]) is int and m["count"] == len(m["blocks"]) > 0, "incomplete block schedule")
+    require(
+        controller in (*SCRIPTS, "model") and (controller == "model") == (identity is not None),
+        "controller does not match model identity",
+    )
+    require(
+        type(m["workers"]) is int
+        and m["workers"] > 0
+        and m["workers"] == (identity["slots"] if identity is not None else 1),
+        "invalid worker count",
+    )
+    require(
+        profile in analysis.PROFILES and (phase == "confirm") == (profile != "descriptive"),
+        "inference outside registered confirmation",
+    )
+    require(set(rules) == {"clock", "horizon", "channel", "delivery"}, "unknown rule fields")
+    settings(0, **rules)
+    require(phase == "timing" or m["draw_phase"] == phase, "wrong seed namespace")
+    require((phase == "confirm") == (m["pilot"] is not None), "unexpected pilot data")
+    grids = {b["grid"] for b in m["blocks"]}
+    require(len(grids) == m["count"] and grids.isdisjoint(m["excluded"]), "fracture reuse")
+    if phase == "demo":
+        return
+    require(
+        (phase == "timing") == (m["qualification"] is None)
+        and (phase == "solo") == (m["parent"] is None)
+        and (phase == "timing") == (m["paired"] is not None),
+        "invalid study lineage",
+    )
+
+    require(
+        controller == "model"
+        and identity["kind"] == "llama.cpp"
+        and m["workers"] in (1, 2, 4)
+        and identity["context"] == 32768,
+        "unqualified model configuration",
+    )
+    require(rules["delivery"] == rules["channel"] == "full", "unregistered channel intervention")
+    require(m["size"] == (10 if phase == "solo" else 45), "wrong study size")
+    require(
+        set(json.loads(Path(__file__).with_name("historical.json").read_bytes())) <= set(m["excluded"]),
+        "missing development exclusions",
+    )
+    counts = {"solo": 10, "engineering": 8, "pilot": 32}
+    if phase == "timing":
+        draw_phase = m["draw_phase"]
+        require(
+            rules["clock"] == "seconds"
+            and m["parent"]
+            and draw_phase in ("engineering", "pilot", "confirm")
+            and m["paired"] == digest(m["blocks"]),
+            "unmatched timing register",
+        )
+        if draw_phase in counts:
+            require(m["count"] == counts[draw_phase], "incorrect paired sample")
+        return
+    require(
+        rules["clock"] == "rounds" and rules["horizon"] == (36 if phase == "solo" else 24),
+        "wrong primary deadline",
+    )
+    if phase in counts:
+        require(m["count"] == counts[phase], "incorrect study sample")
+    q = m["qualification"]
+    if phase == "solo":
+        from .model_stations import CASES, MIN_CORRECT, STATIONS
+
+        station, benchmark = q["stations"], q["benchmark"]
+        _require_held_out(station)
+        profiles = benchmark["profiles"]
+        require(
+            set(station["stations"]) == set(STATIONS)
+            and all(
+                result["passed"] is True
+                and result["invalid"] == 0
+                and MIN_CORRECT <= result["complete_cases"] <= CASES
+                for result in station["stations"].values()
+            ),
+            "incomplete station results",
+        )
+        require(
+            station["passed"] is True
+            and benchmark["passed"] is True
+            and digest(station["identity"]) == digest(benchmark["identity"]) == digest(identity)
+            and benchmark["stable_reference"] is True
+            and sorted(p["width"] for p in profiles) == [1, 2, 4]
+            and any(p["width"] == m["workers"] and p["passed"] is True for p in profiles)
+            and {p["grid"] for p in profiles} <= set(m["excluded"])
+            and benchmark["width"] == m["workers"]
+            and station["calls"] == 4 * CASES * len(STATIONS),
+            "invalid admission results",
+        )
+    else:
+        require(
+            m["parent"]
+            and q["previous"] == m["parent"]
+            and q["gate"]["passed"] is True
+            and q["gate"]["complete"] is True,
+            "previous qualification gate not satisfied",
+        )
+    if phase == "confirm":
+        from .study import gate
+
+        pilot = m["pilot"]
+        require(
+            m["registration"] and m["registration"].strip() and q["records"] == digest(pilot),
+            "unregistered confirmation or altered pilot",
+        )
+        sizing = analysis.plan(pilot, [f"{i:06d}" for i in range(32)])["profiles"][profile]
+        require(
+            sizing["eligible"]
+            and sizing["blocks"] == m["count"]
+            and digest(gate("pilot", pilot, True)) == digest(q["gate"]),
+            "pilot gate or sizing mismatch",
+        )
+
+
+def load(path, expected=None, *, batch=None):
     manifest = json.loads((path / "manifest.json").read_bytes())
     root = digest(manifest)
     require(
-        manifest["phase"] == "demo" or expected, "use the independently recorded --expected commitment"
+        isinstance(manifest, dict) and (manifest.get("phase") == "demo" or expected),
+        "use the independently recorded --expected commitment",
     )
     require(
         json.loads((path / "commitment.json").read_bytes()) == root
         and (expected is None or expected == root),
         "register commitment mismatch",
     )
-    require(manifest["environment"] == environment(), "use the registered source and dependency versions")
-    require(manifest["count"] == len(manifest["blocks"]) > 0, "incomplete block schedule")
-    for i, b in enumerate(manifest["blocks"]):
+    require(
+        manifest.get("environment") == environment(), "use the registered source and dependency versions"
+    )
+    _validate_contract(manifest)
+    lo, hi = 0, manifest["count"]
+    if batch is not None:
+        require(
+            len(batch) == 2 and all(type(i) is int for i in batch) and 0 <= batch[0] < batch[1] <= hi,
+            "invalid execution range",
+        )
+        lo, hi = batch
+    # Every job checks the entire pinned digest. Only re-draw the graph
+    # assignments used in this job. Offline verification always checks all.
+    for i in range(lo, hi):
+        b = manifest["blocks"][i]
         block = f"{i:06d}"
+        phase = manifest["draw_phase"]
         require(
             b["block"] == block
             and all(
-                b[k] == v
-                for k, v in assignments(
-                    manifest["root"], manifest["draw_phase"], block, manifest["size"]
-                ).items()
+                canonical(b[k]) == canonical(v)
+                for k, v in assignments(manifest["root"], phase, block, manifest["size"]).items()
             ),
             "incorrect graph or order",
         )
+        attempts = [r["seed"] for r in b["rejections"]] + [b["accepted"]]
         require(
-            b["accepted"]
-            == derive(manifest["root"], "fracture", manifest["draw_phase"], block, len(b["rejections"])),
+            len(attempts) <= 256
+            and all(
+                type(seed) is int and seed == derive(manifest["root"], "fracture", phase, block, j)
+                for j, seed in enumerate(attempts)
+            ),
             "incorrect draw",
         )
     return manifest, root
@@ -195,6 +351,7 @@ def _admit(model, stations, benchmarks):
 
     require(stations and benchmarks, "station and benchmark logs required")
     station = evaluate(stations)
+    _require_held_out(station)
     benchmark = compare(benchmarks)
     require(station["passed"] and benchmark["passed"], "controller failed qualification")
     require(station["identity"] == benchmark["identity"] == model.identity, "tested controller differs")
@@ -262,6 +419,7 @@ def prepare(
         )
         if phase == "solo":
             qualification = _admit(model, stations, benchmarks)
+            excluded = sorted(set(excluded) | {p["grid"] for p in qualification["benchmark"]["profiles"]})
             n, count, deadline = 10, 10, 36
         else:
             require(previous, "previous register required")
@@ -319,13 +477,17 @@ def prepare(
         "paired": paired,
     }
     path.mkdir(mode=0o700, parents=True, exist_ok=False)
-    write_once(path / "design.json", manifest)
+    _sync_directory(path.parent)
+    # Publishing the design is the recovery boundary. Its checksum must
+    # already be durable when design.json first becomes visible.
     write_once(path / "design.sha256", digest(manifest))
+    write_once(path / "design.json", manifest)
     return resume(path, processes)
 
 
 def resume(path, processes=1):
     """Continue precollection generation without replacing a single draw."""
+    require(type(processes) is int and processes > 0, "invalid generator width")
     path = Path(path)
     manifest = json.loads((path / "design.json").read_bytes())
     require(
@@ -349,6 +511,7 @@ def resume(path, processes=1):
     require({b["grid"] for b in schedule}.isdisjoint(manifest["excluded"]), "fracture reuse")
     require(manifest["environment"] == environment(), "sources changed during preparation")
     manifest["blocks"] = schedule
+    _validate_contract(manifest)
     write_once(path / "manifest.json", manifest)
     commitment = digest(manifest)
     write_once(path / "commitment.json", commitment)

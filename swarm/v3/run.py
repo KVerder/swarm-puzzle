@@ -29,6 +29,8 @@ def play(path: Path, manifest, puzzle, graph, *, model=None, verify=False, expec
         raise ValueError("model identity changed")
     game = Game(puzzle, graph, cfg)
     senders, forwarded = set(), set()
+    initially_open = game.opened.copy()
+    actionable = set()
     counts = Counter()
     packets = {}
 
@@ -70,6 +72,12 @@ def play(path: Path, manifest, puzzle, graph, *, model=None, verify=False, expec
                 preflight=preflight if staged else None,
             )
             for a, envelope in results.items():
+                # Count an opportunity only at an actual decision. A holder
+                # must see a fine reading on an exposed face of this shard.
+                # Remote readings, hidden joins and pre-opened solo cards do
+                # not qualify. Another holder may qualify the shard later.
+                readable = game.known[a] - initially_open
+                actionable.update(row[1] for row in views[a]["held"] if row[1] in readable)
                 if live:
                     from .receipts import validate_receipt
 
@@ -113,5 +121,6 @@ def play(path: Path, manifest, puzzle, graph, *, model=None, verify=False, expec
             semantic=journal.semantic_digest(),
             senders=len(senders),
             forwarders=len(forwarded),
+            actionable=len(actionable),
             **{k: counts[k] for k in ("parallel", "timely", "input_tokens", "output_tokens")},
         )

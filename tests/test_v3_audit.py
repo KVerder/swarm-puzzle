@@ -376,3 +376,205 @@ def test_opening_after_give_does_not_expose_remote_private_join(delivery):
     t.views[4][0]["readings"] = [] if expected else [[1, 1, *p.fine[1]]]
     with pytest.raises(AuditError, match="readings"):
         t.check()
+
+
+def test_personal_successes_survive_a_split_transfer_and_attachment():
+    script = [
+        pair("join", 3, 2),
+        {"kind": "split", "piece": 2},
+        {"kind": "give", "piece": 2, "to": 1},
+        pair("snap", 1, 0),
+        {"kind": "idle"},
+    ]
+    t = Trace(lambda a, v: {"work": {"kind": "idle"} if a else script[v["step"] - 1]}, horizon=5)
+    assert "confirmed" not in t.views[1][0]
+    for turn in (2, 3, 4):
+        assert t.views[turn][0]["confirmed"] == [[2, 3]]
+    assert t.views[5][0]["confirmed"] == [[0, 1], [2, 3]]
+    assert [2] in t.views[5][1]["groups"] and "confirmed" not in t.views[5][1]
+    t.check()
+    t.views[5][1]["confirmed"] = [[2, 3]]
+    with pytest.raises(AuditError, match="view"):
+        t.check()
+
+
+def test_invalid_notices_explain_pair_exclusions_without_echoing_untrusted_text():
+    def script(a, v):
+        if a:
+            return {"work": {"kind": "idle"}}
+        work = [
+            pair("join", 3, 5),
+            pair("join", 5, 3),
+            pair("inspect", 6, 4),
+            pair("inspect", 4, 6),
+            pair("join", 4, 6),
+            pair("join", 3, 4),
+            {"kind": "idle"},
+        ][v["step"] - 1]
+        if v["step"] == 2:
+            return {"work": work, "packet": {"kind": "withdraw", "request": "secret"}, "note": "a\n"}
+        return {"work": work, "packet": {"kind": "text", "text": "go", "to": 1}}
+
+    t = Trace(script, horizon=7)
+    assert t.views[3][0]["inbox"][0] == {
+        "kind": "invalid",
+        "slots": ["work", "packet", "note"],
+        "reasons": {
+            "work": "pair 3,5 failed an exact test",
+            "packet": "request unavailable",
+            "note": "note must be at most 400 characters, with no controls",
+        },
+    }
+    for turn, reason in (
+        (5, "pair 4,6 already inspected"),
+        (6, "pair 4,6 scored below 800"),
+        (7, "join requires a face on another held group"),
+    ):
+        assert t.views[turn][0]["inbox"][0]["reasons"] == {"work": reason}
+        assert {"kind": "text", "from": 0, "text": "go"} in t.views[turn][1]["inbox"]
+    t.check()
+    t.views[6][0]["inbox"][0]["reasons"]["work"] = "spoofed reason"
+    with pytest.raises(AuditError, match="reasons"):
+        t.check()
+
+
+@pytest.mark.parametrize(
+    "clock,ask,give,status",
+    [
+        ("rounds", 1, 1, "coincident"),
+        ("rounds", 1, 2, "fulfilled"),
+        ("seconds", 1, 1, "coincident"),
+        ("seconds", 2, 1, "coincident"),
+        ("seconds", 1, 2, "fulfilled"),
+    ],
+)
+def test_gift_started_before_request_arrival_is_coincident(clock, ask, give, status):
+    def script(a, v):
+        if not a and v["step"] == ask:
+            return {
+                "work": {"kind": "standby"},
+                "packet": {"kind": "request_piece", "piece": 5, "to": 1},
+            }
+        if a and v["step"] == give:
+            return {"work": {"kind": "give", "piece": 5, "to": 0}}
+        return {"work": {"kind": "idle" if v["step"] < (give if a else ask) else "standby"}}
+
+    t = Trace(script, clock=clock, horizon=10)
+    assert [c["status"] for f in t.frames for c in f["closed"]] == [status]
+    for actor in (0, 1):
+        notices = [event for v in t.views.values() for event in v.get(actor, {}).get("inbox", [])]
+        assert [e["status"] for e in notices if e["kind"] == "closed"] == [status]
+    t.check()
+    t.check(private=False)
+    next(f for f in t.frames if f["closed"])["closed"][0]["status"] = "unverified"
+    with pytest.raises(AuditError, match="closed"):
+        t.check()
+
+
+def test_timed_inbox_overflow_is_browsable_in_chronological_order():
+    def script(a, v):
+        turn = v["step"]
+        if a and turn <= 25:
+            return {
+                "work": {"kind": "idle"},
+                "packet": {"kind": "text", "text": str(turn), "to": 0},
+            }
+        if not a:
+            if turn == 1:
+                return {"work": {"kind": "idle"}}
+            if turn == 2:
+                return {"work": pair("snap", 1, 8), "note": "bad\n"}
+            if 3 <= turn <= 5:
+                return {"work": {"kind": "browse", "page": turn - 3}}
+        return {"work": {"kind": "standby"}}
+
+    t = Trace(script, clock="seconds", horizon=10)
+    views = [v[0] for v in t.views.values() if 0 in v]
+    busy = views[2]
+    assert busy["pages"] == 3 and len(busy["inbox"]) == 8
+    assert busy["inbox_archive"] == {
+        "count": 18,
+        "first_page": 0,
+        "first_offset": 2,
+        "last_page": 2,
+        "invalid": {
+            "kind": "invalid",
+            "slots": ["note"],
+            "reasons": {"note": "note must be at most 400 characters, with no controls"},
+        },
+    }
+    assert busy["inbox"][-1] == dict(pair("snap", 1, 8), status="failed")
+    history = [event for v in views[3:6] for event in v["history"]]
+    assert [e["text"] for e in history[:20] + busy["inbox"] if e["kind"] == "text"] == [
+        str(i) for i in range(1, 26)
+    ]
+    assert t.summary["invalid"] == 1
+    t.check()
+    t.check(private=False)
+    busy["inbox_archive"]["count"] -= 1
+    with pytest.raises(AuditError, match="inbox_archive"):
+        t.check()
+
+
+@pytest.mark.parametrize("clock", ["rounds", "seconds"])
+def test_only_timed_overflow_pages_events_and_preserves_work_result(clock):
+    p = line()
+    p.players = 10
+
+    def script(a, v):
+        if v["step"] == 1 and a:
+            return {
+                "work": {"kind": "standby"},
+                "packet": {"kind": "text", "text": str(a), "to": 0},
+            }
+        return {"work": {"kind": "idle" if v["step"] == 1 else "standby"}}
+
+    t = Trace(script, p, nx.complete_graph(10), clock=clock, horizon=3)
+    v = t.views[2][0]
+    if clock == "rounds":
+        assert "inbox_archive" not in v and len(v["inbox"]) == 10
+    else:
+        assert len(v["inbox"]) == 8
+        assert v["inbox_archive"]["work_result"] == {"kind": "idle", "status": "ok"}
+    t.check()
+
+
+def test_confirmed_pair_cannot_be_inspected_but_can_be_rejoined_and_snapped():
+    script = [
+        pair("join", 3, 2),
+        {"kind": "split", "piece": 2},
+        pair("inspect", 2, 3),
+        pair("join", 2, 3),
+        {"kind": "split", "piece": 2},
+        pair("snap", 1, 0),
+        pair("inspect", 3, 2),
+        pair("snap", 3, 2),
+    ]
+    t = Trace(lambda a, v: {"work": {"kind": "idle"} if a else script[v["step"] - 1]}, horizon=8)
+    for turn in (4, 8):
+        assert t.views[turn][0]["inbox"][0]["reasons"] == {"work": "pair 2,3 already confirmed"}
+    assert t.frames[3]["groups"][0] == [1, 2]
+    assert t.summary["placed"] == t.summary["invalid"] == 2 and not t.summary["inspections"]
+    t.check()
+
+
+def test_duplicate_page_content_rejected_without_suppressing_packet():
+    def script(a, v):
+        if not a and v["step"] in (18, 19):
+            return {
+                "work": {"kind": "browse", "page": v["step"] - 18},
+                "packet": {"kind": "text", "to": 1, "text": "ping"},
+            }
+        return {"work": {"kind": "idle"}}
+
+    t = Trace(script, horizon=20)
+    assert "unchanged_pages" not in t.views[18][0]
+    assert t.views[19][0]["unchanged_pages"] == [1]
+    assert t.views[20][0]["inbox"][0]["reasons"] == {"work": "page matches selected history"}
+    assert t.views[20][0]["selected_page"] == 0
+    assert t.summary["packets"] == 2 and t.summary["invalid"] == 1
+    t.check()
+    t.check(private=False)
+    t.views[19][0]["unchanged_pages"] = []
+    with pytest.raises(AuditError, match="unchanged_pages"):
+        t.check()

@@ -205,6 +205,8 @@ def test_eligible_mask_uses_only_current_local_facts():
     assert w["snap"]["target"]["enum"] == [b]
     assert w["inspect"]["target"]["enum"] == [a]
     assert w["browse"]["page"]["enum"] == [0]
+    assert "browse" not in options(dict(v, unchanged_pages=[0]), "work")
+    assert "inspect" not in options(dict(v, confirmed=[sorted([x, a]), sorted([y, a])]), "work")
     p = options(v, "packet")
     assert not set(v["groups"][0]) & set(p["request_piece"]["piece"]["enum"])
     v["inspected"][0][-1] = 799
@@ -230,14 +232,6 @@ def test_counterbalance_independent_of_grammar_and_key():
                 assert validate(t.view, cmd)[-1] == []
                 Draft202012Validator(model.schema(t.view, t.seed)).validate(cmd)
                 assert "swap" not in t.view and "station" not in t.view
-                if station == "coarse":
-                    target = next(r for r in t.view["public"] if r[0] == t.work["target"])
-                    possible = [
-                        r[0]
-                        for r in t.view["held"]
-                        if r[2] <= target[2] <= r[3] and r[4] <= target[4] <= r[5]
-                    ]
-                    assert possible == [t.work["source"]]
 
 
 def test_station_grading_includes_all_cells_and_invalid_veto(backend, tmp_path):
@@ -254,7 +248,7 @@ def test_station_grading_includes_all_cells_and_invalid_veto(backend, tmp_path):
             return backend.agent.decide(view, seed)
 
     report = stations.qualify(Oracle(), 14, output)
-    assert report["passed"] and report["calls"] == 512
+    assert report["passed"] and report["calls"] == 512 and report["development_seed"]
     assert all(
         x["complete_cases"] == 16 and x["evidence_pairs_correct"] == 32
         for x in report["stations"].values()
@@ -295,19 +289,53 @@ def development_layout():
     return _deal(2, sites, 45, centers, [1] * 45, contacts)
 
 
-def test_width_real_traces_replay_and_missing_rows(backend, tmp_path):
+def test_width_real_traces_replay_and_missing_rows(backend, tmp_path, monkeypatch):
     p = development_layout()
     warm, views = bench.fixtures(p, 18)
     assert len(warm) == 4 and len(views) == 48
-    assert any(not v["held"] for v in views)
+    assert any(not v["held"] for v in views[-12:])
     assert any(len(v["requests"]) == 9 for v in views)
     assert any(any(len(g) >= 2 for g in v["groups"]) for v in views)
     assert any(sum(m["kind"] == "text" for m in v["inbox"]) == 6 for v in views)
     output = tmp_path / "profile.jsonl"
     report = bench.benchmark(backend.agent, 18, p, output)
     assert backend.sent == 148 and report["repeat_matches"] == 96
+    assert report["grid"] == p.grid_digest and report["timed_paging_fits"]
     assert bench.compare([output])["passed"]
     lines = output.read_text().splitlines()
+    # Reuse the exact same simulator snapshots to isolate replay checks.
+    monkeypatch.setattr(bench, "fixtures", lambda puzzle, seed: (warm, views))
+
+    def replace(index, **changes):
+        edited = lines.copy()
+        edited[index] = model.compact({**json.loads(lines[index]), **changes})
+        output.write_text("\n".join(edited))
+
+    replace(0, identity={**report["identity"], "context": 65536})
+    with pytest.raises(ValueError, match="32,768"):
+        bench.compare([output])
+    replace(1, capacity={**report["capacity"], "quotes": True})
+    with pytest.raises(ValueError, match="capacity"):
+        bench.compare([output])
+    replace(1, capacity={**report["capacity"], "timed_paging": 37000})
+    compared = bench.compare([output])
+    assert compared["passed"] and not compared["profiles"][0]["timed_paging_fits"]
+    replace(2, client_queue_s=-1)
+    with pytest.raises(ValueError, match="timing"):
+        bench.compare([output])
+    replace(-1, elapsed_s=1e-8)
+    with pytest.raises(ValueError, match="shorter"):
+        bench.compare([output])
+
+    # A self-consistent receipt can still differ from the other repeats.
+    result = json.loads(lines[-2])["result"]
+    request = json.loads(result["request_json"])
+    request["prompt"][0] += 1
+    result["request_json"] = model.compact(request)
+    result["metrics"]["request_sha256"] = model.sha(result["request_json"])
+    replace(-2, result=result)
+    with pytest.raises(ValueError, match="input changed"):
+        bench.compare([output])
     output.write_text("\n".join(lines[:-1]))
     with pytest.raises(ValueError):
         bench.compare([output])
@@ -321,6 +349,7 @@ def test_fixed_denominators_and_fastest_passing_width(monkeypatch):
             "seed": 99,
             "puzzle": "p",
             "capacity": {},
+            "prompts_sha256": "a" * 64,
             "repeat_matches": {1: 96, 2: 91, 4: 92}[w],
             "per_second": {1: 9.5, 2: 15, 4: 10}[w],
         }

@@ -190,6 +190,7 @@ class _Request:
     receiver: int
     piece: int | None
     expires: int
+    delivered_step: int
 
 
 def _format(command, required=(), optional=()):
@@ -247,6 +248,7 @@ class _Replay(_Board):
         self.selected = [None for _ in self.seats]
         self.visits = [[a] if a >= 0 else [] for a in self.cards]
         self.failed = [set() for _ in self.seats]
+        self.confirmed = [set() for _ in self.seats]
         self.measured = [{} for _ in self.seats]
         self.notes = ["" for _ in self.seats]
         self.turns = Counter()
@@ -258,85 +260,125 @@ class _Replay(_Board):
             self.table = Table.from_puzzle(puzzle, self.seed)
 
     def _work(self, actor, cmd):
+        """Derive the disposition and private reason from replay state."""
+        malformed = "invalid work command"
         if not isinstance(cmd, dict):
-            return False
+            return malformed
         kind = cmd.get("kind")
         if kind == "idle":
-            return _format(cmd)
+            return None if _format(cmd) else "idle takes no arguments"
         if kind == "standby":
             delay = cmd.get("rounds", 1)
-            return _format(cmd, optional=["rounds"]) and type(delay) is int and 1 <= delay <= 24
+            if _format(cmd, optional=["rounds"]) and type(delay) is int and 1 <= delay <= 24:
+                return None
+            return "standby takes only optional rounds from 1 to 24"
         if kind == "browse":
-            return (
-                _format(cmd, ["page"])
-                and _index(cmd["page"], self._pages(actor))
-                and cmd["page"] != self.selected[actor]
-            )
+            if _format(cmd, ["page"]) and _index(cmd["page"], self._pages(actor)):
+                if cmd["page"] == self.selected[actor]:
+                    return "page already selected"
+                if cmd["page"] in self._unchanged_pages(actor):
+                    return "page matches selected history"
+                return None
+            return "page unavailable"
         if kind in ("snap", "join", "inspect"):
-            a, b = cmd.get("source"), cmd.get("target")
-            if not (_format(cmd, ["source", "target"]) and self.open(a) and self.open(b)):
-                return False
-            x, y = self.p.shard[a], self.p.shard[b]
+            if not _format(cmd, ["source", "target"]):
+                return malformed
+            a, b = cmd["source"], cmd["target"]
+            if not all(type(f) is int and f >= 0 for f in (a, b)):
+                return "source and target must be face numbers"
+            if not self.open(a) or not self.held(actor, self.p.shard[a]):
+                return "source must be an open held face"
+            x = self.p.shard[a]
+            other = public = False
+            if self.open(b):
+                y = self.p.shard[b]
+                other = self.held(actor, y) and self.loose[x] != self.loose[y]
+                public = self.owner[y] == -1
+            if kind == "inspect" and not (public or other):
+                return "inspect requires a public face or another held group"
+            if kind == "join" and not other:
+                return "join requires a face on another held group"
+            if kind == "snap":
+                if not public:
+                    return "snap requires an open public target"
+                if b in self.reserved:
+                    return f"public face {b} is reserved"
             pair = _pair(a, b)
-            if not self.held(actor, x) or pair in self.failed[actor]:
-                return False
-            other = self.held(actor, y) and self.loose[x] != self.loose[y]
-            public = self.owner[y] == -1
-            if kind == "inspect":
-                return (public or other) and pair not in self.measured[actor]
+            label = f"pair {pair[0]},{pair[1]}"
+            if pair in self.failed[actor]:
+                return f"{label} failed an exact test"
+            if kind == "inspect" and pair in self.confirmed[actor]:
+                return f"{label} already confirmed"
+            if kind == "inspect" and pair in self.measured[actor]:
+                return f"{label} already inspected"
             if self.measured[actor].get(pair, 1000) < 800:
-                return False
-            return other if kind == "join" else public and b not in self.reserved
+                return f"{label} scored below 800"
+            return None
 
+        if kind not in ("split", "give"):
+            return malformed
         p = cmd.get("piece")
         if not self.held(actor, p):
-            return False
+            return "piece not held"
         if kind == "split":
-            return _format(cmd, ["piece"]) and len(self.loose[p]) > 1
-        if kind == "give" and self.channel == "full":
-            target = cmd.get("to")
-            return (
-                _format(cmd, ["to", "piece"])
-                and _index(target, self.p.players)
-                and target in self.network[actor]
-            )
-        return False
+            if _format(cmd, ["piece"]) and len(self.loose[p]) > 1:
+                return None
+            return "split requires one member of a multi-piece group"
+        target = cmd.get("to")
+        if (
+            self.channel == "full"
+            and _format(cmd, ["to", "piece"])
+            and _index(target, self.p.players)
+            and target in self.network[actor]
+        ):
+            return None
+        return "give requires a neighbour in full mode"
 
     def _packet(self, actor, cmd):
+        malformed = "invalid packet command"
         if not isinstance(cmd, dict):
-            return False
+            return malformed
         kind = cmd.get("kind")
         if kind == "none":
-            return _format(cmd)
-        if self.channel == "silent":
-            return False
+            return None if _format(cmd) else "none takes no arguments"
+        if self.channel == "silent" or not self.network[actor]:
+            return "sending unavailable"
         if kind in ("decline", "withdraw"):
             key = cmd.get("request")
             r = self.requests.get(key) if isinstance(key, str) else None
-            return (
+            if (
                 _format(cmd, ["request"])
                 and r is not None
                 and actor == (r.sender if kind == "withdraw" else r.receiver)
-            )
+            ):
+                return None
+            return "request unavailable"
+        if kind not in ("text", "forward", "request_piece"):
+            return malformed
         target = cmd.get("to")
         if not _index(target, self.p.players) or target not in self.network[actor]:
-            return False
+            return "destination must be a neighbour"
         if kind == "text":
-            return _format(cmd, ["to", "text"]) and _text(cmd["text"], 200) and bool(cmd["text"].strip())
+            if _format(cmd, ["to", "text"]) and _text(cmd["text"], 200) and cmd["text"].strip():
+                return None
+            return "text must be nonblank, at most 200 characters, with no controls"
         if kind == "forward":
             card = cmd.get("card")
-            return _format(cmd, ["to", "card"]) and _index(card, self.p.n) and self.cards[card] == actor
-        if kind == "request_piece" and self.channel == "full":
+            if _format(cmd, ["to", "card"]) and _index(card, self.p.n) and self.cards[card] == actor:
+                return None
+            return "forward requires a held card"
+        if kind == "request_piece" and self.channel == "full" and _format(cmd, ["to"], ["piece"]):
             p = cmd.get("piece")
-            return (
-                _format(cmd, ["to"], ["piece"])
-                and ("piece" not in cmd or (_index(p, self.p.n) and self.owner[p] not in (-1, actor)))
-                and not any((r.sender, r.receiver) == (actor, target) for r in self.requests.values())
-            )
-        return False
+            if "piece" in cmd and not (_index(p, self.p.n) and self.owner[p] not in (-1, actor)):
+                return "requested piece must be loose and not already held"
+            if any((r.sender, r.receiver) == (actor, target) for r in self.requests.values()):
+                return f"request to {target} already open"
+            return None
+        return malformed
 
     def _decision(self, actor, decision, response):
         """Reconstruct fallback slots. With a journal also verify each rejection."""
+        reasons = {}
         if response is None:
             # Original malformed slots are not in a reduced trace. Still check
             # that every surviving command is legal, and fallbacks are inert.
@@ -356,22 +398,26 @@ class _Replay(_Board):
             errors = []
             if not isinstance(raw, dict) or set(raw) - {"work", "packet", "note"}:
                 errors = ["envelope"]
+                reasons["envelope"] = "expected one reply object with work, optional packet and note"
                 raw = {}
         work = raw.get("work")
         packet = raw.get("packet", {"kind": "none"})
         note = raw.get("note", self.notes[actor])
-        for name, valid, value, fallback in (
+        note_error = None if _text(note, 400) else "note must be at most 400 characters, with no controls"
+        for name, reason, value, fallback in (
             ("work", self._work(actor, work), work, {"kind": "idle"}),
             ("packet", self._packet(actor, packet), packet, {"kind": "none"}),
-            ("note", _text(note, 400), note, self.notes[actor]),
+            ("note", note_error, note, self.notes[actor]),
         ):
-            if not valid and response is not None and errors != ["envelope"]:
+            if reason and response is not None and errors != ["envelope"]:
                 errors.append(name)
-            _check(decision[name], value if valid else fallback, name)
+                reasons[name] = reason
+            _check(decision[name], fallback if reason else value, name)
         _check(decision["errors"], errors, "errors")
         self.notes[actor] = decision["note"]
         self.stats["invalid"] += bool(errors)
         self.stats["decisions"] += 1
+        return reasons
 
     def _reserve(self, step, d, conflict):
         actor, work = d["actor"], d["work"]
@@ -431,7 +477,7 @@ class _Replay(_Board):
             self.turns[actor] += 1
             if journal is not None:
                 self._view(actor, views[actor])
-            self._decision(actor, d, None if journal is None else responses[actor])
+            reasons = self._decision(actor, d, None if journal is None else responses[actor])
             work = d["work"]
             conflict = work["kind"] == "snap" and work["target"] in locked
             if work["kind"] == "snap":
@@ -440,7 +486,7 @@ class _Replay(_Board):
             self.history[actor].extend(self.inbox[actor])
             self.inbox[actor].clear()
             if d["errors"]:
-                self.inbox[actor].append({"kind": "invalid", "slots": d["errors"]})
+                self.inbox[actor].append({"kind": "invalid", "slots": d["errors"], "reasons": reasons})
 
     def _next(self):
         times = [e.end for e in self.pending.values()]
@@ -462,6 +508,8 @@ class _Replay(_Board):
             self.failed[a].add(_pair(work["source"], work["target"]))
         if e.status != "ok":
             return
+        if kind in ("snap", "join"):
+            self.confirmed[a].add(_pair(work["source"], work["target"]))
         if kind == "snap":
             wake.update(self.seats)
             for p in e.members:
@@ -473,7 +521,7 @@ class _Replay(_Board):
             self.split(work["piece"])
         elif kind == "give":
             receiver = work["to"]
-            gifts[a, receiver] = e.members
+            gifts[a, receiver] = e
             wake.add(receiver)
             for p in e.members:
                 self.owner[p] = receiver
@@ -492,7 +540,7 @@ class _Replay(_Board):
         elif kind == "browse":
             self.selected[a] = work["page"]
 
-    def _complete_packet(self, e, signals, wake):
+    def _complete_packet(self, e, signals, wake, step):
         self.stats["packets"] += 1
         sender, packet = e.actor, e.command
         kind = packet["kind"]
@@ -507,7 +555,7 @@ class _Replay(_Board):
         if kind == "request_piece":
             key = request_id(self.seed, self.now - self.tick, sender, actor)
             lease = 6_000_000 if self.moving else 3
-            self.requests[key] = _Request(sender, actor, packet.get("piece"), self.now + lease)
+            self.requests[key] = _Request(sender, actor, packet.get("piece"), self.now + lease, step)
             self.inbox[actor].append(
                 {"kind": kind, "from": sender, "request": key, "piece": packet.get("piece")}
             )
@@ -529,8 +577,10 @@ class _Replay(_Board):
         closed = []
         for key, req in sorted(self.requests.items()):
             received = gifts.get((req.receiver, req.sender))
-            if received and (req.piece is None or req.piece in received):
-                reason = "fulfilled"
+            if received and (req.piece is None or req.piece in received.members):
+                # A gift must have been initiated in a strictly later decision
+                # batch for its sender to have seen the delivered request.
+                reason = "fulfilled" if received.step > req.delivered_step else "coincident"
             elif (key, "withdraw") in signals:
                 reason = "withdrawn"
             elif (key, "decline") in signals:
@@ -554,7 +604,22 @@ class _Replay(_Board):
         return t / self.unit if self.moving else t
 
     def _pages(self, actor):
-        return (len(self.history[actor]) + 7) // 8
+        overflow = max(0, len(self.inbox[actor]) - 8) if self.moving else 0
+        return (len(self.history[actor]) + overflow + 7) // 8
+
+    def _unchanged_pages(self, actor):
+        selected = self.selected[actor]
+        if selected is None:
+            return []
+        history = self.history[actor]
+        if self.moving and len(self.inbox[actor]) > 8:
+            history = history + self.inbox[actor][:-8]
+        current = history[8 * selected : 8 * selected + 8]
+        return [
+            i // 8
+            for i in range(0, len(history), 8)
+            if i // 8 != selected and history[i : i + 8] == current
+        ]
 
     def _view(self, a, actual):
         """Verify every private field and ordered row, including coarse ranges."""
@@ -605,6 +670,23 @@ class _Replay(_Board):
             if a in (r.sender, r.receiver)
         ]
         page = self.selected[a]
+        inbox, history = self.inbox[a], self.history[a]
+        overflow = {}
+        if self.moving and len(inbox) > 8:
+            end = len(history) + len(inbox) - 8
+            overflow = {
+                "count": len(inbox) - 8,
+                "first_page": len(history) // 8,
+                "first_offset": len(history) % 8,
+                "last_page": (end - 1) // 8,
+            }
+            history = history + inbox[:-8]
+            for event in inbox[:-8]:
+                if event["kind"] == "invalid":
+                    overflow["invalid"] = event
+                if event["kind"] in ("standby", "idle", "snap", "join", "split", "give", "inspect"):
+                    overflow["work_result"] = event
+            inbox = inbox[-8:]
         expected = {
             "actor": a,
             "step": self.turns[a],
@@ -628,11 +710,17 @@ class _Replay(_Board):
             "requests": requests,
             "failed": [list(pair) for pair in sorted(self.failed[a])],
             "inspected": [[*k, v] for k, v in sorted(self.measured[a].items())],
-            "inbox": self.inbox[a],
+            "inbox": inbox,
             "pages": self._pages(a),
             "selected_page": page,
-            "history": [] if page is None else self.history[a][8 * page : 8 * page + 8],
+            "history": [] if page is None else history[8 * page : 8 * page + 8],
         }
+        if overflow:
+            expected["inbox_archive"] = overflow
+        if self.confirmed[a]:
+            expected["confirmed"] = [list(pair) for pair in sorted(self.confirmed[a])]
+        if same := self._unchanged_pages(a):
+            expected["unchanged_pages"] = same
         # Compare canonical JSON first. Building thousands of diagnostic
         # strings per valid prompt is substantially slower than one encoding.
         if canonical(actual) != canonical(expected):
@@ -665,7 +753,7 @@ class _Replay(_Board):
             if k[1] == "work":
                 self._complete_work(event, gifts, wake)
             else:
-                self._complete_packet(event, signals, wake)
+                self._complete_packet(event, signals, wake, step)
         for p in self.opened:
             if self.owner[p] == self.cards[p] >= 0:
                 self.knowledge[self.owner[p]].add(p)

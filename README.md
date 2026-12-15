@@ -1,6 +1,6 @@
 # Swarm puzzle
 
-**[V3.1 simulator and experiment protocol](docs/design-v3.1/run.md)** · [Agent guide](agents/v3/README.md) · [Local model setup](docs/design-v3.1/model.md) · [Control results](results/v3.1/harness/README.md) · [Power analysis](docs/design-v3.1/power.md)
+**[V3.1 simulator and experiment protocol](docs/design-v3.1/run.md)** · [Agent guide](agents/v3/README.md) · [Local model setup](docs/design-v3.1/model.md) · [Harness review and controls](results/v3.1/review/README.md) · [Power analysis](docs/design-v3.1/power.md)
 
 Does changing who can talk and transfer pieces change a team's chance of finishing the vase? The V3.1 runner pairs four 14-player networks on identical 45-piece fractures. Players can work and send a packet simultaneously. Receiving is passive. A second clock charges for physical handling. The scripted experiment works offline. Model admission is still open.
 

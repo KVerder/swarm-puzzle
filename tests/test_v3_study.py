@@ -1,6 +1,7 @@
 """End-to-end registration, qualification, interruption and analysis."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import networkx as nx
@@ -134,7 +135,8 @@ def test_engagement_and_pooled_gates():
             "decisions": 336,
             "invalid": 0,
             "forwarders": 2,
-            "timely": int(i < 64),
+            "timely": 1,
+            "actionable": int(i < 64),
         }
         for i in range(128)
     ]
@@ -150,7 +152,11 @@ def test_qualification_lineage_sizes_and_clock_are_fixed(tmp_path, monkeypatch):
     # Intercept only at the expensive boundary of each phase. No controller
     # or puzzle is assigned the outcome of this administrative unit test.
     model = SimpleNamespace(identity={"slots": 2, "weights": "pinned"})
-    monkeypatch.setattr(register, "_admit", lambda *args: {"stations": "verified"})
+    monkeypatch.setattr(
+        register,
+        "_admit",
+        lambda *args: {"stations": "verified", "benchmark": {"profiles": [{"grid": "width-board"}]}},
+    )
     monkeypatch.setattr(
         register, "resume", lambda path, processes: json.loads((path / "design.json").read_bytes())
     )
@@ -199,19 +205,26 @@ def test_qualification_lineage_sizes_and_clock_are_fixed(tmp_path, monkeypatch):
     confirmed = stage("confirm", profile="robust", registration="test-only")
     assert confirmed["pilot"] == evidence["rows"] and confirmed["count"] == 9984
     assert confirmed["root"] != parent["root"] and confirmed["profile"] == "robust"
-    assert len(confirmed["excluded"]) == 147
+    assert "width-board" in confirmed["excluded"]
+    assert (
+        len(confirmed["excluded"])
+        == len(json.loads(Path(register.__file__).with_name("historical.json").read_bytes())) + 4
+    )
 
 
 def test_width_and_station_logs_must_match_the_candidate(tmp_path, monkeypatch):
     from swarm.v3 import model_benchmark, model_stations
 
     model = SimpleNamespace(identity={"slots": 2})
-    stations = {"passed": True, "identity": model.identity}
+    stations = {"passed": True, "identity": model.identity, "seed": 991}
     bench = {"passed": True, "profiles": [{"width": 1}, {"width": 2}], "identity": model.identity}
     monkeypatch.setattr(model_stations, "evaluate", lambda f: stations)
     monkeypatch.setattr(model_benchmark, "compare", lambda files: bench)
     record = tmp_path / "log"
     record.write_text("test")
+    with pytest.raises(ValueError, match="held-out station"):
+        register._admit(model, record, [record])
+    stations["seed"] = 1000
     with pytest.raises(ValueError, match="widths"):
         register._admit(model, record, [record])
     bench["profiles"].append({"width": 4})

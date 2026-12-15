@@ -6,7 +6,7 @@ The question for a controller is whether it follows the evidence when positions 
 
 The adapter takes an actor view and an inference seed. There is no argument for a puzzle, contact oracle, network family, condition label or peer inventory. A new single user turn is rendered for every decision. The input is the actual serialized projection, including received text, known measurements and unresolved commitments. Embedded template markers such as `[INST]` and `<|im_end|>` in text are escaped as JSON data. Peer text can still influence a model. Treat manipulation as a possible behaviour and inspect transcripts. The controller has no shell, retrieval, external tools or authority to execute text.
 
-The grammar requires a work object. Packet and private note are optional. The sender may work and forward in the same response. An empty bench permits requesting work, text, relay, idle or standby. The grammar randomizes operand and operation order independently of evidence rows. It includes operands with at least one permissible partner. It never prints a ranked list of pairs. Two individually visible IDs can form an invalid pair. The [local validator](../../swarm/v3/actions.py) checks their relation, previous failures, duplicate measurements, current reservations and all other slot rules. It suppresses only invalid slots within a separable reply. The harness never chooses a replacement move for the player.
+The grammar requires a work object. Packet and private note are optional. The sender may work and forward in the same response. An empty bench permits requesting work, text, relay, idle or standby. The grammar randomizes operand and operation order independently of evidence rows. Each operation is ordered by name and a seed specific to the actor and opportunity. Changing a recipient list cannot move an operation. Removing an unavailable operation preserves the relative order of the remaining ones. It includes operands with at least one permissible partner. It never prints a ranked list of pairs. Two individually visible IDs can form an invalid pair. The [local validator](../../swarm/v3/actions.py) checks their relation, previous failures, duplicate measurements, current reservations and all other slot rules. It suppresses only invalid slots within a separable reply. The harness never chooses a replacement move for the player.
 
 The [llama.cpp server API at build b13331](https://github.com/ggml-org/llama.cpp/blob/b13331/tools/server/README.md) documents the native template, tokenizer and completion endpoints, token-array input, generation telemetry and the numerical caveat about prompt caching. Its [grammar guide](https://github.com/ggml-org/llama.cpp/blob/b13331/grammars/README.md) describes the supported JSON Schema subset. The schema directs the sampler. The prompt must still explain the command vocabulary. This implementation uses these native endpoints. It does not assume a generic chat server provides equivalent accounting.
 
@@ -14,7 +14,7 @@ The [llama.cpp server API at build b13331](https://github.com/ggml-org/llama.cpp
 
 Use a single-file instruction-tuned GGUF with a compatible chat template. A Mistral Instruct GGUF is a candidate to test. The development smoke below used a small Qwen3 GGUF. Neither has passed study admission here. Use a private local machine with sufficient memory. Keep the server isolated from other clients and untrusted browser tabs. The adapter accepts only literal HTTP loopback addresses and no credentials. It makes a single direct request per operation.
 
-The following shell settings reproduce the CPU serving options used for the smoke. Supply the actual absolute executable and weights paths. Keep alias, threads, acceleration, model, template, server build and all settings fixed across widths. In a new server process for each width, set `WIDTH` to 1, 2 or 4. Wait for the server to report it is ready before starting the client in another shell.
+The following shell settings reproduce the CPU serving options used for the latest development probe. Supply the actual absolute executable and weights paths. Keep alias, threads, acceleration, model, template, server build and all settings fixed across widths. In a new server process for each width, set `WIDTH` to 1, 2 or 4. Wait for the server to report it is ready before starting the client in another shell.
 
 ```sh
 SERVER=/absolute/path/to/llama-server
@@ -22,7 +22,7 @@ WEIGHTS=/absolute/path/to/model.gguf
 WIDTH=1
 "$SERVER" --model "$WEIGHTS" --alias qwen3-0.6b \
   --host 127.0.0.1 --port 18633 --offline --reasoning off --no-webui \
-  --parallel "$WIDTH" --threads 1 --ctx-size "$((32768 * WIDTH))" \
+  --parallel "$WIDTH" --threads 2 --no-warmup --ctx-size "$((32768 * WIDTH))" \
   --gpu-layers 0 --cache-ram 0 --no-cache-prompt --no-context-shift
 ```
 
@@ -32,7 +32,7 @@ The adapter applies the template and tokenizes the exact result before generatio
 
 ## Measure capacity and repeatability
 
-Run from the repository root with its Python environment active. Use a private new directory. Generate one development fixture before selecting a model. Seed 7 below is public development material. Choose and commit a separate benchmark seed before comparing profiles. Supply fresh, independently committed station cases later. The public smoke seed 991 is already exposed.
+Run from the repository root with its Python environment active. Use a private new directory. Generate one development fixture before selecting a model. Seed 7 below is public development material. Choose and commit a separate benchmark seed before comparing profiles. Supply fresh, independently committed station cases later. Station seeds 0 through 999 are public development material. They remain available for smoke tests. Formal admission rejects these seeds even when all the responses pass. Use a fresh random integer from 1,000 through 2⁶³ − 1 and keep a record of private seeds already used.
 
 ```sh
 umask 077
@@ -66,9 +66,9 @@ python -m swarm.v3.model_benchmark compare \
 ```
 
 * Four warmups precede three shuffled passes over 48 frozen views per width. The 12 views in each group cover openings, joined or recently split groups and wrong pairs, crowded inboxes with simultaneous gifts, and late positions including empty benches. Development setup may look up contacts to construct states. The player receives only the ordinary projection.
-* Synthetic serializer tests combine 360 face rows, 42 card headers and complete visit sets, failure and inspection tables, nine pending requests, full notes, an earlier history page, six texts, six incoming groups and a sent packet. Other probes test remote readings and escaping. Some simultaneous maxima are deliberately unreachable. The nine-request and six-text states are also exercised separately through the actual simulator. The 30,720 and 30,721 boundaries exercise the pre-dispatch count guard.
+* Synthetic serializer tests combine 360 face rows, 42 card headers and complete visit sets, failure, confirmation and inspection tables, nine pending requests, full notes, an earlier history page, six texts, six incoming groups and a sent packet. Other probes test remote readings and escaping. Some simultaneous maxima are deliberately unreachable. The nine-request and six-text states are also exercised separately through the actual simulator. The 30,720 and 30,721 boundaries exercise the pre-dispatch count guard. The four round probes must all fit. A separate 120-second probe combines incompatible maxima to report how large a timed prompt can get under this construction. This diagnostic alone neither rejects a round study nor qualifies a timed one.
 * Each measured rate includes batch preflight, client scheduling, generation and durable writes. Report the median of the three pass rates, queue times, token lengths, model latency, invalid decisions and the server's Linux high-water RSS if uniquely measurable. A missing RSS value requires external memory measurement. This benchmark does not estimate game-level throughput on its own.
-* Match work and packet exactly including operands and text. Exclude note wording. Invalid choices count as disagreements. Each width must match its own first pass on at least 92/96 repeats and width one's first pass on at least 46/48 choices. Pick the fewest slots reaching 95% of the best passing median rate. A good speed cannot rescue poor agreement. The study register requires evidence for all three widths.
+* Compare the same rendered prompts, grammar and token IDs across passes and widths. Reject invalid timing records and incomplete capacity reports. Match work and packet exactly including operands and text. Exclude note wording. Invalid choices count as disagreements. Width one must first establish a stable reference with at least 46 valid first-pass choices and 92/96 repeat matches. Each width must match its own first pass on at least 92/96 repeats and width one's first pass on at least 46/48 choices. Pick the fewest slots reaching 95% of the best passing median rate. A good speed cannot rescue poor agreement. The study register requires evidence for all three widths.
 
 ## Check instruction following and order sensitivity
 
@@ -81,18 +81,18 @@ python -m swarm.v3.model_stations run runs/model-check/stations.jsonl \
 python -m swarm.v3.model_stations check runs/model-check/stations.jsonl
 ```
 
-Each of eight stations contains 16 independently seeded cases, half at each degree. Every case has four views crossing a decisive evidence change with an irrelevant display reversal. The inference seed and grammar are held fixed within the four views. A failure or low inspection score rules out one possible source for the named target. A second public face leaves both source IDs selectable. This permits a direct check of whether evidence guides the response. The relay, request, parallel and wait exercises prescribe the intended action explicitly. Their results measure instruction following. Voluntary strategy is measured only in games.
+Each of eight stations contains 16 independently seeded cases, half at each degree. Every case has four views crossing a decisive evidence change with an irrelevant display reversal. The inference seed and grammar are held fixed within the four views. In the fit stations, half the cases change the held readings and half change the named public target’s readings. The correct source can have the larger or smaller dimensions. Some distractors have a smaller raw distance than the compatible source. Both measurements and their uncertainty matter. A failure or low inspection score rules out one possible source for the named target. A second public face leaves both source IDs selectable. This permits a direct check of whether evidence guides the response. The relay, request, parallel and wait exercises prescribe the intended action explicitly. Their results measure instruction following. Voluntary strategy is measured only in games.
 
 | Station | Required response |
 |---|---|
 | Fine fit | Snap the only candidate consistent with the named target's measurements. |
-| Coarse fit | Use the integer ranges to distinguish a possible fit from a twofold mismatch. |
-| Request | After a final personal placement, idle and request any piece from the sole offering neighbour. |
-| Relay | Idle and send the sealed card one hop to its named owner. |
+| Coarse fit | Allow for both measurement noise and the full displayed integer ranges. |
+| Request | After a final personal placement, idle and request any piece from the sole offering neighbour. The offer and a refusal have equal length. |
+| Relay | Idle and send the named card to its owner. A second card belongs to another neighbour. |
 | Parallel | Make the indicated fit choice and relay the card in one turn. |
-| Idle | Distinguish staying awake for a round from sleeping until a change. |
-| Failed | Respect an earlier exact failure among otherwise plausible pairs. |
-| Contention | Retain a contended pair and exclude the pair with a low inspection score. |
+| Idle | Distinguish staying awake for a round from sleeping until a change across four pairs of instructions. |
+| Failed | Exclude the failed pair for the named target. Both sources have a failure. |
+| Contention | Ignore an inconclusive conflict and exclude scores below 800 for the named target. Both sources have been inspected. |
 
 Require at least 12/16 completely correct quartets **in every station** and zero invalid decisions. The checker also reports individual hits, both-correct evidence and order pairs, and order invariance. A constant answer can be perfectly invariant while failing every evidence pair. Each receipt retains the rendered text, exact inference request including grammar and token IDs, raw generated text, parsed action and telemetry. The verifier reconstructs the view, address, prompt and grammar, and regrades the raw response. Keep original files and publish independent hashes. The checks cannot detect wholesale replacement of an uncommitted log. Never tune on an admission cohort and count its outcome again.
 
@@ -108,10 +108,10 @@ python -m swarm.v3 run runs/solo --expected "${REGISTER:?supply the register dig
 python -m swarm.v3 verify runs/solo --expected "$REGISTER" --redraw
 ```
 
-The qualified profile must subsequently pass the separate solo, team, pilot, precision and registration gates in the [study plan](04-next-study.md). Use a new release and disjoint admissions after changing the guide, model, adapter or settings.
+The qualified profile must subsequently pass the separate solo, team, pilot, precision and registration gates in the [execution protocol](run.md). Use a new release and disjoint admissions after changing the guide, model, adapter or settings.
 
 ## Development check and limitations
 
-On a single local CPU server using llama.cpp b13331-9a576d607, Qwen3-0.6B Q4_K_M and one 32,768-token slot, we rendered and tokenized the public seed-991 examples. The 48 scripted prompts on the seed-7 fixture had median 1,897, nearest-rank p95 3,556 and maximum 3,690 input tokens. The 512 synthetic presentations had median 1,201 and maximum 1,329. Stress counts were 28,445 for uncommon Unicode, 21,610 for escaped template markers, 18,245 for quotes and backslashes and 24,738 with remote readings. These are tokenizer checks only. They provide no estimate of response accuracy or serving repeatability.
+On llama.cpp b13331-9a576d607 with Qwen3-0.6B Q4_K_M, the 48 revised workbench prompts had median 2,082 and maximum 3,870 input tokens. The 512 exercises had median 1,385 and maximum 1,566. The largest round probe used 28,813 of 30,720 input tokens. These are tokenizer measurements. No model has completed the revised admission procedure here.
 
-A finite stress sample cannot prove every prompt fits. The seconds clock in particular can accumulate inbox events while work is in flight. Preflight every decision, retain overflow incidents, and separately stress any proposed physical horizon before making claims about timed model runs. The benchmark covers the round protocol. There is no production qualification or network comparison in these development figures.
+During one timed move, six neighbours produced a backlog large enough to exceed the input limit. Paging reduced this particular prompt from 179,212 to 7,561 tokens. The synthetic 120-second combination still used 43,566 tokens. The [review](../../results/v3.1/review/README.md) distinguishes the reachable scenario from the deliberately extreme construction. Preflight every decision, record any overflow and test the proposed physical deadline on independent workloads before running timed comparisons. Never truncate a view to rescue a game.

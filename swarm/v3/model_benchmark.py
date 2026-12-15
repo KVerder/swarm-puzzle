@@ -19,13 +19,18 @@ from statistics import median
 
 import networkx as nx
 
-from .actions import validate
+from .actions import resolve, validate
 from .engine import Game, settings
-from .keys import derive
-from .model import LocalModel, ModelError, _file_sha, _loads, compact, sha
+from .keys import canonical, derive
+from .model import InputTooLong, LocalModel, ModelError, _file_sha, _loads, compact, sha
 from .model_stations import model_args, write_line
+from .motion import INSPECT_US, PICKUP_US, RELEASE_US, TEST_US
 from .puzzle import Puzzle
 from .receipts import validate_receipt
+
+CONTEXT = 32768
+INPUT_LIMIT = 30720
+ROUND_PROBES = {"unicode", "escaping", "quotes", "remote_readings"}
 
 
 def _step(game, special):
@@ -99,13 +104,17 @@ def _late(game):
     views = game.views()
     if not any(not v["held"] for v in views.values()):
         raise ValueError("Development trace lacks an empty bench")
-    return sorted(views.values(), key=lambda v: len(v["held"]), reverse=True)[:12]
+    ordered = sorted(views.values(), key=lambda v: len(v["held"]), reverse=True)
+    # Reserve a slot even when exactly one player has an empty bench.
+    return ordered[:11] + [ordered[-1]]
 
 
 def fixtures(puzzle, seed):
     """Four distinct warmups, then 12 openings, midgame, crowded and late views each."""
     if puzzle.n != 45:
         raise ValueError("Use one full development puzzle")
+    if type(seed) is not int or not 0 <= seed < 2**63:
+        raise ValueError("Expected a nonnegative 63-bit seed")
 
     def fresh(index, degree=6):
         graph = nx.random_regular_graph(degree, 14, seed=derive(seed, "profile-graph", index))
@@ -168,6 +177,7 @@ def stress(text):
         "requests": requests,
         "failed": [[i, i + 100] for i in range(23)],
         "inspected": [[i, i + 150, 1000] for i in range(23)],
+        "confirmed": [[200 + i, 250 + i] for i in range(23)],
         "inbox": inbox,
         "pages": 36,
         "selected_page": 23,
@@ -177,14 +187,71 @@ def stress(text):
     }
 
 
+def timed_stress(text):
+    """Independent table ceilings for a 120-second timeline, combined synthetically.
+
+    The failed-test ceiling ignores travel and the inspection ceiling allows
+    no other work. Neither can coexist with 42 confirmed pairs in a real run.
+    """
+    view = stress(text)
+    horizon_us = 120_000_000
+    failures = (horizon_us - 1) // (PICKUP_US + TEST_US + RELEASE_US)
+    inspections = (horizon_us - 1) // INSPECT_US
+    texts = view["inbox"][:6]
+    view.update(
+        clock="seconds",
+        now=119.95,
+        deadline=120,
+        remaining=0.05,
+        step=1200,
+        failed=[[i, i + 100] for i in range(failures)],
+        inspected=[[100 + i // 30, 330 + i % 30, 1000] for i in range(inspections)],
+        confirmed=[[200 + i, 250 + i] for i in range(42)],
+        inbox=texts + texts[:2],
+        pages=231,
+    )
+    x, y = view["failed"][-1]
+    work, _, _, reasons = resolve(
+        view,
+        {
+            "work": {"kind": "join", "source": x, "target": y},
+            "packet": {"kind": "text", "to": 7, "text": " "},
+            "note": "\n",
+        },
+    )
+    view["inbox_archive"] = {
+        "count": 240,
+        "first_page": 200,
+        "first_offset": 2,
+        "last_page": 230,
+        "work_result": {**work, "status": "ok"},
+        "invalid": {"kind": "invalid", "slots": list(reasons), "reasons": reasons},
+    }
+    for request in view["requests"]:
+        request["expires"] = 125.95
+    return view
+
+
+def _check_capacity_report(report):
+    if (
+        type(report) is not dict
+        or set(report) != ROUND_PROBES | {"timed_paging"}
+        or any(type(n) is not int or n <= 0 for n in report.values())
+        or any(report[k] > INPUT_LIMIT for k in ROUND_PROBES)
+    ):
+        raise ValueError("Incomplete or invalid capacity gate")
+
+
 def capacity(model):
-    if model.identity["context"] != 32768:
+    context = model.identity["context"]
+    if type(context) is not int or context != CONTEXT:
         raise ModelError("Qualification requires 32,768 tokens per slot")
-    model.check_capacity(30720)
+    model.check_capacity(INPUT_LIMIT)
     try:
-        model.check_capacity(30721)
-    except ModelError:
-        pass
+        model.check_capacity(INPUT_LIMIT + 1)
+    except InputTooLong as error:
+        if error.limit != INPUT_LIMIT or error.count != INPUT_LIMIT + 1:
+            raise
     else:
         raise ModelError("Exceeded the input limit")
     probes = {"unicode": "\U0010fffd" * 200, "escaping": "<s>" * 66 + "<>", "quotes": '\\"' * 100}
@@ -196,6 +263,15 @@ def capacity(model):
     remote["readings"] = [[face, piece, lo, per] for face, piece, lo, _, per, _ in remote["held"]]
     remote.update(held=[], groups=[], reserved=[row[0] for row in remote["public"][:13]])
     tokens["remote_readings"] = model.prepare(remote, 3)["input_tokens"]
+    # Diagnostic only. Preserve the exact overage and propagate every service
+    # or configuration failure. No probe is ever submitted for generation.
+    try:
+        tokens["timed_paging"] = model.prepare(timed_stress(probes["unicode"]), 4)["input_tokens"]
+    except InputTooLong as error:
+        if error.limit != INPUT_LIMIT or error.count <= INPUT_LIMIT:
+            raise
+        tokens["timed_paging"] = error.count
+    _check_capacity_report(tokens)
     return tokens
 
 
@@ -221,10 +297,55 @@ def _call(model, prepared, queued):
     return {"result": result, "client_queue_s": start - queued, "inference_s": time.monotonic() - start}
 
 
-def benchmark(model, seed, puzzle, output):
-    width = model.identity["slots"]
-    if width not in (1, 2, 4):
+def _width(identity):
+    width = identity.get("slots") if isinstance(identity, dict) else None
+    if type(width) is not int or width not in (1, 2, 4):
         raise ValueError("Expected 1, 2 or 4 slots")
+    return width
+
+
+def _seconds(value, *, allow_zero=False):
+    # Client timestamps come from Python's monotonic nanosecond clock. A
+    # positive sub-nanosecond HTTP request or pass cannot be a measurement.
+    minimum = 0 if allow_zero else 1e-9
+    return type(value) in (int, float) and minimum <= value < 2**63 / 1e9
+
+
+def _call_timing(row):
+    queue, duration = row["client_queue_s"], row["inference_s"]
+    completion = row["result"]["metrics"]["elapsed_s"]
+    if (
+        not _seconds(queue, allow_zero=True)
+        or not _seconds(duration)
+        or not _seconds(completion)
+        or completion > duration
+    ):
+        raise ValueError("Invalid benchmark call timing")
+    return queue, duration
+
+
+def _check_pass(end, turn, width, timings):
+    elapsed, setup, rss = end["elapsed_s"], end["preflight_s"], end["peak_rss_kib"]
+    if (
+        type(end["turn"]) is not int
+        or end["turn"] != turn
+        or not _seconds(elapsed)
+        or not _seconds(setup)
+        or (rss is not None and (type(rss) is not int or rss <= 0))
+    ):
+        raise ValueError("Invalid benchmark pass record")
+    # All jobs were submitted after preflight. Even with perfect overlap
+    # each worker has at most this much wall time to serve its calls.
+    available = elapsed - setup
+    if (
+        any(queue + duration > available for queue, duration in timings)
+        or sum(duration for _, duration in timings) > available * width
+    ):
+        raise ValueError("Benchmark pass shorter than recorded work")
+
+
+def benchmark(model, seed, puzzle, output):
+    width = _width(model.identity)
     warm, views = fixtures(puzzle, seed)
     with Path(output).open("x", encoding="utf-8") as stream:
         write_line(
@@ -249,22 +370,24 @@ def benchmark(model, seed, puzzle, output):
                 }
                 ready = time.monotonic()
                 futures = {executor.submit(_call, model, inputs[i], time.monotonic()): i for i in indices}
+                timings = []
                 try:
                     for job in as_completed(futures):
-                        write_line(stream, {"turn": turn, "index": futures[job], **job.result()})
+                        row = {"turn": turn, "index": futures[job], **job.result()}
+                        write_line(stream, row)
+                        timings.append(_call_timing(row))
                 except BaseException:
                     for job in futures:
                         job.cancel()
                     raise
-                write_line(
-                    stream,
-                    {
-                        "turn": turn,
-                        "elapsed_s": time.monotonic() - start,
-                        "preflight_s": ready - start,
-                        "peak_rss_kib": _server_peak_kib(model.server),
-                    },
-                )
+                end = {
+                    "turn": turn,
+                    "elapsed_s": time.monotonic() - start,
+                    "preflight_s": ready - start,
+                    "peak_rss_kib": _server_peak_kib(model.server),
+                }
+                write_line(stream, end)
+                _check_pass(end, turn, width, timings)
     return _load(output)[0]
 
 
@@ -280,50 +403,61 @@ def _agreement(a, b):
     return sum(x is not None and x == y for x, y in zip(a, b, strict=True))
 
 
+def _record(stream, *fields):
+    row = _loads(stream.readline())
+    if set(row) != set(fields):
+        raise ValueError("Invalid benchmark record fields")
+    return row
+
+
 def _load(path):
     with Path(path).open(encoding="utf-8") as f:
-        header = _loads(f.readline())
+        header = _record(f, "identity", "seed", "puzzle", "benchmark_sha256")
         if header["benchmark_sha256"] != _file_sha(Path(__file__)):
             raise ValueError("Changed benchmark version")
         identity = header["identity"]
+        width = _width(identity)
+        if type(identity.get("context")) is not int or identity["context"] != CONTEXT:
+            raise ValueError("Qualification requires 32,768 tokens per slot")
         puzzle = Puzzle.from_dict(header["puzzle"])
+        capacity_report = _record(f, "capacity")["capacity"]
+        _check_capacity_report(capacity_report)
         warm, views = fixtures(puzzle, header["seed"])
-        capacity_report = _loads(f.readline())["capacity"]
-        if set(capacity_report) != {"unicode", "escaping", "quotes", "remote_readings"} or any(
-            not 0 < n <= 30720 for n in capacity_report.values()
-        ):
-            raise ValueError("Incomplete capacity gate")
-        choices, durations, queues, rates, inputs, outputs, memory, preflight = (
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-        )
+        prompts = {}
+        choices, durations, queues, rates = [], [], [], []
+        inputs, outputs, memory, preflight = [], [], [], []
         for turn in range(4):
             batch = views if turn else warm
             actions = {}
+            timings = []
             for _ in batch:
-                row = _loads(f.readline())
+                row = _record(f, "index", "turn", "result", "inference_s", "client_queue_s")
                 i = row["index"]
-                if type(i) is not int or not 0 <= i < len(batch) or i in actions or row["turn"] != turn:
+                if (
+                    type(i) is not int
+                    or not 0 <= i < len(batch)
+                    or i in actions
+                    or type(row["turn"]) is not int
+                    or row["turn"] != turn
+                ):
                     raise ValueError("Missing or duplicated benchmark row")
                 result = row["result"]
                 seed = derive(header["seed"], "benchmark", bool(turn), i)
                 validate_receipt(batch[i], seed, identity, result)
+                timings.append(_call_timing(row))
+                metrics = result["metrics"]
+                fingerprint = (metrics["request_sha256"], metrics["rendered_sha256"])
+                if prompts.setdefault((bool(turn), i), fingerprint) != fingerprint:
+                    raise ValueError("Benchmark input changed between passes")
                 work, packet, _, errors = validate(batch[i], result["reply"])
                 actions[i] = None if errors else (work, packet)
                 if turn:
                     durations.append(row["inference_s"])
                     queues.append(row["client_queue_s"])
-                    inputs.append(result["metrics"]["input_tokens"])
-                    outputs.append(result["metrics"]["output_tokens"])
-            end = _loads(f.readline())
-            if end["turn"] != turn or end["elapsed_s"] <= 0 or end["preflight_s"] < 0:
-                raise ValueError("Invalid pass record")
+                    inputs.append(metrics["input_tokens"])
+                    outputs.append(metrics["output_tokens"])
+            end = _record(f, "turn", "elapsed_s", "preflight_s", "peak_rss_kib")
+            _check_pass(end, turn, width, timings)
             if turn:
                 choices.append([actions[j] for j in range(len(batch))])
                 memory.append(end["peak_rss_kib"])
@@ -334,9 +468,11 @@ def _load(path):
     repeats = sum(_agreement(choices[0], v) for v in choices[1:])
     report = {
         "identity": identity,
-        "width": identity["slots"],
+        "width": width,
         "seed": header["seed"],
         "puzzle": header["puzzle"]["digest"],
+        "grid": puzzle.grid_digest,
+        "prompts_sha256": sha(compact([prompts[k] for k in sorted(prompts)])),
         "per_second": median(rates),
         "pass_rates": rates,
         "preflight_s": preflight,
@@ -346,6 +482,7 @@ def _load(path):
         "input_tokens": _distribution(inputs),
         "output_tokens": _distribution(outputs),
         "capacity": capacity_report,
+        "timed_paging_fits": capacity_report["timed_paging"] <= INPUT_LIMIT,
         "invalid": sum(x is None for x in chain.from_iterable(choices)),
         "repeat_matches": repeats,
     }
@@ -362,21 +499,25 @@ def compare(paths):
 
     def contract(report):
         identity = {k: v for k, v in report["identity"].items() if k != "slots"}
-        return identity, report["seed"], report["puzzle"], report["capacity"]
+        return canonical(
+            [identity, report["seed"], report["puzzle"], report["capacity"], report["prompts_sha256"]]
+        )
 
+    stable_reference = reference["repeat_matches"] >= 92 and _agreement(first, first) >= 46
     passed = []
     for report, actions in profiles:
         if contract(report) != contract(reference):
             raise ValueError("Benchmark profiles differ beyond width")
         matches = _agreement(first, actions)
         report["width_one_matches"] = matches
-        report["passed"] = matches >= 46 and report["repeat_matches"] >= 92
+        report["passed"] = stable_reference and matches >= 46 and report["repeat_matches"] >= 92
         if report["passed"]:
             passed.append(report)
     fastest = max((p["per_second"] for p in passed), default=0)
     selected = next((p for p in passed if p["per_second"] >= 0.95 * fastest), {})
     return {
         "passed": bool(passed),
+        "stable_reference": stable_reference,
         "width": selected.get("width"),
         "identity": selected.get("identity"),
         "seed": reference["seed"],

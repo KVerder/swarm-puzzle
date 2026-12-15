@@ -19,6 +19,7 @@ def view(channel="full"):
         "neighbours": [] if channel == "silent" else [2, 1],
         "pages": 3,
         "selected_page": 1,
+        "unchanged_pages": [2],
         "attached": [0, 1, 2],
         "groups": [[4, 6], [7], [3]],
         "cards": [{"card": 2}, {"card": 5}],
@@ -28,6 +29,7 @@ def view(channel="full"):
         "held": [[1, 4], [3, 6], [5, 7], [7, 3]],
         "public": [[0, 0], [2, 0], [4, 1], [6, 2]],
         "failed": [[0, 3], [1, 5]],
+        "confirmed": [[1, 7], [2, 5]],
         "inspected": [[0, 1, 799], [3, 5, 800], [5, 6, 902]],
         "reserved": [4],
     }

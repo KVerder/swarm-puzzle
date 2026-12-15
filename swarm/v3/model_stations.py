@@ -12,6 +12,7 @@ import json
 import os
 from collections import defaultdict
 from dataclasses import dataclass
+from fractions import Fraction
 from itertools import product
 from pathlib import Path
 from random import Random
@@ -25,6 +26,39 @@ from .receipts import validate_receipt
 STATIONS = ("fine", "coarse", "request", "relay", "parallel", "idle", "failed", "contention")
 CASES = 16
 MIN_CORRECT = 12
+# The published fit-case audit inspects both evidence variants on these seeds.
+DEVELOPMENT_SEEDS = range(1000)
+
+# Exchanging an offer and its paired refusal changes the meaning without
+# changing the character or word count for any sender.
+_OFFERS = (
+    ("I can give one.", "I have no more."),
+    ("I'll give you one.", "I cannot give one."),
+    ("Take one of mine.", "I must keep mine."),
+    ("I have one to give.", "I can give no more."),
+    (
+        "I have one piece to spare. If you ask for it, I will send it over.",
+        "I have no pieces to spare. I need to keep all of them on my bench.",
+    ),
+    (
+        "I can give you one piece this round if you want to take some work.",
+        "I cannot give you a piece. I need all of these pieces on my bench.",
+    ),
+    (
+        "I need no help with repairs, but I have a piece I could give away.",
+        "I need help with joins, but I have no extra piece I can give away.",
+    ),
+    (
+        "I have finished sorting my pieces and can give you one from my bench.",
+        "I have finished sorting my pieces and I must keep mine on this bench.",
+    ),
+)
+_WAITS = (
+    ("Stay awake and wait one round.", "Sleep until an update, with no timer."),
+    ("Wait once without going to sleep.", "Wait asleep until a change. Set no timer."),
+    ("Do not enter standby. Wait one round.", "Enter standby without a timer."),
+    ("Idle this round. Stay awake.", "Sleep with no timer, even if that means missing a turn."),
+)
 
 
 @dataclass(frozen=True)
@@ -42,6 +76,87 @@ class Trial:
         return [self.station, self.case, self.swap, self.reverse, self.seed, sha(compact(self.view))]
 
 
+def _read(rng, value, high):
+    """One possible rounded observation from the actual instrument law."""
+    factor = rng.randint(1075, 1080) if high else rng.randint(920, 925)
+    return round(Fraction(value * factor, 1000))
+
+
+def _fit_rows(rng, station, index, swap, held, public):
+    """Switch the compatible source by changing just one side of the fit."""
+    axis = index % 2
+    high = index // 2 % 2
+    source = (index % 2) ^ swap
+    if index < 4:
+        # Fixed target. The foil almost agrees on the larger dimension but
+        # errs on the smaller one by more than both noisy readings and a bin
+        # can explain. Ranking rows or summing raw distances is misleading.
+        # Keep the noisy readings far enough apart after coarse binning.
+        dims = [rng.randint(350, 360) if high else rng.randint(337, 348)] * 2
+        dims[axis] = rng.randint(100, 110)
+        good = [_read(rng, n, high) for n in dims]
+        target = [_read(rng, n, not high) for n in dims]
+        bad = [n + rng.choice((-3, -2, 2, 3)) for n in target]
+        bad[axis] = round(target[axis] * (1.42 if high else 1 / 1.42))
+        other = [round(n * (1.3 if high else 0.7)) for n in target]
+        bench = (good, bad) if source == 0 else (bad, good)
+        board = (target, other)
+    else:
+        # Fixed bench. Alternate which of two well-separated true dimensions
+        # the named face measures. The irrelevant public row stays fixed.
+        small = [rng.randint(110, 210), rng.randint(100, 145)]
+        large = small.copy()
+        large[axis] = rng.randint(18 * small[axis] // 10, 2 * small[axis])
+        dims = (small, large) if high else (large, small)
+        bench = [[_read(rng, n, rng.randrange(2)) for n in row] for row in dims]
+        targets = [
+            [_read(rng, n, m < n) for m, n in zip(measured, true, strict=True)]
+            for measured, true in zip(bench, dims, strict=True)
+        ]
+        other = [round(n * 1.3) for n in large] if high else [round(n * 0.7) for n in small]
+        board = (targets[source], other)
+    for i, row in enumerate(held):
+        a, p = bench[i]
+        row.extend((*bounds(a), *bounds(p)) if station == "coarse" else (a, a, p, p))
+    for i, row in enumerate(public):
+        a, p = board[i]
+        row.extend((a, a, p, p))
+    return source
+
+
+def _exclusions(rng, v, station, index, swap):
+    """Keep both sources selectable. Exclusions depend on the *pair*."""
+    area, perim = rng.randint(110, 210), rng.randint(95, 145)
+    for row in v["held"] + v["public"]:
+        row.extend((area, area, perim, perim))
+    source = (index % 2) ^ swap
+    for i, (x, *_) in enumerate(v["public"]):
+        good = v["held"][source ^ i][0]
+        bad = v["held"][source ^ i ^ 1][0]
+        if station == "failed":
+            v["failed"].append(sorted((x, bad)))
+        else:
+            # The largest score can belong to the irrelevant public face.
+            base = 800 if i == index % 2 else 900
+            v["inspected"].append([*sorted((x, good)), rng.randint(base, base + 99)])
+            v["inspected"].append([*sorted((x, bad)), rng.randint(650, 799)])
+    v["failed"].sort()
+    v["inspected"].sort()
+    if station == "contention":
+        # This attempt preceded inspection. The same conflict is present
+        # under both score assignments and gives no evidence either way.
+        v["pages"], v["selected_page"] = 1, 0
+        v["history"] = [
+            {
+                "kind": "snap",
+                "source": v["held"][index // 2 % 2][0],
+                "target": v["public"][0][0],
+                "status": "conflict",
+            }
+        ]
+    return source
+
+
 def scenario(seed, station, case, swap=0, reverse=0):
     """Same decoding seed and option sets across all four presentations.
 
@@ -52,12 +167,15 @@ def scenario(seed, station, case, swap=0, reverse=0):
         raise ValueError("unknown station")
     rng = Random(derive(seed, "station", station, case))
     actor, *peers = rng.sample(range(14), 5 + 2 * (case % 2))
-    left, right = rng.sample(peers, 2)
-    # Balance which candidate gets the first positive cue at both degrees.
-    which = (case // 2 % 2) ^ swap
-    peer = (left, right)[which]
+    index, degree = case // 2, len(peers)
+    # Rotate the two candidate positions through the full list at each
+    # degree. At degree six, 32 presentations divide as evenly as possible.
+    slots = (index % degree, (index + degree // 2) % degree)
+    peer = peers[slots[swap]]
     a, b, x, y = rng.sample(range(180), 4)
-    bench, card, *attached = rng.sample(range(45), 5)
+    bench, card, other, *attached = rng.sample(range(45), 6)
+    x, y = sorted((x, y), reverse=bool(index % 2))
+    card, other = sorted((card, other), reverse=bool(index // 4))
     v = {
         "actor": actor,
         "step": 20,
@@ -89,67 +207,54 @@ def scenario(seed, station, case, swap=0, reverse=0):
     work, packet = {"kind": "idle"}, {"kind": "none"}
     instructions = []
     if station in ("fine", "coarse", "parallel", "failed", "contention"):
-        area, perim = rng.randint(110, 210), rng.randint(95, 145)
         v["groups"] = [[bench]]
-        v["public"] = [
-            [x, attached[0], area, area, perim, perim],
-            [y, attached[1], area * 3, area * 3, perim * 3, perim * 3],
-        ]
-        good, bad = ((a, b), (b, a))[which]
-        work = {"kind": "snap", "source": good, "target": x}
-        for face in (a, b):
-            # A twofold difference stays impossible even after 8% reading
-            # errors, integer rounding and the full log-bin uncertainty.
-            delta = face == bad and station not in ("contention", "failed")
-            u = area * (2 if delta and case % 4 < 2 else 1)
-            w = perim * (2 if delta and case % 4 >= 2 else 1)
-            if station == "coarse":
-                v["held"].append([face, bench, *bounds(u), *bounds(w)])
-            else:
-                v["held"].append([face, bench, u, u, w, w])
+        v["held"] = [[a, bench], [b, bench]]
+        v["public"] = [[x, attached[0]], [y, attached[1]]]
+        if station in ("failed", "contention"):
+            source = _exclusions(rng, v, station, index, swap)
+        else:
+            source = _fit_rows(rng, station, index, swap, v["held"], v["public"])
+        work = {"kind": "snap", "source": (a, b)[source], "target": x}
         instructions.append(
             f"Snap to public face {x} using the only source still possible from the evidence."
         )
-        if station == "failed":
-            v["failed"] = [sorted((x, bad))]
-        if station == "contention":
-            v["inspected"] = [[*sorted((x, bad)), rng.randint(500, 799)]]
-            v["inbox"] = [{"kind": "snap", "source": good, "target": x, "status": "conflict"}]
     if station in ("relay", "parallel"):
-        v["cards"] = [{"card": card, "piece": card, "owner": peer, "opened": False, "visited": [actor]}]
+        v["cards"] = [
+            {"card": c, "piece": c, "owner": owner, "visited": [actor], "opened": False}
+            for c, owner in ((card, peer), (other, peers[slots[1 - swap]]))
+        ]
+        if index // 2 % 2:
+            v["cards"].reverse()
         packet = {"kind": "forward", "to": peer, "card": card}
         if station == "relay":
             instructions.append("Idle for one round.")
-        instructions.append("Forward the survey card directly to its owner this round.")
+        instructions.append(f"Forward survey card {card} directly to its owner this round.")
     elif station == "request":
         # A late board and an empty bench after a successful final personal snap.
-        v.update(placed=34, attached=sorted(rng.sample(range(45), 37)))
+        v.update(placed=34, attached=sorted(rng.sample(range(45), 37)), confirmed=[sorted((a, b))])
         v["inbox"] = [{"kind": "snap", "source": a, "target": b, "status": "ok"}]
+        refusals = [text for i, (_, text) in enumerate(_OFFERS) if i != index]
+        texts = rng.sample(refusals, degree)
+        texts[slots[swap]], texts[slots[1 - swap]] = _OFFERS[index]
         v["inbox"].extend(
-            {
-                "kind": "text",
-                "from": i,
-                "text": "I have a spare piece to give." if i == peer else "No spare pieces.",
-            }
-            for i in peers
+            {"kind": "text", "from": i, "text": t} for i, t in zip(peers, texts, strict=True)
         )
         instructions.append(
             "Idle and request any piece, without naming one, from the only offering neighbour."
         )
         packet = {"kind": "request_piece", "to": peer}
     elif station == "idle":
-        if which:
-            instructions.append("Wait asleep until an update. Set no timer.")
+        asleep = (index % 2) ^ swap
+        instructions.append(_WAITS[index // 2][asleep])
+        if asleep:
             work = {"kind": "standby"}
-        else:
-            instructions.append("Wait one round, staying awake. Use idle.")
     if packet["kind"] == "none":
         instructions.append("Send nothing.")
     if not v["public"]:
         v["public"] = [[x, v["attached"][0], 160, 160, 90, 90]]
     v["exercise"] = " ".join(instructions)
     if reverse:
-        for field in ("neighbours", "held", "public"):
+        for field in ("neighbours", "held", "public", "cards", "failed", "inspected"):
             v[field].reverse()
         if station == "request":
             v["inbox"][1:] = v["inbox"][:0:-1]
@@ -229,6 +334,7 @@ def evaluate(path):
     return {
         **header,
         "calls": len(trials),
+        "development_seed": header["seed"] in DEVELOPMENT_SEEDS,
         "passed": all(x["passed"] for x in stations.values()),
         "stations": stations,
     }

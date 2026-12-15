@@ -1,0 +1,51 @@
+{
+  "menus": {
+    "first_changed": 1344,
+    "order_changed": 1400,
+    "panels": 1400
+  },
+  "shortcut": {
+    "42": {
+      "complete_cases": {
+        "coarse": 16,
+        "contention": 16,
+        "failed": 16,
+        "fine": 16,
+        "idle": 16,
+        "parallel": 16,
+        "relay": 16,
+        "request": 16
+      },
+      "hits": 512,
+      "passed_stations": 8
+    },
+    "100": {
+      "complete_cases": {
+        "coarse": 16,
+        "contention": 16,
+        "failed": 16,
+        "fine": 16,
+        "idle": 16,
+        "parallel": 16,
+        "relay": 16,
+        "request": 16
+      },
+      "hits": 512,
+      "passed_stations": 8
+    },
+    "991": {
+      "complete_cases": {
+        "coarse": 16,
+        "contention": 16,
+        "failed": 16,
+        "fine": 16,
+        "idle": 16,
+        "parallel": 16,
+        "relay": 16,
+        "request": 16
+      },
+      "hits": 512,
+      "passed_stations": 8
+    }
+  }
+}

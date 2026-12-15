@@ -20,6 +20,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Lock
 from time import monotonic_ns, time_ns
 
@@ -199,6 +200,28 @@ class Journal:
     integers. All other dictionaries must use strings and JSON-native values.
     Never put credentials or unrelated machine state in the manifest or replies.
     """
+
+    @classmethod
+    def initialize(cls, path, manifest):
+        """Publish a complete game header before the durable dispatch marker.
+
+        A process killed during SQLite setup must leave either no public file
+        or a usable database. Never replace an existing or damaged journal.
+        """
+        path = Path(path)
+        if not path.exists():
+            with TemporaryDirectory(dir=path.parent) as folder:
+                staged = Path(folder) / "game.sqlite"
+                with cls(staged, manifest) as journal:
+                    # Only the main file will be linked into the run directory.
+                    result = journal._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                    _require(result == (0, 0, 0), "cannot checkpoint initial journal")
+                os.link(staged, path)
+        fd = os.open(path.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
     def __init__(self, path, manifest: dict, *, read_only=False):
         _require(type(manifest) is dict and manifest, "missing game manifest")

@@ -13,12 +13,13 @@ from random import Random
 
 import networkx as nx
 
-from .actions import validate
+from .actions import resolve
 from .keys import derive, priority, request_id
 from .motion import Table
 
 PHYSICAL = {"snap", "join", "give", "inspect", "split"}
 HISTORY_SIZE = 8
+TIMED_INBOX_SIZE = 8
 
 
 def settings(seed, clock="rounds", horizon=24, channel="full", delivery="full"):
@@ -90,6 +91,7 @@ class Game:
         self.notes = ["" for _ in self.seats]
         self.turns = [0 for _ in self.seats]
         self.failed = [set() for _ in self.seats]
+        self.confirmed = [set() for _ in self.seats]
         self.inspected = [{} for _ in self.seats]
         self.news = [[] for _ in self.seats]
         self.archive = [[] for _ in self.seats]
@@ -110,6 +112,28 @@ class Game:
 
     def units(self, t):
         return t if self.unit == 1 else t / self.unit
+
+    def _mailbox(self, actor):
+        """Offer any timed overflow as archive pages before consuming this opening."""
+        history, inbox = self.archive[actor], self.news[actor]
+        if self.table is None or len(inbox) <= TIMED_INBOX_SIZE:
+            return history, list(inbox), None
+        older = inbox[:-TIMED_INBOX_SIZE]
+        first_page, first_offset = divmod(len(history), HISTORY_SIZE)
+        history = history + older
+        index = {
+            "count": len(older),
+            "first_page": first_page,
+            "first_offset": first_offset,
+            "last_page": (len(history) - 1) // HISTORY_SIZE,
+        }
+        # The last decision's outcome should never be buried by peer traffic.
+        for item in older:
+            if item["kind"] == "invalid":
+                index["invalid"] = item
+            elif "status" in item and item["kind"] != "closed":
+                index["work_result"] = item
+        return history, inbox[-TIMED_INBOX_SIZE:], index
 
     def _project(self):
         views = {}
@@ -133,7 +157,7 @@ class Game:
         for a in self.seats:
             if a in busy or a in self.sleep:
                 continue
-            history = self.archive[a]
+            history, inbox, overflow = self._mailbox(a)
             page = self.selected[a]
             cards = [
                 {
@@ -193,13 +217,26 @@ class Game:
                 ],
                 "failed": [list(pair) for pair in sorted(self.failed[a])],
                 "inspected": [[*k, v] for k, v in sorted(self.inspected[a].items())],
-                "inbox": list(self.news[a]),
+                "inbox": inbox,
                 "pages": math.ceil(len(history) / HISTORY_SIZE),
                 "selected_page": page,
                 "history": []
                 if page is None
                 else history[page * HISTORY_SIZE : (page + 1) * HISTORY_SIZE],
             }
+            if overflow:
+                views[a]["inbox_archive"] = overflow
+            if self.confirmed[a]:
+                views[a]["confirmed"] = [list(pair) for pair in sorted(self.confirmed[a])]
+            if page is not None:
+                same = [
+                    n
+                    for n in range(views[a]["pages"])
+                    if n != page
+                    and history[n * HISTORY_SIZE : (n + 1) * HISTORY_SIZE] == views[a]["history"]
+                ]
+                if same:
+                    views[a]["unchanged_pages"] = same
         return views
 
     def views(self):
@@ -220,7 +257,7 @@ class Game:
             self._views = self._project()
         if set(replies) != set(self._views) or any(type(a) is not int for a in replies):
             raise ValueError("Exactly one reply per awake, available player required")
-        slots = {a: validate(view, replies[a]) for a, view in self._views.items()}
+        slots = {a: resolve(view, replies[a]) for a, view in self._views.items()}
         locks = {
             e.command["target"]
             for e in self.pending
@@ -236,7 +273,8 @@ class Game:
                     losers.add(a)
                 locks.add(y)
         decisions = []
-        for a, (work, packet, note, errors) in slots.items():
+        for a, (work, packet, note, reasons) in slots.items():
+            errors = list(reasons)
             self.turns[a] += 1
             self.count["decisions"] += 1
             self.count["invalid"] += bool(errors)
@@ -244,7 +282,7 @@ class Game:
             self.archive[a].extend(self.news[a])
             self.news[a].clear()
             if errors:
-                self._notice(a, {"kind": "invalid", "slots": errors})
+                self._notice(a, {"kind": "invalid", "slots": errors, "reasons": reasons})
             kind = work["kind"]
             event = Pending(self.step, a, "work", work, self.t + self.tick)
             if a in losers:
@@ -300,6 +338,8 @@ class Game:
         if e.status == "failed":
             self.failed[a].add(tuple(sorted((cmd["source"], cmd["target"]))))
         elif e.status == "ok":
+            if kind in ("join", "snap"):
+                self.confirmed[a].add(tuple(sorted((cmd["source"], cmd["target"]))))
             if kind == "snap":
                 for p in e.members:
                     self.owner[p] = -1
@@ -322,7 +362,7 @@ class Game:
                 receiver = cmd["to"]
                 for p in e.members:
                     self.owner[p] = receiver
-                gifts[a, receiver] = e.members
+                gifts[a, receiver] = e
                 self.count["gifts"] += 1
                 self._notice(
                     receiver, {"kind": "received", "from": a, "pieces": list(e.members)}, wake=True
@@ -376,8 +416,11 @@ class Game:
         for handle, q in sorted(self.requests.items()):
             gift = gifts.get((q["to"], q["from"]))
             piece = q["piece"]
-            if gift and (piece is None or piece in gift):
-                status = "fulfilled"
+            if gift and (piece is None or piece in gift.members):
+                # A trip already underway at delivery cannot be a response.
+                start = gift.end - (gift.move.duration_us if gift.move else self.tick)
+                delivered = q["expires"] - self.lease
+                status = "coincident" if start < delivered else "fulfilled"
             elif "withdraw" in controls[handle]:
                 status = "withdrawn"
             elif "decline" in controls[handle]:

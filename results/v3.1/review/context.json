@@ -1,0 +1,57 @@
+{
+  "identity": {
+    "engine": "b13331-9a576d607",
+    "alias": "qwen3-0.6b",
+    "quantization": "Q4_K - Medium",
+    "template_sha256": "5da44855ab7e0641774d5ed0ff0b4f89671d01df7d316e54d06557a962211cb4",
+    "context": 32768,
+    "slots": 1,
+    "defaults_sha256": "364e7db649f17935ea0d44053b3b2de332102f33aa024d235e78f03e4e637943",
+    "kind": "llama.cpp",
+    "server_sha256": "855b0b1c6a6e222f0ca4558bca911aac8034726f79ae6010525dc66d2b49565c",
+    "weights_sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
+    "guide_sha256": "8ee07cd604837165d2c33a4dc5acb05beabaec82cf4fd269382cac5808b82279",
+    "adapter_sha256": "742671e0e4290f635d5bf60a38e3786b43668a08c3e85632168d4a07ce6b6b24",
+    "generation": {
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "repeat_penalty": 1.0,
+      "stream": false,
+      "n_predict": 512,
+      "cache_prompt": false
+    },
+    "reserve": 1536,
+    "host": [
+      "Linux",
+      "x86_64",
+      ""
+    ]
+  },
+  "stress": {
+    "unicode": 28813,
+    "escaping": 21978,
+    "quotes": 18613,
+    "remote_readings": 25106,
+    "timed_paging": 43566
+  },
+  "traffic": {
+    "now": 1.862966,
+    "arrivals": 223,
+    "on_screen": 8,
+    "archived": 215,
+    "full_input_tokens": 179212,
+    "paged_input_tokens": 7561
+  },
+  "panels": {
+    "workbench": {
+      "cases": 48,
+      "median": 2082.0,
+      "max": 3870
+    },
+    "stations": {
+      "cases": 512,
+      "median": 1385.0,
+      "max": 1566
+    }
+  }
+}
