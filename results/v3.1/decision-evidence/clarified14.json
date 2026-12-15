@@ -1,0 +1,146 @@
+{
+  "cell": "random4",
+  "controller": "86cf17d9b6c46b0bd2754e2c456bb856b13b4b0ba2159f2485b5cec54b8f6fe9",
+  "curve": [
+    3,
+    5,
+    5,
+    6,
+    7,
+    7,
+    8,
+    8,
+    8,
+    9,
+    11,
+    11,
+    14,
+    14,
+    14,
+    16,
+    17,
+    17,
+    21,
+    23,
+    23,
+    24,
+    24,
+    24
+  ],
+  "diagnostic": {
+    "counts": {
+      "already_open": 0,
+      "decisions": 336,
+      "direct_opportunities": 13,
+      "direct_pending_forwards": 12,
+      "direct_to_addressee": 12,
+      "holding_decisions": 315,
+      "indirect_opportunities": 280,
+      "indirect_pending_forwards": 3,
+      "invalid_decisions": 9,
+      "later_snapped_as_source": 17,
+      "requests_feasible": 12,
+      "requests_seen": 22,
+      "revisited": 0,
+      "snap_when_available": 212,
+      "source_pieces_failed": 35,
+      "to_owner": 12,
+      "true_snap_available": 280,
+      "true_snap_lost_to_conflict": 7,
+      "true_snap_proposed": 31,
+      "unfinished_snap": 0,
+      "wrong_with_alternative": 181,
+      "wrong_without_alternative": 28
+    },
+    "slots": {
+      "packet": {
+        "forward": 15,
+        "none": 295,
+        "request_piece": 26
+      },
+      "work": {
+        "idle": 21,
+        "inspect": 66,
+        "invalid": 9,
+        "snap": 240
+      }
+    },
+    "snaps": {
+      "ambiguous": {
+        "conflict": 37,
+        "failed": 121,
+        "ok": 9
+      },
+      "isolated": {
+        "conflict": 31,
+        "failed": 25,
+        "ok": 15
+      },
+      "outside_overlap": {
+        "failed": 2
+      }
+    }
+  },
+  "elapsed": 650.9987310080032,
+  "puzzle": "f266ad63352bd413a2432397aa737366d66a9d1003e60b409d88a26faaa0551e",
+  "report": {
+    "actionable": 11,
+    "conflicts": 68,
+    "decisions": 336,
+    "delivered": 12,
+    "elapsed": 24,
+    "forwarders": 10,
+    "gifts": 0,
+    "input_tokens": 1182562,
+    "inspections": 66,
+    "interrupted": 0,
+    "invalid": 9,
+    "output_tokens": 11316,
+    "packets": 41,
+    "parallel": 21,
+    "placed": 24,
+    "restricted": 24,
+    "seal": "d27501f63553890a4d1959ad9ff60d37e092b17b21908ef6ebaf206dbd7e7ecd",
+    "semantic": "9f4f5b403871dc6882c107e5be94314d153ce911b130f7a6d51d5e1cf3a7530e",
+    "senders": 13,
+    "solved": false,
+    "stop": "horizon",
+    "timely": 11,
+    "total": 42
+  },
+  "seed": "513",
+  "traffic": {
+    "any": 13,
+    "expired": 17,
+    "obsolete": 2,
+    "specific": 13,
+    "terminal": 7
+  },
+  "work_control": {
+    "positions": {
+      "centre": 107,
+      "fewest_options": 97,
+      "first": 9,
+      "in_chart": 238,
+      "last": 18
+    },
+    "proposals": {
+      "actual": 31,
+      "any": 13,
+      "center": 18,
+      "first": 14,
+      "n": 240,
+      "opportunity": 212,
+      "relay": 53,
+      "same_as_any": 3,
+      "same_as_center": 60,
+      "same_as_first": 9,
+      "same_as_relay": 60,
+      "same_as_uniform": 0,
+      "same_as_unique": 75,
+      "uniform": 1,
+      "unique": 61
+    },
+    "semantic": "9f4f5b403871dc6882c107e5be94314d153ce911b130f7a6d51d5e1cf3a7530e"
+  }
+}
