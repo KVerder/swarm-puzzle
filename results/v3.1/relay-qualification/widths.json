@@ -1,0 +1,270 @@
+{
+  "controller": "5b01e0e3c551d8fd411c6125ae2f04c48b864698",
+  "development_fixture": "3a676a20c1bdd2edd25b13eff603e996e6b2bbf956f0b8315814753e6be71e91",
+  "passed": true,
+  "profile_sha256": "aaadc54cab0c7563706abd816037798b70e9dee3f8be3c58d47d1f3fd7fdb8c8",
+  "profiles": [
+    {
+      "capacity": {
+        "escaping": 23019,
+        "quotes": 19655,
+        "remote_readings": 25870,
+        "timed_paging": 44616,
+        "unicode": 29855
+      },
+      "client_queue_s": {
+        "maximum": 84.0541815420147,
+        "median": 43.28669946749869,
+        "p95": 79.87486242500017
+      },
+      "grid": "4d202f5cd5f214366d5670b2d90a57784aa7b128766724aced0777354aaac886",
+      "identity": {
+        "adapter_sha256": "3da5321b8af00aee62d8327c56c162423852976ac51aadf20609264b213d2ebd",
+        "alias": "gemma-4-12b-q4",
+        "bos_token": "<bos>",
+        "context": 32768,
+        "defaults_sha256": "8e9441606e128bad7cf0c462bc8f572a403ddd8f6b5c69a58bdd5e13b3a5dd83",
+        "display_sha256": "a069ee54e01ce37f8a51f86010945defe14cb6a5a8ce619a0f9e3c6beb403763",
+        "engine": "b1-39febd2ad",
+        "generation": {
+          "cache_prompt": false,
+          "n_predict": 512,
+          "repeat_penalty": 1.0,
+          "stream": false,
+          "temperature": 0.0,
+          "top_p": 1.0
+        },
+        "guide_sha256": "a0c4b9f2c3c5ab8b0ef0eaf4d7a455e6096976e07349d5d658c14b536e1edc02",
+        "host": [
+          "Linux",
+          "x86_64",
+          ""
+        ],
+        "kind": "llama.cpp",
+        "quantization": "Q4_K - Medium",
+        "reserve": 1536,
+        "server_sha256": "234b05b2138264f8fb263c3205e85f4c290e8afe5067e280a4f6f90cdac5696b",
+        "slots": 1,
+        "template_sha256": "6a1015c47ccfcfa67c3b772385bccee357a4d37c3cda37bd202e9047f391ab82",
+        "weights_sha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391"
+      },
+      "inference_s": {
+        "maximum": 2.6119995980116073,
+        "median": 1.6922428175021196,
+        "p95": 2.581914680020418
+      },
+      "input_tokens": {
+        "maximum": 4809,
+        "median": 2540.0,
+        "p95": 4793
+      },
+      "invalid": 0,
+      "output_tokens": {
+        "maximum": 49,
+        "median": 46.0,
+        "p95": 48
+      },
+      "packet_differences": 0,
+      "pass_rates": [
+        0.5614314592070107,
+        0.5611646671920741,
+        0.5614469798781142
+      ],
+      "passed": true,
+      "peak_rss_kib": [
+        7614584,
+        7614584,
+        7614584
+      ],
+      "per_second": 0.5614314592070107,
+      "preflight_s": [
+        0.3947885310044512,
+        0.38988358998904005,
+        0.36309846700169146
+      ],
+      "prompts_sha256": "1ccb67112bb678af7ae01183090c24864e0b4c7e1a6274bb192597da9d8ef733",
+      "puzzle": "d9d60d382449e13dfc6999c90ab4b128c722a5acfec0e6f26980e144e56a0ab2",
+      "repeat_matches": 96,
+      "sha256": "a7d702c569dc854f488f725b0403f72b3480da154715e1a08c59977e5367a17a",
+      "timed_paging_fits": false,
+      "width": 1,
+      "width_one_matches": 48,
+      "work_differences": 0
+    },
+    {
+      "capacity": {
+        "escaping": 23019,
+        "quotes": 19655,
+        "remote_readings": 25870,
+        "timed_paging": 44616,
+        "unicode": 29855
+      },
+      "client_queue_s": {
+        "maximum": 74.47924942200189,
+        "median": 38.14954456950363,
+        "p95": 70.48535359301604
+      },
+      "grid": "4d202f5cd5f214366d5670b2d90a57784aa7b128766724aced0777354aaac886",
+      "identity": {
+        "adapter_sha256": "3da5321b8af00aee62d8327c56c162423852976ac51aadf20609264b213d2ebd",
+        "alias": "gemma-4-12b-q4",
+        "bos_token": "<bos>",
+        "context": 32768,
+        "defaults_sha256": "8e9441606e128bad7cf0c462bc8f572a403ddd8f6b5c69a58bdd5e13b3a5dd83",
+        "display_sha256": "a069ee54e01ce37f8a51f86010945defe14cb6a5a8ce619a0f9e3c6beb403763",
+        "engine": "b1-39febd2ad",
+        "generation": {
+          "cache_prompt": false,
+          "n_predict": 512,
+          "repeat_penalty": 1.0,
+          "stream": false,
+          "temperature": 0.0,
+          "top_p": 1.0
+        },
+        "guide_sha256": "a0c4b9f2c3c5ab8b0ef0eaf4d7a455e6096976e07349d5d658c14b536e1edc02",
+        "host": [
+          "Linux",
+          "x86_64",
+          ""
+        ],
+        "kind": "llama.cpp",
+        "quantization": "Q4_K - Medium",
+        "reserve": 1536,
+        "server_sha256": "234b05b2138264f8fb263c3205e85f4c290e8afe5067e280a4f6f90cdac5696b",
+        "slots": 2,
+        "template_sha256": "6a1015c47ccfcfa67c3b772385bccee357a4d37c3cda37bd202e9047f391ab82",
+        "weights_sha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391"
+      },
+      "inference_s": {
+        "maximum": 5.738931576022878,
+        "median": 3.11707263700373,
+        "p95": 4.718301224987954
+      },
+      "input_tokens": {
+        "maximum": 4809,
+        "median": 2540.0,
+        "p95": 4793
+      },
+      "invalid": 0,
+      "output_tokens": {
+        "maximum": 49,
+        "median": 46.0,
+        "p95": 48
+      },
+      "packet_differences": 8,
+      "pass_rates": [
+        0.6318231691369278,
+        0.6309045833212444,
+        0.6305125279054429
+      ],
+      "passed": false,
+      "peak_rss_kib": [
+        7614356,
+        7614356,
+        7614356
+      ],
+      "per_second": 0.6309045833212444,
+      "preflight_s": [
+        0.3980246340215672,
+        0.3940752180060372,
+        0.39885354199213907
+      ],
+      "prompts_sha256": "1ccb67112bb678af7ae01183090c24864e0b4c7e1a6274bb192597da9d8ef733",
+      "puzzle": "d9d60d382449e13dfc6999c90ab4b128c722a5acfec0e6f26980e144e56a0ab2",
+      "repeat_matches": 65,
+      "sha256": "b23844d834ba7ee1aa445038d4223bcc7c44ee2f0334ae3812f1b2eaefc68402",
+      "timed_paging_fits": false,
+      "width": 2,
+      "width_one_matches": 30,
+      "work_differences": 12
+    },
+    {
+      "capacity": {
+        "escaping": 23019,
+        "quotes": 19655,
+        "remote_readings": 25870,
+        "timed_paging": 44616,
+        "unicode": 29855
+      },
+      "client_queue_s": {
+        "maximum": 71.27821835802752,
+        "median": 36.15963647000899,
+        "p95": 66.26477555700694
+      },
+      "grid": "4d202f5cd5f214366d5670b2d90a57784aa7b128766724aced0777354aaac886",
+      "identity": {
+        "adapter_sha256": "3da5321b8af00aee62d8327c56c162423852976ac51aadf20609264b213d2ebd",
+        "alias": "gemma-4-12b-q4",
+        "bos_token": "<bos>",
+        "context": 32768,
+        "defaults_sha256": "8e9441606e128bad7cf0c462bc8f572a403ddd8f6b5c69a58bdd5e13b3a5dd83",
+        "display_sha256": "a069ee54e01ce37f8a51f86010945defe14cb6a5a8ce619a0f9e3c6beb403763",
+        "engine": "b1-39febd2ad",
+        "generation": {
+          "cache_prompt": false,
+          "n_predict": 512,
+          "repeat_penalty": 1.0,
+          "stream": false,
+          "temperature": 0.0,
+          "top_p": 1.0
+        },
+        "guide_sha256": "a0c4b9f2c3c5ab8b0ef0eaf4d7a455e6096976e07349d5d658c14b536e1edc02",
+        "host": [
+          "Linux",
+          "x86_64",
+          ""
+        ],
+        "kind": "llama.cpp",
+        "quantization": "Q4_K - Medium",
+        "reserve": 1536,
+        "server_sha256": "234b05b2138264f8fb263c3205e85f4c290e8afe5067e280a4f6f90cdac5696b",
+        "slots": 4,
+        "template_sha256": "6a1015c47ccfcfa67c3b772385bccee357a4d37c3cda37bd202e9047f391ab82",
+        "weights_sha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391"
+      },
+      "inference_s": {
+        "maximum": 11.809426470019389,
+        "median": 6.060107603494544,
+        "p95": 8.980882290983573
+      },
+      "input_tokens": {
+        "maximum": 4809,
+        "median": 2540.0,
+        "p95": 4793
+      },
+      "invalid": 0,
+      "output_tokens": {
+        "maximum": 49,
+        "median": 35.0,
+        "p95": 48
+      },
+      "packet_differences": 9,
+      "pass_rates": [
+        0.6574376382488551,
+        0.6569855790367145,
+        0.6555188724170282
+      ],
+      "passed": false,
+      "peak_rss_kib": [
+        7614460,
+        7614460,
+        7614460
+      ],
+      "per_second": 0.6569855790367145,
+      "preflight_s": [
+        0.3927710840071086,
+        0.39175375702325255,
+        0.3787806640029885
+      ],
+      "prompts_sha256": "1ccb67112bb678af7ae01183090c24864e0b4c7e1a6274bb192597da9d8ef733",
+      "puzzle": "d9d60d382449e13dfc6999c90ab4b128c722a5acfec0e6f26980e144e56a0ab2",
+      "repeat_matches": 56,
+      "sha256": "afcbfd86bcde1bab666f0adf891814d83a3ed1d74ccf44643d54420b26085ae9",
+      "timed_paging_fits": false,
+      "width": 4,
+      "width_one_matches": 29,
+      "work_differences": 12
+    }
+  ],
+  "selected": 1
+}
