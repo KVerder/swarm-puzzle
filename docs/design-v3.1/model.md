@@ -128,7 +128,7 @@ The qualified profile must subsequently pass the separate solo, team, pilot, pre
 
 ## Development check and limitations
 
-On llama.cpp b13331-9a576d607 with Qwen3-0.6B Q4_K_M, the 48 revised workbench prompts had median 2,082 and maximum 3,870 input tokens. The 512 exercises had median 1,385 and maximum 1,566. The largest round probe used 28,813 of 30,720 input tokens. These are tokenizer measurements. No model has completed the revised admission procedure here.
+On llama.cpp b13331-9a576d607 with Qwen3-0.6B Q4_K_M, the 48 revised workbench prompts had median 2,082 and maximum 3,870 input tokens. The 512 exercises had median 1,385 and maximum 1,566. The largest round probe used 28,813 of 30,720 input tokens. These are tokenizer measurements. See the [Gemma 4 12B deployment and results](../../results/v3.1/gemma12b-qualification/README.md) for the subsequent live tests.
 
 During one timed move, six neighbours produced a backlog large enough to exceed the input limit. Paging reduced this particular prompt from 179,212 to 7,561 tokens. The synthetic 120-second combination still used 43,566 tokens. The [review](../../results/v3.1/review/README.md) distinguishes the reachable scenario from the deliberately extreme construction. Preflight every decision, record any overflow and test the proposed physical deadline on independent workloads before running timed comparisons. Never truncate a view to rescue a game.
 

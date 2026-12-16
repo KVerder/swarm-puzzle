@@ -1,0 +1,49 @@
+{
+  "errors": {
+    "work pair already inspected": 1
+  },
+  "games": 10,
+  "inspection": {
+    "excluded": 4,
+    "high": 3,
+    "high_siblings": 3,
+    "proposed_after_high": 1,
+    "proposed_after_high_siblings": 1,
+    "tested_after_high": 1,
+    "tested_after_high_siblings": 1
+  },
+  "partners_at_proposal": {
+    "crowded_wrong_both": 7,
+    "crowded_wrong_target_only": 2,
+    "sibling": 70
+  },
+  "positions": {
+    "centre": 18,
+    "fewest_options": 61,
+    "first": 13,
+    "in_chart": 79,
+    "last": 10
+  },
+  "proposals": {
+    "actual": 70,
+    "any": 34,
+    "center": 42,
+    "first": 40,
+    "n": 79,
+    "opportunity": 79,
+    "relay": 61,
+    "same_as_any": 4,
+    "same_as_center": 14,
+    "same_as_first": 13,
+    "same_as_relay": 15,
+    "same_as_uniform": 3,
+    "same_as_unique": 42,
+    "uniform": 4,
+    "unique": 79
+  },
+  "register": "7e4d7161ea83181d642aec9aa234a1918566354ad89d8f15081fd71636f0830a",
+  "tokens": {
+    "input": 198709,
+    "output": 2511
+  }
+}

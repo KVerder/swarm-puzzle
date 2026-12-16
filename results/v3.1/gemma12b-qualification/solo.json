@@ -1,0 +1,354 @@
+{
+  "controller": "fe6576ad00a5c6b9d93c8f49ebefc90bfcf9ab65",
+  "elapsed_s": 122.06033526701503,
+  "gate": {
+    "complete": true,
+    "decisions": 87,
+    "invalid": 1,
+    "passed": true,
+    "progress": 70,
+    "solved": 10,
+    "uniform_progress": 0
+  },
+  "matched_games": [
+    {
+      "block": "000000",
+      "cell": "uniform",
+      "decisions": 33,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 18,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "7713a5c0a7b2814be6c4762163289b70884b41938f485771d9634729b0d09b7e",
+      "solved": false
+    },
+    {
+      "block": "000000",
+      "cell": "candidate",
+      "decisions": 12,
+      "elapsed": 12,
+      "input_tokens": 27205,
+      "inspections": 4,
+      "invalid": 1,
+      "output_tokens": 343,
+      "placed": 7,
+      "seal": "2ee35542db4348c86ccbc551daf0beeb81ac7f04227efb5782d75075434e42e8",
+      "solved": true
+    },
+    {
+      "block": "000001",
+      "cell": "candidate",
+      "decisions": 13,
+      "elapsed": 13,
+      "input_tokens": 28417,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 384,
+      "placed": 7,
+      "seal": "104ab8e104273b2150f580f60de59375ac70498779bf425ef2890f6bb989fc5d",
+      "solved": true
+    },
+    {
+      "block": "000001",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 13,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "9a1d7daf3159a7563bc4e0f3441c59de1fa3b1511ac1cc8b2268e60203131f3b",
+      "solved": false
+    },
+    {
+      "block": "000002",
+      "cell": "candidate",
+      "decisions": 7,
+      "elapsed": 7,
+      "input_tokens": 15643,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 196,
+      "placed": 7,
+      "seal": "67b958376da9b9bc40ec867dbb5ce3962a913e4a4436fcc6acaf226210d47d21",
+      "solved": true
+    },
+    {
+      "block": "000002",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 17,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "e73aee8649516eeecc13e12e01ed873f684a0c78758e840b7fb75db45f2c4c29",
+      "solved": false
+    },
+    {
+      "block": "000003",
+      "cell": "candidate",
+      "decisions": 7,
+      "elapsed": 7,
+      "input_tokens": 16263,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 186,
+      "placed": 7,
+      "seal": "7d56df569cda1a9bf8e6d93064367babefc139fe414272d259807c87d2fed114",
+      "solved": true
+    },
+    {
+      "block": "000003",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 21,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "e272503a04235804954764441d655b6f12cb5fff5bbf1a9590f360e6634badd1",
+      "solved": false
+    },
+    {
+      "block": "000004",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 21,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "35e46215682bf2b221ec007f5b6158e509785c23a60f70ab467e723d30af856a",
+      "solved": false
+    },
+    {
+      "block": "000004",
+      "cell": "candidate",
+      "decisions": 7,
+      "elapsed": 7,
+      "input_tokens": 15522,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 196,
+      "placed": 7,
+      "seal": "5a54bbb46898ac8feaf8be30dd707257a554608310a84c5806cbc51874ffa5d4",
+      "solved": true
+    },
+    {
+      "block": "000005",
+      "cell": "candidate",
+      "decisions": 7,
+      "elapsed": 7,
+      "input_tokens": 15560,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 206,
+      "placed": 7,
+      "seal": "fa178a47feb744e9c3094ee098e50740ca38b5ab1d92093382fb17815f19eeab",
+      "solved": true
+    },
+    {
+      "block": "000005",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 20,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "6fb9ab93fabee47daafbb43bb3ced4f9d7016f2b787dea98709888926eae21b0",
+      "solved": false
+    },
+    {
+      "block": "000006",
+      "cell": "candidate",
+      "decisions": 7,
+      "elapsed": 7,
+      "input_tokens": 15576,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 202,
+      "placed": 7,
+      "seal": "4b5339721e8975ac0908d1401102f297659926b438c0bcc69d1e63975f06457b",
+      "solved": true
+    },
+    {
+      "block": "000006",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 16,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "2249279681c89729a4d2a8919a75293b2ef2ef713acc20645e188a3fd03d1740",
+      "solved": false
+    },
+    {
+      "block": "000007",
+      "cell": "candidate",
+      "decisions": 7,
+      "elapsed": 7,
+      "input_tokens": 16509,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 203,
+      "placed": 7,
+      "seal": "63ae02be88070ebaa82331a072e9f036f9980c408fd6007fc0f503cea300ebed",
+      "solved": true
+    },
+    {
+      "block": "000007",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 23,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "4fbef3ce4cf176524873469429f3534fb9b8139753fbece274c7b41c306a8e6b",
+      "solved": false
+    },
+    {
+      "block": "000008",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 20,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "c04864d45c3860844ef93382f69de0cdf65836103154f9ccdb30a9c36caf905b",
+      "solved": false
+    },
+    {
+      "block": "000008",
+      "cell": "candidate",
+      "decisions": 12,
+      "elapsed": 12,
+      "input_tokens": 29012,
+      "inspections": 3,
+      "invalid": 0,
+      "output_tokens": 359,
+      "placed": 7,
+      "seal": "8958d33b17a3ab8df2c5cd47c028ffd9d96337469e2ee59ccc9e8b1db5ba8fc2",
+      "solved": true
+    },
+    {
+      "block": "000009",
+      "cell": "uniform",
+      "decisions": 36,
+      "elapsed": 36,
+      "input_tokens": 0,
+      "inspections": 20,
+      "invalid": 0,
+      "output_tokens": 0,
+      "placed": 0,
+      "seal": "c64b6b8e9dc36a1fe2ac45d6faa9b8a8d50bc6809a77fe7f0403c13c558d4f46",
+      "solved": false
+    },
+    {
+      "block": "000009",
+      "cell": "candidate",
+      "decisions": 8,
+      "elapsed": 8,
+      "input_tokens": 19002,
+      "inspections": 0,
+      "invalid": 0,
+      "output_tokens": 236,
+      "placed": 7,
+      "seal": "cc708900e6693e46d5e00cfb2e31eec68fc32748577e37e9e5deb5b4f422d7e4",
+      "solved": true
+    }
+  ],
+  "phase": "solo",
+  "pooled": {
+    "counts": {
+      "actionable": 0,
+      "decisions": 87,
+      "delivered": 0,
+      "games": 10,
+      "holding_decisions": 87,
+      "input_tokens": 198709,
+      "invalid_decisions": 1,
+      "later_snapped_as_source": 7,
+      "output_tokens": 2511,
+      "placed": 70,
+      "requests_feasible": 0,
+      "requests_seen": 0,
+      "snap_when_available": 79,
+      "solved": 10,
+      "source_pieces_failed": 7,
+      "true_snap_available": 87,
+      "true_snap_proposed": 70,
+      "unfinished_snap": 0,
+      "wrong_with_alternative": 9
+    },
+    "phase": "solo",
+    "register": "7e4d7161ea83181d642aec9aa234a1918566354ad89d8f15081fd71636f0830a",
+    "slots": {
+      "packet": {
+        "none": 87
+      },
+      "work": {
+        "inspect": 7,
+        "invalid": 1,
+        "snap": 79
+      }
+    },
+    "snaps": {
+      "ambiguous": {
+        "failed": 9,
+        "ok": 13
+      },
+      "isolated": {
+        "ok": 57
+      }
+    }
+  },
+  "register": "7e4d7161ea83181d642aec9aa234a1918566354ad89d8f15081fd71636f0830a",
+  "secondary_controls": {
+    "any": {
+      "decisions": 175,
+      "placed": 70,
+      "solved": 10
+    },
+    "center": {
+      "decisions": 127,
+      "placed": 70,
+      "solved": 10
+    },
+    "first": {
+      "decisions": 141,
+      "placed": 70,
+      "solved": 10
+    },
+    "relay": {
+      "decisions": 92,
+      "placed": 70,
+      "solved": 10
+    },
+    "uniform": {
+      "decisions": 360,
+      "placed": 12,
+      "solved": 0
+    },
+    "unique": {
+      "decisions": 71,
+      "placed": 70,
+      "solved": 10
+    }
+  },
+  "sha256": "d6d20a2673a7e302ef327ffaef7fa91e36b74fc1329cc0c5dd1333f394abd64d"
+}

@@ -2,7 +2,7 @@
 
 [Player instructions](../../agents/v3/README.md) · [Local model and admission](model.md) · [Power and inference](power.md) · [Engineering review](../../results/v3.1/review/README.md) · [Source](../../swarm/v3/)
 
-**Status.** The full virtual task, movement variant, controls, qualification and analysis run from the command line. The evidence so far supports engineering and model screening. No controller has passed admission to a network study. This is a prospective protocol. The earlier [feasibility report](README.md) and PDF refer to the smaller scripted task.
+**Status.** The full virtual task, movement variant, controls, qualification and analysis run from the command line. The evidence so far supports engineering and model screening. The [Gemma qualification report](../../results/v3.1/gemma12b-qualification/README.md) tracks the successive gates. See the [recovery guide](recovery.md) for the optional receipt worker. This is a prospective protocol. The earlier [feasibility report](README.md) and PDF refer to the smaller scripted task.
 
 ## Primary question
 

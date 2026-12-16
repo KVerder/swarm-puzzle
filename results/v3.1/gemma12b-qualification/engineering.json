@@ -1,0 +1,94 @@
+{
+  "complete_blocks": 8,
+  "controller": "fe6576ad00a5c6b9d93c8f49ebefc90bfcf9ab65",
+  "elapsed_s": 18813.047704408003,
+  "gate": {
+    "complete": true,
+    "decisions": 10546,
+    "games_with_relay": 32,
+    "invalid": 166,
+    "passed": true,
+    "solved": 9
+  },
+  "phase": "engineering",
+  "pooled": {
+    "counts": {
+      "actionable": 727,
+      "already_open": 37,
+      "decisions": 10546,
+      "delivered": 812,
+      "direct_opportunities": 980,
+      "direct_pending_forwards": 887,
+      "direct_to_addressee": 744,
+      "games": 32,
+      "holding_decisions": 8793,
+      "indirect_opportunities": 3943,
+      "indirect_pending_forwards": 2753,
+      "input_tokens": 31782097,
+      "invalid_decisions": 166,
+      "later_snapped_as_source": 958,
+      "output_tokens": 393609,
+      "placed": 1167,
+      "requests_feasible": 152,
+      "requests_seen": 387,
+      "revisited": 2963,
+      "snap_when_available": 6413,
+      "solved": 9,
+      "source_pieces_failed": 1133,
+      "to_owner": 830,
+      "true_snap_available": 7912,
+      "true_snap_lost_to_conflict": 259,
+      "true_snap_proposed": 1426,
+      "unfinished_snap": 0,
+      "wrong_with_alternative": 4987,
+      "wrong_without_alternative": 669
+    },
+    "phase": "engineering",
+    "register": "20751a236f7f8604aaf73ce7452ef190c7fe170a9ba8c812cdd0876d78f11bc0",
+    "slots": {
+      "packet": {
+        "decline": 9,
+        "forward": 5048,
+        "none": 4990,
+        "request_piece": 475,
+        "text": 24
+      },
+      "work": {
+        "idle": 1577,
+        "inspect": 1541,
+        "invalid": 166,
+        "snap": 7082,
+        "standby": 180
+      }
+    },
+    "snaps": {
+      "ambiguous": {
+        "conflict": 837,
+        "failed": 3000,
+        "ok": 546
+      },
+      "isolated": {
+        "conflict": 951,
+        "failed": 1065,
+        "ok": 621
+      },
+      "outside_overlap": {
+        "conflict": 5,
+        "failed": 57
+      }
+    }
+  },
+  "pooled_team_metrics": {
+    "actionable": 727,
+    "conflicts": 1793,
+    "delivered": 812,
+    "gifts": 0,
+    "inspections": 1541,
+    "packets": 5556,
+    "parallel": 3361,
+    "timely": 727
+  },
+  "register": "20751a236f7f8604aaf73ce7452ef190c7fe170a9ba8c812cdd0876d78f11bc0",
+  "sha256": "e4dc88a4f80b49cd3b2b8916aec6abc73ef54add866501a5bf9d1d30b1b7631c",
+  "usable_gift_requests": 152
+}

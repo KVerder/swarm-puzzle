@@ -1,0 +1,10 @@
+{
+  "durable_receipts": 12,
+  "lost_response_recovered": false,
+  "model_calls": 0,
+  "original_seal": "2ee35542db4348c86ccbc551daf0beeb81ac7f04227efb5782d75075434e42e8",
+  "recovered_without_redispatch": true,
+  "register": "7e4d7161ea83181d642aec9aa234a1918566354ad89d8f15081fd71636f0830a",
+  "semantic": "407bfd659d5bb21bd868a7cb5cd78ecb8e25ba0edbf247f4fdd512bdbd933fb2",
+  "uncertain_dispatch_blocked": true
+}

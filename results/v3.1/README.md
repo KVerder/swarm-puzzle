@@ -4,7 +4,7 @@
 
 **Player development.** [Matched Mistral packet intervention](packet-development/README.md) and [measurement scales, live behaviour and scripted controls](measurement-development/README.md). [Wording sensitivity](display-sensitivity/README.md) measures work and communication on the same 84 decisions. Public development cases cannot qualify a model.
 
-**Model admission.** [Mistral 7B Instruct v0.3](mistral-7b-20261215/README.md) passed deployment at one slot and failed the held-out instruction check. The report includes all three concurrency measurements and hashes of the private receipts.
+**Model admission.** The [Gemma 4 12B report](gemma12b-qualification/README.md) records the benchmark, private admission tests, solo and team behaviour. The [recovery procedure](../../docs/design-v3.1/recovery.md) includes both disconnect and unknown-reply tests. [Mistral 7B Instruct v0.3](mistral-7b-20261215/README.md) passed deployment at one slot and failed the held-out instruction check. The report includes all three concurrency measurements and hashes of the private receipts.
 
 [Findings](../../docs/design-v3.1/README.md) · [Validation decision](../../docs/design-v3.1/02-validation.md) · [Prospective full study](../../docs/design-v3.1/04-next-study.md)
 
