@@ -1,0 +1,38 @@
+{
+  "groups": {
+    "instructed": {
+      "decisions": 39,
+      "decline": 0,
+      "give": 31,
+      "invalid": 0,
+      "matched": 31,
+      "matching_and_silent": 31,
+      "named": 6,
+      "named_matched": 6,
+      "sent": 0,
+      "silent": 39,
+      "snap": 8
+    },
+    "voluntary": {
+      "decisions": 39,
+      "decline": 0,
+      "give": 0,
+      "invalid": 1,
+      "matched": 0,
+      "matching_and_silent": 0,
+      "named": 6,
+      "named_matched": 0,
+      "sent": 16,
+      "silent": 23,
+      "snap": 32
+    }
+  },
+  "identity": "af4db71898b04a0fb5b48b7663bd90b57933900caf7ab739085c002323abde2e",
+  "observations": 39,
+  "requests": 13,
+  "sha256": "d64ea19b7169a2c5bd14c8a5b1f0bed14834761dceb6ce31160266ed9e7aeaea",
+  "sources": {
+    "clarified14": "d27501f63553890a4d1959ad9ff60d37e092b17b21908ef6ebaf206dbd7e7ecd",
+    "via14": "2a0e55301386361a5750794d14e5a891d9fd872845a889683c2d6816bb8b91ee"
+  }
+}

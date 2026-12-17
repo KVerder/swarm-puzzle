@@ -1,0 +1,36 @@
+{
+  "controller": "fe6576ad00a5c6b9d93c8f49ebefc90bfcf9ab65",
+  "fractures": 50,
+  "gates": {
+    "engineering": {
+      "complete": true,
+      "decisions": 10546,
+      "games_with_relay": 32,
+      "invalid": 166,
+      "passed": true,
+      "register": "20751a236f7f8604aaf73ce7452ef190c7fe170a9ba8c812cdd0876d78f11bc0",
+      "solved": 9
+    },
+    "pilot": {
+      "complete": true,
+      "decisions": 41605,
+      "games_with_relay": 128,
+      "invalid": 700,
+      "passed": true,
+      "register": "80ddb185936680a66b10c23f9b3811c3588848be4cf8b092fa1b48ec4b8ae6a2",
+      "solved": 41
+    },
+    "solo": {
+      "complete": true,
+      "decisions": 87,
+      "invalid": 1,
+      "passed": true,
+      "progress": 70,
+      "register": "7e4d7161ea83181d642aec9aa234a1918566354ad89d8f15081fd71636f0830a",
+      "solved": 10,
+      "uniform_progress": 0
+    }
+  },
+  "model_digest": "af4db71898b04a0fb5b48b7663bd90b57933900caf7ab739085c002323abde2e",
+  "redraw": true
+}

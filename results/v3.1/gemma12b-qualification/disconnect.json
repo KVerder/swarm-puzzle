@@ -1,0 +1,16 @@
+{
+  "decisions": 2,
+  "deployment": "af4db71898b04a0fb5b48b7663bd90b57933900caf7ab739085c002323abde2e",
+  "grid": "aa6b9699dd5b9608e414e93f25e60501eeffcb6375ac01fbc3a80ee48cb8bfd1",
+  "intact_envelopes": true,
+  "recovered": 1,
+  "redraw": true,
+  "register": "9a55a6519198a9af4dd430e96f97d3176e93ed3606ac9af3b73d448b8a38f20d",
+  "saved_after_restart": 2,
+  "saved_before_restart": 1,
+  "seal": "0e36a54b5fb65eac56f38d0fee6fdb0ced833947f37fb0ba3b03ed3b162f7996",
+  "semantic": "817c35665d7127d339fc191dd8f03775afa524beac8ce29a8577f9d61b67d038",
+  "server_completions": 2,
+  "server_log_sha256": "c5c5e1105768ac3300cdb5c5f27396d9a75ba5e15a099caadc469d9ce62d8017",
+  "worker_sha256": "37be56744ab072f5a41591d56c671eeba915c6d08d56bb7d02198b521429d33f"
+}

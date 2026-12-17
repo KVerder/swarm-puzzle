@@ -1,8 +1,12 @@
 # Swarm puzzle V3.1 handoff
 
-15 December 2026 · [KVerder/swarm-puzzle](https://github.com/KVerder/swarm-puzzle) · Reviewed code on `main` at [5113cae](https://github.com/KVerder/swarm-puzzle/commit/5113cae87460a41f9a8baa37b88fbdc847b6c98b)
+17 December 2026 · [KVerder/swarm-puzzle](https://github.com/KVerder/swarm-puzzle) · Qualified controller on `main` at [fe6576a](https://github.com/KVerder/swarm-puzzle/commit/fe6576ad00a5c6b9d93c8f49ebefc90bfcf9ab65)
 
-**Next decision.** Can a stronger local language model use the evidence, collaborate and run fast enough to support a network study? The simulator in `swarm/v3/` is ready for screening. No model has passed admission. The effects of topology and density on model teams remain unknown.
+**Next decision.** Select the affordable scientific target before publishing a registration. The [Gemma 4 12B results](../../results/v3.1/gemma12b-qualification/README.md) passed the single-slot deployment, all eight instruction tests, ten solo games, 32 engineering games and 128-game pilot. Pilot completion was 41/128 and invalid decisions were 1.68%. All teams relayed cards and exposed new measurements. No pieces changed hands. Only the simultaneous round clock qualified. The hypothesis remains open.
+
+**What changed.** The response contract requires both work and a packet. Silence is explicit. The [matched development test](../../results/v3.1/packet-development/README.md) isolated Mistral's omissions. Arithmetic assistance helped it choose sources when measurements changed, but it still sent unwanted messages and selected excluded pairs. Mistral remains ineligible. Keep the display, guide, sampler, backend settings, laws of motion and all register-bound source files fixed.
+
+**Where to resume.** Read the [draft](registration-draft.md), [cost forecast](../../results/v3.1/gemma12b-qualification/budget.json) and [recovery procedure](recovery.md). Do not draw or launch confirmation until the budget, residual loss risk and external registration are settled. The robust design is about 269 days on this PC. The substantially smaller coarse design answers a different precision question. Never use signs from the pilot to choose a profile.
 
 **15 December 2026 update.** The scripted demo verified at `280f126`. Mistral 7B Instruct v0.3 passed repeatability at one slot and failed all eight instruction tests. It omitted the packet in all 192 explicit communication exercises. Qualification stopped before solo games. Retire this held-out cohort. [Qualification report](../../results/v3.1/mistral-7b-20261215/README.md)
 
@@ -32,7 +36,7 @@ cmp "$D/run.json" "$D/verified.json"
 
 ## Prompt for the next chat
 
-> Continue KVerder/swarm-puzzle V3.1 from docs/design-v3.1/handoff.md. Check main against 5113cae, read run.md, model.md and the Mistral qualification report, and verify the scripted demo. Inspect the local hardware and available GGUF models. Investigate omitted packets and evidence use on development cases. Use a fresh admission cohort for a changed deployment. Report throughput, errors and evidence use. Preserve parallel work and the two clocks. Stop at any failed gate and keep the evidence. Review changes critically, cite primary sources, test, commit and push. Defer confirmation until the pilot, budget, recovery and registration checks pass.
+> Continue V3.1 on main. Review docs/design-v3.1/registration-draft.md and the pooled Gemma qualification report first. Verify the private register chain and the deployment identity. The pilot is complete and ineligible for confirmatory inference. Preserve both clocks and the single-slot simultaneous-round primary design. No confirmation games have been prepared. Check for budget authorization and external registration before drawing the new register. Keep the original analysis for any missing outcomes. Do not retune prompts or relaunch qualification on these cohorts.
 
 ---
 
@@ -69,7 +73,7 @@ Early V2 reviews found limited options after a player's last placement and raise
 
 **What the scripts showed.** On 48 held-out fractures in the reduced task, intact records yielded 142/192 solves and sealed records 48/192. This supports the value of information for that script. In the full harness, sealed relay solved 4/32, intact relay 16/32 and relay with exchange 25/32 on eight development fractures. These comparisons cannot establish which network works best for language models.
 
-## What the last review verified
+## What the earlier review verified
 
 - **Menu bias.** Changing neighbours shifted the first command in 1,344 of 1,400 matched comparisons. Ordering by command name and decision seed reduced this to zero. A model may still favour the first choice.
 - **Admission quality.** A shortcut passed all 512 old presentations. It passed zero of eight revised stations on each of three seeds. Independent checks found exactly one compatible answer in 96,000 fit cases.

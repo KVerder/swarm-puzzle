@@ -1,0 +1,72 @@
+{
+  "errors": {
+    "work inspect requires a public face or another held group": 1,
+    "work join requires a face on another held group": 4,
+    "work pair already inspected": 465,
+    "work pair failed an exact test": 140,
+    "work pair scored below 800": 90
+  },
+  "games": 128,
+  "information": {
+    "coarse_pairs_for_read_faces": 1003966,
+    "fewer_pairs": 23786,
+    "fine_pairs_for_read_faces": 616986,
+    "observations_with_card": 23846
+  },
+  "inspection": {
+    "excluded": 4635,
+    "high": 2105,
+    "high_siblings": 635,
+    "proposed_after_high": 1093,
+    "proposed_after_high_siblings": 416,
+    "tested_after_high": 1042,
+    "tested_after_high_siblings": 407
+  },
+  "partners_at_proposal": {
+    "crowded_wrong_both": 303,
+    "crowded_wrong_neither": 10232,
+    "crowded_wrong_source_only": 3506,
+    "crowded_wrong_target_only": 712,
+    "isolated_wrong_neither": 7588,
+    "outside_wrong_both": 4,
+    "outside_wrong_neither": 159,
+    "outside_wrong_source_only": 67,
+    "outside_wrong_target_only": 18,
+    "sibling": 5443
+  },
+  "positions": {
+    "centre": 10760,
+    "fewest_options": 13491,
+    "first": 1280,
+    "in_chart": 27784,
+    "last": 3147
+  },
+  "proposals": {
+    "actual": 5443,
+    "any": 1990,
+    "center": 3694,
+    "first": 2288,
+    "n": 28032,
+    "opportunity": 25119,
+    "relay": 6236,
+    "same_as_any": 810,
+    "same_as_center": 6117,
+    "same_as_first": 1280,
+    "same_as_relay": 5246,
+    "same_as_uniform": 87,
+    "same_as_unique": 10225,
+    "uniform": 219,
+    "unique": 5909
+  },
+  "register": "80ddb185936680a66b10c23f9b3811c3588848be4cf8b092fa1b48ec4b8ae6a2",
+  "request_closures": {
+    "declined": 26,
+    "expired": 885,
+    "obsolete": 464,
+    "terminal": 411
+  },
+  "tokens": {
+    "input": 125415517,
+    "output": 1556990
+  }
+}

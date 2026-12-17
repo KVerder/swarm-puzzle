@@ -1,0 +1,32 @@
+{
+  "identity": "af4db71898b04a0fb5b48b7663bd90b57933900caf7ab739085c002323abde2e",
+  "observations": 43,
+  "scores": {
+    "coarse_changed_packet": 13,
+    "coarse_changed_work": 34,
+    "coarse_invalid": 0,
+    "coarse_on_arrival": 11,
+    "coarse_snaps": 33,
+    "coarse_true": 7,
+    "coarse_true_on_arrival": 3,
+    "delivered_pieces": 53,
+    "fine_invalid": 0,
+    "fine_on_arrival": 27,
+    "fine_snaps": 35,
+    "fine_true": 8,
+    "fine_true_on_arrival": 7,
+    "repeat_changed_packet": 0,
+    "repeat_changed_work": 0,
+    "repeat_invalid": 0,
+    "repeat_on_arrival": 27,
+    "repeat_snaps": 35,
+    "repeat_true": 8,
+    "repeat_true_on_arrival": 7
+  },
+  "sha256": "494bb8591c37f457e58471cf6da97ff6b1af3427c58a5f09a08b51e5593da4fb",
+  "sources": {
+    "clarified14": "d27501f63553890a4d1959ad9ff60d37e092b17b21908ef6ebaf206dbd7e7ecd",
+    "via14": "2a0e55301386361a5750794d14e5a891d9fd872845a889683c2d6816bb8b91ee",
+    "visual14": "db0c8724c79e671fc40deefcfddb24826c7f8119b24c9f231ce510937160e404"
+  }
+}

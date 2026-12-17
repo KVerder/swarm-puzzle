@@ -1,0 +1,21 @@
+{
+  "api_s": 18535.242155658954,
+  "cache_hits": 0,
+  "compressed_response_bytes": 91574843,
+  "decisions": 10546,
+  "input_limit": 30720,
+  "input_tokens": 31782097,
+  "max_input": 5592,
+  "median_api_s": 1.7667994350049412,
+  "median_input": 3008.0,
+  "predicted_ms": 5609426.03599998,
+  "prompt_ms": 12900263.525999991,
+  "register": "20751a236f7f8604aaf73ce7452ef190c7fe170a9ba8c812cdd0876d78f11bc0",
+  "transfer_check": {
+    "at_least_two_rounds_left": 347,
+    "attempted_gifts": 0,
+    "distinct_feasible_requests": 152,
+    "recipient_opportunities": 373,
+    "with_multiple_pieces": 225
+  }
+}

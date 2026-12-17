@@ -2,7 +2,7 @@
 
 **[V3.1 simulator and experiment protocol](docs/design-v3.1/run.md)** · [Agent guide](agents/v3/README.md) · [Local model setup](docs/design-v3.1/model.md) · [Harness review and controls](results/v3.1/review/README.md) · [Power analysis](docs/design-v3.1/power.md)
 
-Does changing who can talk and transfer pieces change a team's chance of finishing the vase? The V3.1 runner pairs four 14-player networks on identical 45-piece fractures. Players can work and send a packet simultaneously. Receiving is passive. A second clock charges for physical handling. The scripted experiment works offline. See [live Gemma qualification and Mistral diagnostics](results/v3.1/gemma12b-qualification/README.md) for the current evidence.
+Does changing who can talk and transfer pieces change a team's chance of finishing the vase? The V3.1 runner pairs four 14-player networks on identical 45-piece fractures. Players can work and send a packet simultaneously. Receiving is passive. A second clock charges for physical handling. The scripted experiment works offline. Gemma 4 12B passed the [128-game pilot](results/v3.1/gemma12b-qualification/README.md). See the [registration draft](docs/design-v3.1/registration-draft.md) before running a confirmation study.
 
 ```sh
 uv sync --frozen

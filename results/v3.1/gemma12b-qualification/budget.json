@@ -1,0 +1,55 @@
+{
+  "confirmation_only": {
+    "coarse": {
+      "days_at_full_occupancy_and_observed_rate": 9.791989678662032,
+      "days_at_observed_load": 9.47255697964876,
+      "estimated_journal_gib": 14.374053955078125,
+      "max_loss_probability_for_95pct_complete_at_full_occupancy": 1.0842230537845372e-07,
+      "maximum_decisions": 473088,
+      "new_games": 1408,
+      "passes_pilot_gates": true,
+      "projected_usage": {
+        "decisions": 457655,
+        "input_tokens": 1379570687,
+        "output_tokens": 17126890
+      }
+    },
+    "fine": {
+      "days_at_full_occupancy_and_observed_rate": 74.77519390978279,
+      "days_at_observed_load": 72.33588966277235,
+      "estimated_journal_gib": 109.7655029296875,
+      "max_loss_probability_for_95pct_complete_at_full_occupancy": 1.4198159706559407e-08,
+      "maximum_decisions": 3612672,
+      "new_games": 10752,
+      "passes_pilot_gates": true,
+      "projected_usage": {
+        "decisions": 3494820,
+        "input_tokens": 10534903428,
+        "output_tokens": 130787160
+      }
+    },
+    "robust": {
+      "days_at_full_occupancy_and_observed_rate": 277.73643452205033,
+      "days_at_observed_load": 268.676161604583,
+      "estimated_journal_gib": 407.700439453125,
+      "max_loss_probability_for_95pct_complete_at_full_occupancy": 3.822581479289049e-09,
+      "maximum_decisions": 13418496,
+      "new_games": 39936,
+      "passes_pilot_gates": true,
+      "projected_usage": {
+        "decisions": 12980760,
+        "input_tokens": 39129641304,
+        "output_tokens": 485780880
+      }
+    }
+  },
+  "decisions_per_second": 0.5591872270338963,
+  "pilot_journal_bytes": 1403092992,
+  "pilot_register": "80ddb185936680a66b10c23f9b3811c3588848be4cf8b092fa1b48ec4b8ae6a2",
+  "pilot_seconds": 74402.62936742298,
+  "pilot_usage": {
+    "decisions": 41605,
+    "input_tokens": 125415517,
+    "output_tokens": 1556990
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "audit": {
+    "errors": {
+      "work join requires a face on another held group": 18,
+      "work pair failed an exact test": 52
+    },
+    "information": {
+      "coarse_pairs_for_read_faces": 2047,
+      "fewer_pairs": 66,
+      "fine_pairs_for_read_faces": 1280,
+      "observations_with_card": 66
+    },
+    "inspection": {
+      "excluded": 2,
+      "high": 0,
+      "high_siblings": 0,
+      "proposed_after_high": 0,
+      "proposed_after_high_siblings": 0,
+      "tested_after_high": 0,
+      "tested_after_high_siblings": 0
+    },
+    "partners_at_proposal": {
+      "crowded_wrong_neither": 81,
+      "crowded_wrong_source_only": 8,
+      "crowded_wrong_target_only": 6,
+      "isolated_wrong_neither": 11,
+      "outside_wrong_neither": 60,
+      "outside_wrong_source_only": 5,
+      "outside_wrong_target_only": 5,
+      "sibling": 10
+    },
+    "positions": {
+      "centre": 21,
+      "fewest_options": 19,
+      "first": 47,
+      "in_chart": 116,
+      "last": 4
+    },
+    "proposals": {
+      "actual": 10,
+      "any": 6,
+      "center": 13,
+      "first": 7,
+      "n": 186,
+      "opportunity": 141,
+      "relay": 40,
+      "same_as_any": 0,
+      "same_as_center": 5,
+      "same_as_first": 47,
+      "same_as_relay": 12,
+      "same_as_uniform": 0,
+      "same_as_unique": 18,
+      "uniform": 0,
+      "unique": 32
+    },
+    "request_closures": {
+      "coincident": 3,
+      "expired": 216,
+      "fulfilled": 6,
+      "obsolete": 4,
+      "terminal": 36
+    },
+    "tokens": {
+      "input": 1133689,
+      "output": 14908
+    }
+  },
+  "cell": "random4",
+  "controller": "fe6576ad00a5c6b9d93c8f49ebefc90bfcf9ab65",
+  "curve": [
+    0,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    5,
+    5,
+    5,
+    5,
+    6,
+    7,
+    7,
+    7,
+    7,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8,
+    8
+  ],
+  "diagnostic": {
+    "counts": {
+      "already_open": 12,
+      "decisions": 336,
+      "direct_opportunities": 163,
+      "direct_pending_forwards": 30,
+      "direct_to_addressee": 11,
+      "holding_decisions": 310,
+      "indirect_opportunities": 117,
+      "indirect_pending_forwards": 18,
+      "invalid_decisions": 70,
+      "later_snapped_as_source": 5,
+      "requests_feasible": 117,
+      "requests_seen": 250,
+      "revisited": 5,
+      "snap_when_available": 141,
+      "source_pieces_failed": 38,
+      "to_owner": 15,
+      "true_snap_available": 242,
+      "true_snap_lost_to_conflict": 2,
+      "true_snap_proposed": 10,
+      "unfinished_snap": 0,
+      "wrong_with_alternative": 131,
+      "wrong_without_alternative": 45
+    },
+    "slots": {
+      "packet": {
+        "forward": 68,
+        "request_piece": 265,
+        "text": 3
+      },
+      "work": {
+        "browse": 1,
+        "give": 24,
+        "idle": 38,
+        "inspect": 2,
+        "invalid": 70,
+        "join": 11,
+        "snap": 186,
+        "standby": 4
+      }
+    },
+    "snaps": {
+      "ambiguous": {
+        "conflict": 15,
+        "failed": 81,
+        "ok": 5
+      },
+      "isolated": {
+        "conflict": 4,
+        "failed": 8,
+        "ok": 3
+      },
+      "outside_overlap": {
+        "conflict": 12,
+        "failed": 58
+      }
+    }
+  },
+  "elapsed": 399.97286366898334,
+  "forwarding_actors": 14,
+  "grid": "f429499fa02d1ad6b4bd8160f435bee9a0a57ce2aaf92d3d4044f4e271efc399",
+  "model": {
+    "adapter_sha256": "3da5321b8af00aee62d8327c56c162423852976ac51aadf20609264b213d2ebd",
+    "alias": "mistral-7b-instruct-v0.3-q4_k_m",
+    "bos_token": "<s>",
+    "context": 32768,
+    "defaults_sha256": "364e7db649f17935ea0d44053b3b2de332102f33aa024d235e78f03e4e637943",
+    "display_sha256": "a25d8312ba77b8d9c686978aa7688d87dc8d6b5d611f770774cf1e54b0f0dce8",
+    "engine": "b1-39febd2ad",
+    "generation": {
+      "cache_prompt": false,
+      "n_predict": 512,
+      "repeat_penalty": 1.0,
+      "stream": false,
+      "temperature": 0.0,
+      "top_p": 1.0
+    },
+    "guide_sha256": "a0c4b9f2c3c5ab8b0ef0eaf4d7a455e6096976e07349d5d658c14b536e1edc02",
+    "host": [
+      "Linux",
+      "x86_64",
+      ""
+    ],
+    "kind": "llama.cpp",
+    "quantization": "Q4_K - Medium",
+    "reserve": 1536,
+    "server_sha256": "234b05b2138264f8fb263c3205e85f4c290e8afe5067e280a4f6f90cdac5696b",
+    "slots": 1,
+    "template_sha256": "26a59556925c987317ce5291811ba3b7f32ec4c647c400c6cc7e3a9993007ba7",
+    "weights_sha256": "f5074b1221da0f5a2910d33b642efa5b9eb58cfdddca1c79e16d7ad28aa2b31f"
+  },
+  "opening_distances": {
+    "1": {
+      "available": 11,
+      "opened": 7
+    },
+    "2": {
+      "available": 28,
+      "opened": 7
+    },
+    "3": {
+      "available": 3,
+      "opened": 0
+    }
+  },
+  "opening_sha256": "504d4674523139b15639d72b5b9525deea2b39eec3b42a66b278fb15120c7002",
+  "report": {
+    "actionable": 7,
+    "conflicts": 31,
+    "decisions": 336,
+    "delivered": 14,
+    "elapsed": 24,
+    "forwarders": 14,
+    "gifts": 24,
+    "input_tokens": 1133689,
+    "inspections": 2,
+    "interrupted": 0,
+    "invalid": 70,
+    "output_tokens": 14908,
+    "packets": 336,
+    "parallel": 192,
+    "placed": 8,
+    "restricted": 24,
+    "seal": "6847c9cf0d82a949d1d3984793599c3a49e2c295c6b250897454faf54e1ff61c",
+    "semantic": "b51fb503076598806ede2781b6543924b00d3b6935da28469e563d1dfe5697aa",
+    "senders": 14,
+    "solved": false,
+    "stop": "horizon",
+    "timely": 11,
+    "total": 42
+  },
+  "seed": 513
+}
